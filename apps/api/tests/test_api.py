@@ -1,0 +1,210 @@
+"""Automated verification suite for Tugas No. 2 (SELAT FastAPI + Status Engine)."""
+
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+
+# Ensure apps/api is on path and force in-memory deterministic mode + 0s rate-limit for fast test suite
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+os.environ["SUPABASE_URL"] = ""
+os.environ["SUPABASE_ANON_KEY"] = ""
+os.environ["SUPABASE_SERVICE_ROLE_KEY"] = ""
+os.environ["MIN_INGEST_INTERVAL_SECONDS"] = "0"
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import main  # noqa: E402
+from selat_api.status_engine import evaluate_room_state  # noqa: E402
+from selat_api.store import DEMO_FASILKOM_KEY  # noqa: E402
+
+
+class StatusEnginePriorityTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.hours = {
+            "mon_fri": {"open": "08:00", "close": "20:00"},
+            "sat": {"open": "08:00", "close": "16:00"},
+            "sun": None,
+        }
+        # Wednesday 14:00 WIB == 07:00 UTC
+        self.wed_14_wib_utc = datetime(2026, 12, 9, 7, 0, 0, tzinfo=timezone.utc)
+        # Wednesday 22:30 WIB == 15:30 UTC (outside 08:00-20:00)
+        self.wed_2230_wib_utc = datetime(2026, 12, 9, 15, 30, 0, tzinfo=timezone.utc)
+
+    def test_priority_1_tutup_overrides_everything(self) -> None:
+        # Outside operating hours even with fresh data -> Tutup
+        st_night = evaluate_room_state(
+            capacity=40,
+            opening_hours=self.hours,
+            is_temporarily_closed=False,
+            is_paired=True,
+            last_occupancy_count=15,
+            last_captured_at=self.wed_2230_wib_utc - timedelta(minutes=1),
+            now_utc=self.wed_2230_wib_utc,
+        )
+        self.assertEqual(st_night.status, "Tutup")
+        self.assertIsNone(st_night.occupancy_count)
+
+        # Temporarily closed during open hours -> Tutup
+        st_temp = evaluate_room_state(
+            capacity=40,
+            opening_hours=self.hours,
+            is_temporarily_closed=True,
+            is_paired=True,
+            last_occupancy_count=10,
+            last_captured_at=self.wed_14_wib_utc - timedelta(minutes=1),
+            now_utc=self.wed_14_wib_utc,
+        )
+        self.assertEqual(st_temp.status, "Tutup")
+
+    def test_priority_2_tidak_ada_data_terkini(self) -> None:
+        # Unpaired room -> status Tidak Ada Data Terkini & connection belum_terhubung
+        st_unpaired = evaluate_room_state(
+            capacity=40,
+            opening_hours=self.hours,
+            is_temporarily_closed=False,
+            is_paired=False,
+            last_occupancy_count=None,
+            last_captured_at=None,
+            now_utc=self.wed_14_wib_utc,
+        )
+        self.assertEqual(st_unpaired.status, "Tidak Ada Data Terkini")
+        self.assertEqual(st_unpaired.connection_status, "belum_terhubung")
+
+        # Paired room but stale (>15 min) -> Tidak Ada Data Terkini & connection terputus
+        st_stale = evaluate_room_state(
+            capacity=40,
+            opening_hours=self.hours,
+            is_temporarily_closed=False,
+            is_paired=True,
+            last_occupancy_count=12,
+            last_captured_at=self.wed_14_wib_utc - timedelta(minutes=16),
+            now_utc=self.wed_14_wib_utc,
+        )
+        self.assertEqual(st_stale.status, "Tidak Ada Data Terkini")
+        self.assertEqual(st_stale.connection_status, "terputus")
+
+    def test_priority_3_occupancy_bands(self) -> None:
+        fresh = self.wed_14_wib_utc - timedelta(minutes=2)
+        cases = [
+            (0, "Kosong", 0),
+            (10, "Sepi", 25),   # 25% -> 1..49%
+            (20, "Ramai", 50),  # 50% -> 50..84%
+            (33, "Ramai", 82),  # 82.5% -> 50..84%
+            (34, "Penuh", 85),  # 85% -> >=85%
+            (45, "Penuh", 100), # >100% clamped display pct to 100
+        ]
+        for count, expected_status, expected_pct in cases:
+            st = evaluate_room_state(
+                capacity=40,
+                opening_hours=self.hours,
+                is_temporarily_closed=False,
+                is_paired=True,
+                last_occupancy_count=count,
+                last_captured_at=fresh,
+                now_utc=self.wed_14_wib_utc,
+            )
+            self.assertEqual(st.status, expected_status)
+            self.assertEqual(st.occupancy_pct, expected_pct)
+            self.assertEqual(st.connection_status, "terhubung")
+
+
+class ApiEndpointsIntegrationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.client = TestClient(main.app)
+
+    def test_docs_and_openapi_available(self) -> None:
+        r_docs = self.client.get("/docs")
+        self.assertEqual(r_docs.status_code, 200)
+        r_schema = self.client.get("/openapi.json")
+        self.assertEqual(r_schema.status_code, 200)
+        self.assertIn("/api/v1/occupancy", r_schema.json()["paths"])
+
+    def test_edge_agent_onboarding_and_ingest_flow(self) -> None:
+        # 1. Reject missing/wrong API key
+        self.assertEqual(self.client.get("/api/v1/agent/rooms").status_code, 401)
+        self.assertEqual(
+            self.client.get("/api/v1/agent/rooms", headers={"X-API-Key": "wrong"}).status_code,
+            401,
+        )
+
+        # 2. Valid Fasilkom key recognizes Fasilkom UI & shows 1 unconnected room
+        headers = {"X-API-Key": DEMO_FASILKOM_KEY}
+        r_agent = self.client.get("/api/v1/agent/rooms", headers=headers)
+        self.assertEqual(r_agent.status_code, 200)
+        data = r_agent.json()
+        self.assertEqual(data["faculty"]["short_name"], "Fasilkom")
+        self.assertGreaterEqual(data["unconnected_count"], 1)
+
+        # 3. Connect camera & ingest occupancy to the previously unconnected Fasilkom room
+        unpaired_room_id = "55555555-5555-4555-8555-555555555503"
+        r_ingest = self.client.post(
+            "/api/v1/occupancy",
+            headers=headers,
+            json={
+                "room_id": unpaired_room_id,
+                "occupancy_count": 7,
+                "agent_version": "1.0.2",
+                "agent_instance_id": "LAPTOP-GANGSAR",
+                "camera_health": "ok",
+            },
+        )
+        self.assertEqual(r_ingest.status_code, 202)
+        ing = r_ingest.json()
+        self.assertEqual(ing["effective_count"], 7)
+        self.assertEqual(ing["connection_status"], "terhubung")
+
+        # 4. Reject cross-faculty room ingest (Fasilkom key -> Perpusat room) with 403
+        perpus_room_id = "55555555-5555-4555-8555-555555555504"
+        r_cross = self.client.post(
+            "/api/v1/occupancy",
+            headers=headers,
+            json={"room_id": perpus_room_id, "occupancy_count": 5},
+        )
+        self.assertEqual(r_cross.status_code, 403)
+
+        # 5. Reject implausible count (> 3x capacity) with 422
+        r_huge = self.client.post(
+            "/api/v1/occupancy",
+            headers=headers,
+            json={"room_id": unpaired_room_id, "occupancy_count": 999},
+        )
+        self.assertEqual(r_huge.status_code, 422)
+
+        # 6. Quick Create new room directly from Edge Agent
+        r_quick = self.client.post(
+            "/api/v1/agent/rooms",
+            headers=headers,
+            json={
+                "name": "Ruang Kolaborasi AI",
+                "building_location": "Gedung Baru Fasilkom Lt 4",
+                "capacity": 25,
+                "agent_instance_id": "LAPTOP-GANGSAR",
+            },
+        )
+        self.assertEqual(r_quick.status_code, 201)
+        self.assertEqual(r_quick.json()["faculty_short_name"], "Fasilkom")
+
+    def test_admin_key_rotation_shows_once_then_masks(self) -> None:
+        admin_headers = {"Authorization": "Bearer selat_admin_demo_2026"}
+        r_rot = self.client.post(
+            "/api/v1/admin/api-keys/rotate?revoke_previous=false",
+            headers=admin_headers,
+        )
+        self.assertEqual(r_rot.status_code, 201)
+        rot_body = r_rot.json()
+        self.assertTrue(rot_body["plaintext_key"].startswith("selat_fk_fasilkom_"))
+        self.assertIn("••••", rot_body["key_masked"])
+
+        # Subsequent GET /api/v1/admin/api-keys never exposes plaintext_key
+        r_list = self.client.get("/api/v1/admin/api-keys", headers=admin_headers)
+        self.assertEqual(r_list.status_code, 200)
+        for item in r_list.json():
+            self.assertNotIn("plaintext_key", item)
+            self.assertIn("••••", item["key_masked"])
+
+
+if __name__ == "__main__":
+    unittest.main()
