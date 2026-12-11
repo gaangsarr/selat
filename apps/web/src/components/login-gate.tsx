@@ -40,7 +40,7 @@ function LoginFormContent({
 
     if (!isAllowedCampusEmail(cleaned)) {
       setFormError(
-        "Gunakan email resmi kampus (@ui.ac.id, @itpln.ac.id, atau @apps.ipb.ac.id)."
+        "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
       );
       return;
     }
@@ -69,7 +69,7 @@ function LoginFormContent({
     setFormError(null);
 
     if (otpCode.trim().length < 6) {
-      setFormError("Masukkan 6 digit kode OTP yang dikirim ke email kampus.");
+      setFormError("Masukkan kode OTP dari email kampus Anda.");
       return;
     }
 
@@ -122,8 +122,9 @@ function LoginFormContent({
               />
             </div>
             <p className="mt-1.5 text-xs font-medium text-selat-muted">
-              Kode verifikasi 6 digit dikirim ke email resmi{" "}
-              <span className="font-semibold text-selat-navy">@ui.ac.id</span>.
+              Kode OTP dikirim ke email resmi kampus{" "}
+              <span className="font-semibold text-selat-navy">@ui.ac.id</span>{" "}
+              (mendukung domain akademik <span className="font-semibold text-selat-navy">.ac.id</span>).
             </p>
           </div>
 
@@ -150,7 +151,7 @@ function LoginFormContent({
       ) : (
         <form onSubmit={handleOtpSubmit} className="space-y-4" noValidate>
           <div className="rounded-xl border border-[#B8E8D4] bg-[#E3F6EE] px-3.5 py-2.5 text-xs font-medium text-[#146343]">
-            Kode 6 digit telah dikirim ke{" "}
+            Kode verifikasi OTP telah dikirim ke{" "}
             <span className="font-bold">{email.trim().toLowerCase()}</span>.
           </div>
 
@@ -159,7 +160,7 @@ function LoginFormContent({
               htmlFor={compact ? "modal-otp-code" : "otp-code"}
               className="mb-1.5 block text-sm font-semibold text-selat-navy"
             >
-              Kode OTP 6 digit
+              Kode OTP email kampus
             </label>
             <div className="relative">
               <KeyRound
@@ -171,7 +172,7 @@ function LoginFormContent({
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                maxLength={6}
+                maxLength={8}
                 placeholder="123456"
                 value={otpCode}
                 onChange={(e) => {

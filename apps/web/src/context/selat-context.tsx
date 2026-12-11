@@ -29,7 +29,12 @@ import type {
 export const ALLOWED_CAMPUS_DOMAINS = [
   "ui.ac.id",
   "itpln.ac.id",
+  "ipb.ac.id",
   "apps.ipb.ac.id",
+  "itb.ac.id",
+  "mahasiswa.itb.ac.id",
+  "std.stei.itb.ac.id",
+  "sbm-itb.ac.id",
 ] as const;
 
 const SESSION_STORAGE_MODE_KEY = "selat_v3_session_mode";
@@ -43,9 +48,15 @@ export function isAllowedCampusEmail(rawEmail: string): boolean {
   const parts = cleaned.split("@");
   if (parts.length !== 2 || !parts[0]) return false;
   const domain = parts[1];
-  return ALLOWED_CAMPUS_DOMAINS.some(
-    (allowed) => domain === allowed || domain.endsWith(`.${allowed}`)
-  );
+  if (
+    ALLOWED_CAMPUS_DOMAINS.some(
+      (allowed) => domain === allowed || domain.endsWith(`.${allowed}`)
+    )
+  ) {
+    return true;
+  }
+  // Allow official Indonesian university academic domains (*.ac.id) for cross-campus team & judges
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.ac\.id$/.test(domain);
 }
 
 function deriveDisplayName(email: string): string {
@@ -446,7 +457,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       const email = rawEmail.trim().toLowerCase();
       if (!isAllowedCampusEmail(email)) {
         throw new Error(
-          "Gunakan email resmi kampus (@ui.ac.id, @itpln.ac.id, atau @apps.ipb.ac.id)."
+          "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
         );
       }
 
@@ -493,11 +504,23 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
         throw new Error("Layanan autentikasi belum terhubung.");
       }
 
-      const { data, error: verifyErr } = await supabase.auth.verifyOtp({
+      let { data, error: verifyErr } = await supabase.auth.verifyOtp({
         email,
         token,
         type: "email",
       });
+
+      if (verifyErr || !data.user) {
+        const retrySignup = await supabase.auth.verifyOtp({
+          email,
+          token,
+          type: "signup",
+        });
+        if (!retrySignup.error && retrySignup.data.user) {
+          data = retrySignup.data;
+          verifyErr = null;
+        }
+      }
 
       if (verifyErr || !data.user) {
         throw new Error(
