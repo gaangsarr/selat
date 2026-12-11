@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, MinusCircle, WifiOff } from "lucide-react";
+import { CheckCircle2, MinusCircle, Moon, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ConnectionStatus } from "@/lib/types";
 
@@ -24,6 +24,23 @@ export function ConnectionBadge({
       >
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
         <span>{label || "Terhubung"}</span>
+        {agentId && (
+          <span className="font-mono text-[11px] opacity-85">· {agentId}</span>
+        )}
+      </span>
+    );
+  }
+
+  if (status === "tidur_terjadwal") {
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-full border border-[#BFE6FA] bg-[#EBF6FD] px-2.5 py-1 text-xs font-semibold text-[#0A699E]",
+          className
+        )}
+      >
+        <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span>{label || "Tidur terjadwal"}</span>
         {agentId && (
           <span className="font-mono text-[11px] opacity-85">· {agentId}</span>
         )}

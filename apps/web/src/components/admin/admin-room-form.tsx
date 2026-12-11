@@ -311,9 +311,28 @@ export function AdminRoomForm({
 
           {/* Jam Buka */}
           <fieldset className="space-y-2.5">
-            <legend className="text-[13px] font-semibold text-selat-navy">
-              Jam buka operasional (WIB)
-            </legend>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <legend className="text-[13px] font-semibold text-selat-navy">
+                Jam buka operasional (WIB)
+              </legend>
+              <button
+                type="button"
+                onClick={() => {
+                  setMonFriOpen(true);
+                  setMonFriStart("00:00");
+                  setMonFriEnd("23:59");
+                  setSatOpen(true);
+                  setSatStart("00:00");
+                  setSatEnd("23:59");
+                  setSunOpen(true);
+                  setSunStart("00:00");
+                  setSunEnd("23:59");
+                }}
+                className="cursor-pointer rounded-lg bg-[#EBF6FD] px-2.5 py-1 text-xs font-bold text-[#0A699E] hover:bg-[#DDF0FC]"
+              >
+                Setel buka 24 jam (00:00 - 23:59)
+              </button>
+            </div>
 
             {/* Senin - Jumat */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7FBFE] p-3">

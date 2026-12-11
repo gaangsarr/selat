@@ -100,6 +100,10 @@ export function mapSupabaseRowToRoom(
     agent_instance_id: row.agent_instance_id ?? null,
     agent_version: row.agent_version ?? null,
     camera_health: row.camera_health ?? "unknown",
+    last_occupancy_count:
+      typeof row.last_occupancy_count === "number"
+        ? row.last_occupancy_count
+        : null,
     last_captured_at: row.last_captured_at ?? null,
     minutes_since_update: evaluated.minutes_since_update,
     today_hours_label: evaluated.today_hours_label,

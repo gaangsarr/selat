@@ -1,0 +1,184 @@
+"""End-to-end automated tests for SELAT Edge Agent config, cameras, worker, and local UI server."""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from selat_agent.camera import (  # noqa: E402
+    build_cctv_url,
+    discover_local_and_virtual_cameras,
+    mask_camera_source,
+)
+from selat_agent.config import AgentConfig, get_ui_dir  # noqa: E402
+from selat_agent.server import create_local_agent_app  # noqa: E402
+from datetime import datetime
+from selat_agent.worker import (  # noqa: E402
+    WIB_TZ,
+    EdgeAgentSupervisor,
+    evaluate_wib_room_schedule,
+)
+
+
+class EdgeAgentApplicationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        self.cfg_path = Path(self._tmp_dir.name) / "config.json"
+        os.environ["SELAT_AGENT_CONFIG_PATH"] = str(self.cfg_path)
+
+    def tearDown(self) -> None:
+        os.environ.pop("SELAT_AGENT_CONFIG_PATH", None)
+        self._tmp_dir.cleanup()
+
+    def test_ui_html_exists_and_has_zero_em_dashes(self) -> None:
+        ui_file = get_ui_dir() / "index.html"
+        self.assertTrue(ui_file.is_file())
+        content = ui_file.read_text(encoding="utf-8")
+        self.assertNotIn("\u2014", content, "UI HTML must not contain em-dashes")
+        self.assertIn("OBS Virtual Camera", content)
+        self.assertIn("HYBRID_MODE", content)
+
+    def test_cctv_url_presets_and_password_masking(self) -> None:
+        tapo_url = build_cctv_url(
+            preset_id="tapo_sub",
+            host="192.168.1.42",
+            username="fasilkom_cam",
+            password="SecretPassword123!",
+        )
+        self.assertIn("rtsp://fasilkom_cam:", tapo_url)
+        self.assertTrue(tapo_url.endswith("@192.168.1.42:554/stream2"))
+
+        masked = mask_camera_source(tapo_url)
+        self.assertNotIn("SecretPassword123", masked)
+        self.assertIn("fasilkom_cam:••••@192.168.1.42:554/stream2", masked)
+
+        hik_url = build_cctv_url(
+            preset_id="hikvision_sub",
+            host="10.0.0.15",
+            username="admin",
+            password="pw",
+            channel=3,
+        )
+        self.assertTrue(hik_url.endswith("/Streaming/Channels/302"))
+
+    def test_auto_sleep_wib_schedule_evaluation(self) -> None:
+        hours = {
+            "mon_fri": {"open": "08:00", "close": "21:00"},
+            "sat": {"open": "08:00", "close": "16:00"},
+            "sun": None,
+        }
+        # Friday 03:05 WIB -> Closed (Auto-Sleep)
+        fri_3am = datetime(2026, 12, 11, 3, 5, tzinfo=WIB_TZ)
+        is_open, label = evaluate_wib_room_schedule(hours, False, now_wib=fri_3am)
+        self.assertFalse(is_open)
+        self.assertIn("08.00", label)
+
+        # Friday 10:30 WIB -> Open
+        fri_10am = datetime(2026, 12, 11, 10, 30, tzinfo=WIB_TZ)
+        is_open2, _ = evaluate_wib_room_schedule(hours, False, now_wib=fri_10am)
+        self.assertTrue(is_open2)
+
+        # Friday 10:30 WIB but Admin temporarily closed -> Closed (Auto-Sleep)
+        is_open3, label3 = evaluate_wib_room_schedule(hours, True, now_wib=fri_10am)
+        self.assertFalse(is_open3)
+        self.assertIn("Admin", label3)
+
+    def test_multi_camera_supervisor_and_local_control_server(self) -> None:
+        cfg = AgentConfig(
+            api_key="selat_fk_fasilkom_demo2026_stackitb",
+            faculty_id="22222222-2222-4222-8222-222222222201",
+            faculty_slug="fasilkom",
+            faculty_name="Fakultas Ilmu Komputer",
+            faculty_short_name="Fasilkom",
+        )
+        cfg.save(self.cfg_path)
+
+        sup = EdgeAgentSupervisor(config=AgentConfig.load(self.cfg_path))
+        # Keep background scheduler paused so tests never touch physical cameras
+        sup.set_global_paused(True)
+        app = create_local_agent_app(sup)
+
+        try:
+            with TestClient(app) as client:
+                r_html = client.get("/")
+                self.assertEqual(r_html.status_code, 200)
+                self.assertIn("SELAT Edge Agent", r_html.text)
+
+                # Add Camera 1 (USB Webcam -> Study Area)
+                r_add1 = client.post(
+                    "/api/streams",
+                    json={
+                        "room_id": "55555555-5555-4555-8555-555555555501",
+                        "room_name": "Study Area Gedung Baru",
+                        "building_location": "Gedung Baru Fasilkom Lt 1",
+                        "capacity": 36,
+                        "camera_source": "1",
+                        "camera_label": "USB Webcam HD",
+                        "camera_kind": "local",
+                        "hybrid_mode": True,
+                        "interval_seconds": 5,
+                        "is_temporarily_closed": True,
+                    },
+                )
+                self.assertEqual(r_add1.status_code, 200)
+                s1_id = r_add1.json()["stream_id"]
+
+                # Add Camera 2 (Wi-Fi Tapo CCTV -> Ruang Baca Fasilkom) on the SAME PC!
+                r_add2 = client.post(
+                    "/api/streams",
+                    json={
+                        "room_id": "55555555-5555-4555-8555-555555555503",
+                        "room_name": "Ruang Baca Fasilkom",
+                        "building_location": "Gedung Lama Fasilkom Lt 2",
+                        "capacity": 30,
+                        "camera_source": "rtsp://cam:rahasia@192.168.1.50:554/stream2",
+                        "camera_label": "CCTV Tapo C200C",
+                        "camera_kind": "network",
+                        "hybrid_mode": False,
+                        "interval_seconds": 120,
+                        "is_temporarily_closed": True,
+                    },
+                )
+                self.assertEqual(r_add2.status_code, 200)
+                s2_id = r_add2.json()["stream_id"]
+
+                r_state = client.get("/api/state")
+                self.assertEqual(r_state.status_code, 200)
+                state = r_state.json()
+                self.assertEqual(len(state["streams"]), 2)
+                self.assertEqual(state["stored_images_on_disk"], 0)
+                # Ensure RTSP password is masked in /api/state
+                s2_state = next(
+                    s for s in state["streams"] if s["stream_id"] == s2_id
+                )
+                self.assertNotIn("rahasia", s2_state["camera_source_masked"])
+                self.assertEqual(s2_state["status"], "tidur_terjadwal")
+
+                # Patch HYBRID_MODE & pause on Camera 1
+                r_patch = client.patch(
+                    f"/api/streams/{s1_id}",
+                    json={"hybrid_mode": False, "enabled": False},
+                )
+                self.assertEqual(r_patch.status_code, 200)
+
+                # Verify persisted to config.json on disk
+                reloaded = AgentConfig.load(self.cfg_path)
+                self.assertEqual(len(reloaded.streams), 2)
+
+                # Delete Camera 1
+                r_del = client.delete(f"/api/streams/{s1_id}")
+                self.assertEqual(r_del.status_code, 200)
+                self.assertEqual(len(r_del.json()["state"]["streams"]), 1)
+        finally:
+            sup.shutdown()
+
+
+if __name__ == "__main__":
+    unittest.main()

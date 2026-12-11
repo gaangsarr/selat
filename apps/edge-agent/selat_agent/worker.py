@@ -1,0 +1,934 @@
+"""Shared-ONNX Multi-Stream Scheduler & In-Memory Live Preview Worker."""
+
+from __future__ import annotations
+
+import base64
+import threading
+import time
+import uuid
+from collections import deque
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from typing import Any, Iterator
+
+import cv2
+
+from . import __version__
+from .api_client import SelatEdgeApiClient
+from .camera import (
+    capture_single_snapshot,
+    mask_camera_source,
+    open_video_capture,
+    wipe_frame_from_ram,
+)
+from .config import AgentConfig, StreamAssignment, get_models_dir
+from .detector import DetectionResult, Yolo26OnnxDetector, draw_detections
+
+WIB_TZ = timezone(timedelta(hours=7))
+
+
+def now_wib_hm() -> str:
+    return datetime.now(WIB_TZ).strftime("%H.%M")
+
+
+def now_wib_iso() -> str:
+    return datetime.now(WIB_TZ).isoformat(timespec="seconds")
+
+
+def evaluate_wib_room_schedule(
+    opening_hours: dict[str, Any] | None,
+    is_temporarily_closed: bool,
+    now_wib: datetime | None = None,
+) -> tuple[bool, str]:
+    """Return (is_open_now, schedule_hint_label) in Asia/Jakarta WIB."""
+    if is_temporarily_closed:
+        return False, "Ditutup sementara oleh Admin"
+    if not opening_hours or not isinstance(opening_hours, dict):
+        return True, "Jam operasional aktif"
+
+    cur = now_wib or datetime.now(WIB_TZ)
+    wd = cur.weekday()  # 0=Mon .. 4=Fri, 5=Sat, 6=Sun
+    slot = (
+        opening_hours.get("mon_fri")
+        if wd < 5
+        else (opening_hours.get("sat") if wd == 5 else opening_hours.get("sun"))
+    )
+    if not isinstance(slot, dict) or not slot.get("open") or not slot.get("close"):
+        mon_slot = opening_hours.get("mon_fri")
+        if isinstance(mon_slot, dict) and mon_slot.get("open"):
+            return (
+                False,
+                f"Tutup hari ini · Buka Sen {str(mon_slot['open']).replace(':', '.')} WIB",
+            )
+        return False, "Tutup hari ini"
+
+    open_str = str(slot["open"]).strip()
+    close_str = str(slot["close"]).strip()
+    try:
+        o_h, o_m = [int(x) for x in open_str.split(":")[:2]]
+        c_h, c_m = [int(x) for x in close_str.split(":")[:2]]
+    except Exception:
+        return True, "Jam operasional aktif"
+
+    now_mins = cur.hour * 60 + cur.minute
+    open_mins = o_h * 60 + o_m
+    close_mins = c_h * 60 + c_m
+    is_open = open_mins <= now_mins < close_mins
+    if is_open:
+        return (
+            True,
+            f"{open_str.replace(':', '.')} - {close_str.replace(':', '.')} WIB",
+        )
+    return False, f"Buka {open_str.replace(':', '.')} WIB"
+
+
+@dataclass
+class DeliveryLogEntry:
+    time_wib: str
+    status_text: str
+    count: int | None
+    ok: bool
+
+
+@dataclass
+class StreamRuntimeState:
+    status: str = "menunggu"  # menunggu | berjalan | tidur_terjadwal | dijeda | gagal_kamera | gagal_server
+    camera_health: str = "unknown"
+    server_connected: bool = False
+    last_count: int | None = None
+    last_head_count: int | None = None
+    last_body_count: int | None = None
+    last_inference_ms: float | None = None
+    last_sent_wib: str | None = None
+    last_error: str | None = None
+    sleep_hint: str | None = None
+    force_once: bool = False
+    next_due_monotonic: float = 0.0
+    history: deque[DeliveryLogEntry] = field(
+        default_factory=lambda: deque(maxlen=8)
+    )
+
+
+class EdgeAgentSupervisor:
+    """Coordinates 1 shared ONNX detector across N camera->room streams + local preview."""
+
+    def __init__(self, config: AgentConfig | None = None) -> None:
+        self._lock = threading.RLock()
+        self._detector_lock = threading.Lock()
+        self.config = config or AgentConfig.load()
+        self.api_client = SelatEdgeApiClient(
+            api_base_url=self.config.api_base_url,
+            agent_instance_id=self.config.agent_instance_id,
+        )
+
+        self._detector: Yolo26OnnxDetector | None = None
+        self._runtime: dict[str, StreamRuntimeState] = {}
+        self._global_paused: bool = False
+        self._stop_event = threading.Event()
+        self._scheduler_thread: threading.Thread | None = None
+
+        self._active_preview_stream_id: str | None = None
+        self._total_frames_wiped: int = 0
+        self._next_schedule_sync_monotonic: float = 0.0
+
+        for s in self.config.streams:
+            st = StreamRuntimeState(
+                status="berjalan" if s.enabled else "dijeda",
+                next_due_monotonic=time.monotonic() + 1.5,
+            )
+            self._runtime[s.stream_id] = st
+
+    def _get_detector(self) -> Yolo26OnnxDetector:
+        if self._detector is None:
+            models_dir = get_models_dir()
+            self._detector = Yolo26OnnxDetector(
+                head_model_path=models_dir / "yolo26n-head.onnx",
+                coco_model_path=models_dir / "yolo26n-coco.onnx",
+                hybrid_mode=False,
+            )
+        return self._detector
+
+    def _infer_frame(self, frame_bgr: Any, hybrid_mode: bool) -> DetectionResult:
+        with self._detector_lock:
+            det = self._get_detector()
+            det.hybrid_mode = bool(hybrid_mode)
+            return det.infer(frame_bgr)
+
+    def start(self) -> None:
+        with self._lock:
+            if (
+                self._scheduler_thread is not None
+                and self._scheduler_thread.is_alive()
+            ):
+                return
+            self._stop_event.clear()
+            self._scheduler_thread = threading.Thread(
+                target=self._scheduler_loop,
+                name="SelatMultiStreamScheduler",
+                daemon=True,
+            )
+            self._scheduler_thread.start()
+
+    def shutdown(self) -> None:
+        self._stop_event.set()
+        self._active_preview_stream_id = None
+        if (
+            self._scheduler_thread is not None
+            and self._scheduler_thread.is_alive()
+        ):
+            self._scheduler_thread.join(timeout=2.5)
+
+    def set_global_paused(self, paused: bool) -> None:
+        with self._lock:
+            self._global_paused = bool(paused)
+            now_m = time.monotonic()
+            for s in self.config.streams:
+                rt = self._runtime.setdefault(
+                    s.stream_id, StreamRuntimeState()
+                )
+                if paused:
+                    rt.status = "dijeda"
+                else:
+                    rt.status = "berjalan" if s.enabled else "dijeda"
+                    rt.next_due_monotonic = 0.0
+
+    def toggle_global_paused(self) -> bool:
+        with self._lock:
+            next_val = not self._global_paused
+        self.set_global_paused(next_val)
+        return next_val
+
+    def verify_and_save_faculty_key(
+        self, raw_api_key: str, api_base_url: str | None = None
+    ) -> dict[str, Any]:
+        cleaned_key = raw_api_key.strip()
+        with self._lock:
+            if api_base_url and api_base_url.strip():
+                self.config.api_base_url = api_base_url.strip().rstrip("/")
+            self.api_client = SelatEdgeApiClient(
+                api_base_url=self.config.api_base_url,
+                agent_instance_id=self.config.agent_instance_id,
+            )
+
+        verified = self.api_client.verify_key_and_list_rooms(cleaned_key)
+        fac = verified["faculty"]
+
+        with self._lock:
+            self.config.api_key = cleaned_key
+            self.config.faculty_id = fac["id"]
+            self.config.faculty_slug = fac["slug"]
+            self.config.faculty_name = fac["name"]
+            self.config.faculty_short_name = fac["short_name"]
+            self.config.save()
+
+        return verified
+
+    def list_faculty_rooms(self) -> dict[str, Any]:
+        with self._lock:
+            key = self.config.api_key.strip()
+        if not key:
+            raise ValueError("Kunci API Fakultas belum dipasang.")
+        res = self.api_client.verify_key_and_list_rooms(key)
+        self._apply_synced_rooms_metadata(res.get("rooms") or [])
+        return res
+
+    def _apply_synced_rooms_metadata(self, rooms_list: list[dict[str, Any]]) -> None:
+        if not rooms_list:
+            return
+        room_map = {
+            str(r["id"]): r for r in rooms_list if isinstance(r, dict) and r.get("id")
+        }
+        changed = False
+        with self._lock:
+            for s in self.config.streams:
+                rm = room_map.get(s.room_id)
+                if not rm:
+                    continue
+                new_oh = (
+                    dict(rm["opening_hours"])
+                    if isinstance(rm.get("opening_hours"), dict)
+                    else s.opening_hours
+                )
+                new_tc = bool(rm.get("is_temporarily_closed", False))
+                new_cap = max(1, int(rm.get("capacity") or s.capacity))
+                new_name = str(rm.get("name") or s.room_name)
+                new_loc = str(rm.get("building_location") or s.building_location)
+                if (
+                    new_oh != s.opening_hours
+                    or new_tc != s.is_temporarily_closed
+                    or new_cap != s.capacity
+                    or new_name != s.room_name
+                    or new_loc != s.building_location
+                ):
+                    s.opening_hours = new_oh
+                    s.is_temporarily_closed = new_tc
+                    s.capacity = new_cap
+                    s.room_name = new_name
+                    s.building_location = new_loc
+                    changed = True
+            if changed:
+                self.config.save()
+
+    def _is_stream_auto_sleeping(
+        self, s: StreamAssignment, rt: StreamRuntimeState
+    ) -> tuple[bool, str]:
+        is_open, label = evaluate_wib_room_schedule(
+            s.opening_hours, s.is_temporarily_closed
+        )
+        if (
+            not s.enabled
+            or self._global_paused
+            or not s.auto_sleep_outside_hours
+            or rt.force_once
+        ):
+            return False, label
+        return (not is_open), label
+
+    def quick_create_room(
+        self,
+        *,
+        name: str,
+        building_location: str,
+        capacity: int,
+        open_time: str = "08:00",
+        close_time: str = "20:00",
+    ) -> dict[str, Any]:
+        with self._lock:
+            key = self.config.api_key.strip()
+        if not key:
+            raise ValueError("Tempel Kunci API Fakultas terlebih dahulu.")
+        return self.api_client.quick_create_room(
+            key,
+            name=name,
+            building_location=building_location,
+            capacity=capacity,
+            open_time=open_time,
+            close_time=close_time,
+        )
+
+    def test_camera_and_connection(
+        self,
+        *,
+        camera_source: str,
+        hybrid_mode: bool = False,
+        room_id: str | None = None,
+        send_to_server: bool = True,
+        include_snapshot_preview: bool = True,
+    ) -> dict[str, Any]:
+        """Run Step 3 1-click connection test (E-01 success or E-01B actionable failure)."""
+        frame = capture_single_snapshot(camera_source)
+        preview_data_url: str | None = None
+
+        try:
+            det_res = self._infer_frame(frame, hybrid_mode=hybrid_mode)
+            if include_snapshot_preview:
+                annotated = draw_detections(
+                    frame,
+                    det_res,
+                    extra_subtitle="Gambar uji lokal - langsung dihapus dari RAM (0 byte keluar)",
+                )
+                h, w = annotated.shape[:2]
+                if w > 720:
+                    scale = 720.0 / w
+                    annotated = cv2.resize(
+                        annotated,
+                        (720, int(round(h * scale))),
+                        interpolation=cv2.INTER_AREA,
+                    )
+                ok_jpg, buf = cv2.imencode(
+                    ".jpg", annotated, [int(cv2.IMWRITE_JPEG_QUALITY), 78]
+                )
+                wipe_frame_from_ram(annotated)
+                if ok_jpg:
+                    b64 = base64.b64encode(buf.tobytes()).decode("ascii")
+                    preview_data_url = f"data:image/jpeg;base64,{b64}"
+        finally:
+            wipe_frame_from_ram(frame)
+            with self._lock:
+                self._total_frames_wiped += 1
+
+        captured_at_wib = now_wib_iso()
+        server_resp: dict[str, Any] | None = None
+
+        with self._lock:
+            key = self.config.api_key.strip()
+            masked_key = self.config.masked_api_key or "selat_fk_••••"
+            instance_id = self.config.agent_instance_id
+
+        if send_to_server and room_id and key:
+            server_resp = self.api_client.send_occupancy(
+                key,
+                room_id=room_id,
+                occupancy_count=det_res.total_count,
+                camera_health="ok",
+            )
+
+        sample_payload = (
+            f"POST /api/v1/occupancy\n"
+            f"X-API-Key: {masked_key}\n"
+            f'{{ "room_id": "{room_id or " dipilih"}", '
+            f'"occupancy_count": {det_res.total_count}, '
+            f'"captured_at": "{captured_at_wib}", '
+            f'"agent_version": "{__version__}", '
+            f'"agent_instance_id": "{instance_id}", '
+            f'"camera_health": "ok" }}'
+        )
+
+        return {
+            "ok": True,
+            "total_count": det_res.total_count,
+            "head_count": len(det_res.head_boxes),
+            "body_fallback_count": len(det_res.fallback_body_boxes),
+            "chair_suppressed": det_res.chair_suppressed,
+            "hybrid_mode": det_res.hybrid_mode,
+            "inference_ms": round(det_res.inference_ms, 1),
+            "camera_masked": mask_camera_source(camera_source),
+            "sent_to_server": Boolean(server_resp),
+            "transport": server_resp.get("transport") if server_resp else None,
+            "sample_payload": sample_payload,
+            "preview_data_url": preview_data_url,
+        }
+
+    def upsert_stream(
+        self,
+        *,
+        room_id: str,
+        room_name: str,
+        building_location: str,
+        capacity: int,
+        camera_source: str,
+        camera_label: str,
+        camera_kind: str = "local",
+        hybrid_mode: bool = False,
+        interval_seconds: int = 120,
+        auto_sleep_outside_hours: bool = True,
+        opening_hours: dict[str, Any] | None = None,
+        is_temporarily_closed: bool = False,
+        stream_id: str | None = None,
+    ) -> StreamAssignment:
+        with self._lock:
+            existing = next(
+                (
+                    s
+                    for s in self.config.streams
+                    if (stream_id and s.stream_id == stream_id)
+                    or s.room_id == room_id
+                ),
+                None,
+            )
+            if existing:
+                existing.room_id = room_id
+                existing.room_name = room_name
+                existing.building_location = building_location
+                existing.capacity = max(1, int(capacity))
+                existing.camera_source = camera_source.strip()
+                existing.camera_label = camera_label.strip() or mask_camera_source(
+                    camera_source
+                )
+                existing.camera_kind = camera_kind
+                existing.hybrid_mode = bool(hybrid_mode)
+                existing.interval_seconds = max(5, int(interval_seconds))
+                existing.auto_sleep_outside_hours = bool(
+                    auto_sleep_outside_hours
+                )
+                if isinstance(opening_hours, dict) and opening_hours:
+                    existing.opening_hours = dict(opening_hours)
+                existing.is_temporarily_closed = bool(is_temporarily_closed)
+                existing.enabled = True
+                target = existing
+            else:
+                target = StreamAssignment(
+                    stream_id=stream_id or str(uuid.uuid4()),
+                    room_id=room_id,
+                    room_name=room_name,
+                    building_location=building_location,
+                    capacity=max(1, int(capacity)),
+                    camera_source=camera_source.strip(),
+                    camera_label=camera_label.strip()
+                    or mask_camera_source(camera_source),
+                    camera_kind=camera_kind,
+                    hybrid_mode=bool(hybrid_mode),
+                    interval_seconds=max(5, int(interval_seconds)),
+                    enabled=True,
+                    auto_sleep_outside_hours=bool(auto_sleep_outside_hours),
+                    opening_hours=dict(opening_hours)
+                    if isinstance(opening_hours, dict)
+                    else {},
+                    is_temporarily_closed=bool(is_temporarily_closed),
+                )
+                self.config.streams.append(target)
+
+            self._global_paused = False
+            rt = self._runtime.setdefault(
+                target.stream_id, StreamRuntimeState()
+            )
+            rt.last_error = None
+            rt.next_due_monotonic = 0.0
+            sleeping, hint = self._is_stream_auto_sleeping(target, rt)
+            rt.sleep_hint = hint
+            rt.status = "tidur_terjadwal" if sleeping else "berjalan"
+            self.config.save()
+            return target
+
+    def update_stream_settings(
+        self,
+        stream_id: str,
+        *,
+        enabled: bool | None = None,
+        hybrid_mode: bool | None = None,
+        interval_seconds: int | None = None,
+        auto_sleep_outside_hours: bool | None = None,
+    ) -> StreamAssignment:
+        with self._lock:
+            target = next(
+                (s for s in self.config.streams if s.stream_id == stream_id),
+                None,
+            )
+            if not target:
+                raise KeyError("Saluran kamera tidak ditemukan.")
+
+            if enabled is not None:
+                target.enabled = bool(enabled)
+                if target.enabled:
+                    self._global_paused = False
+            if hybrid_mode is not None:
+                target.hybrid_mode = bool(hybrid_mode)
+            if interval_seconds is not None:
+                target.interval_seconds = max(5, int(interval_seconds))
+            if auto_sleep_outside_hours is not None:
+                target.auto_sleep_outside_hours = bool(auto_sleep_outside_hours)
+
+            rt = self._runtime.setdefault(stream_id, StreamRuntimeState())
+            if not target.enabled or self._global_paused:
+                rt.status = "dijeda"
+            else:
+                sleeping, hint = self._is_stream_auto_sleeping(target, rt)
+                rt.sleep_hint = hint
+                rt.status = "tidur_terjadwal" if sleeping else "berjalan"
+                if not sleeping:
+                    rt.next_due_monotonic = 0.0
+
+            self.config.save()
+            return target
+
+    def remove_stream(self, stream_id: str) -> None:
+        with self._lock:
+            if self._active_preview_stream_id == stream_id:
+                self._active_preview_stream_id = None
+            self.config.streams = [
+                s for s in self.config.streams if s.stream_id != stream_id
+            ]
+            self._runtime.pop(stream_id, None)
+            self.config.save()
+
+    def trigger_stream_now(self, stream_id: str) -> None:
+        with self._lock:
+            self._global_paused = False
+            target = next(
+                (s for s in self.config.streams if s.stream_id == stream_id),
+                None,
+            )
+            if target:
+                target.enabled = True
+            rt = self._runtime.setdefault(stream_id, StreamRuntimeState())
+            rt.force_once = True
+            rt.status = "berjalan"
+            rt.next_due_monotonic = 0.0
+
+    def _execute_one_stream_cycle(self, stream: StreamAssignment) -> None:
+        hm_wib = now_wib_hm()
+
+        with self._lock:
+            key = self.config.api_key.strip()
+            rt_init = self._runtime.setdefault(
+                stream.stream_id, StreamRuntimeState()
+            )
+            rt_init.force_once = False
+
+        if not key:
+            with self._lock:
+                rt = self._runtime.setdefault(
+                    stream.stream_id, StreamRuntimeState()
+                )
+                rt.status = "gagal_server"
+                rt.last_error = "Kunci API Fakultas belum diisi."
+                rt.next_due_monotonic = (
+                    time.monotonic() + stream.interval_seconds
+                )
+            return
+
+        frame = None
+        try:
+            frame = capture_single_snapshot(stream.camera_source)
+            det_res = self._infer_frame(frame, hybrid_mode=stream.hybrid_mode)
+        except Exception as cam_exc:
+            with self._lock:
+                rt = self._runtime.setdefault(
+                    stream.stream_id, StreamRuntimeState()
+                )
+                rt.status = "gagal_kamera"
+                rt.camera_health = "error"
+                rt.last_error = str(cam_exc)
+                rt.history.appendleft(
+                    DeliveryLogEntry(
+                        time_wib=hm_wib,
+                        status_text="Gagal kamera",
+                        count=None,
+                        ok=False,
+                    )
+                )
+                rt.next_due_monotonic = (
+                    time.monotonic() + min(30, stream.interval_seconds)
+                )
+            return
+        finally:
+            wipe_frame_from_ram(frame)
+            with self._lock:
+                self._total_frames_wiped += 1
+
+        try:
+            self.api_client.send_occupancy(
+                key,
+                room_id=stream.room_id,
+                occupancy_count=det_res.total_count,
+                camera_health="ok",
+            )
+            with self._lock:
+                rt = self._runtime.setdefault(
+                    stream.stream_id, StreamRuntimeState()
+                )
+                rt.status = "berjalan"
+                rt.camera_health = "ok"
+                rt.server_connected = True
+                rt.last_count = det_res.total_count
+                rt.last_head_count = len(det_res.head_boxes)
+                rt.last_body_count = len(det_res.fallback_body_boxes)
+                rt.last_inference_ms = round(det_res.inference_ms, 1)
+                rt.last_sent_wib = f"{hm_wib} WIB"
+                rt.last_error = None
+                rt.history.appendleft(
+                    DeliveryLogEntry(
+                        time_wib=hm_wib,
+                        status_text="202 diterima",
+                        count=det_res.total_count,
+                        ok=True,
+                    )
+                )
+                rt.next_due_monotonic = (
+                    time.monotonic() + stream.interval_seconds
+                )
+        except Exception as srv_exc:
+            with self._lock:
+                rt = self._runtime.setdefault(
+                    stream.stream_id, StreamRuntimeState()
+                )
+                rt.status = "gagal_server"
+                rt.camera_health = "ok"
+                rt.server_connected = False
+                rt.last_count = det_res.total_count
+                rt.last_error = str(srv_exc)
+                rt.history.appendleft(
+                    DeliveryLogEntry(
+                        time_wib=hm_wib,
+                        status_text="Gagal kirim",
+                        count=det_res.total_count,
+                        ok=False,
+                    )
+                )
+                rt.next_due_monotonic = (
+                    time.monotonic() + min(30, stream.interval_seconds)
+                )
+
+    def _scheduler_loop(self) -> None:
+        while not self._stop_event.is_set():
+            due_stream: StreamAssignment | None = None
+            now_m = time.monotonic()
+
+            should_sync_schedule = False
+            with self._lock:
+                if (
+                    self.config.api_key.strip()
+                    and self.config.streams
+                    and now_m >= self._next_schedule_sync_monotonic
+                ):
+                    self._next_schedule_sync_monotonic = now_m + 180.0
+                    should_sync_schedule = True
+
+            if should_sync_schedule:
+                try:
+                    self.list_faculty_rooms()
+                except Exception:
+                    pass
+
+            with self._lock:
+                if not self._global_paused:
+                    for s in self.config.streams:
+                        if not s.enabled:
+                            continue
+                        rt = self._runtime.setdefault(
+                            s.stream_id, StreamRuntimeState()
+                        )
+                        sleeping, hint = self._is_stream_auto_sleeping(s, rt)
+                        rt.sleep_hint = hint
+                        if sleeping:
+                            rt.status = "tidur_terjadwal"
+                            continue
+                        if rt.status == "tidur_terjadwal":
+                            rt.status = "berjalan"
+                            rt.next_due_monotonic = 0.0
+
+                        if self._active_preview_stream_id == s.stream_id:
+                            # Preview generator handles live inference & scheduled sends while open
+                            continue
+                        if now_m >= rt.next_due_monotonic:
+                            due_stream = s
+                            break
+
+            if due_stream is not None:
+                self._execute_one_stream_cycle(due_stream)
+            else:
+                self._stop_event.wait(0.4)
+
+    def stop_preview(self) -> None:
+        with self._lock:
+            self._active_preview_stream_id = None
+
+    def stream_live_preview_mjpeg(self, stream_id: str) -> Iterator[bytes]:
+        """Yield in-memory annotated MJPEG frames for 127.0.0.1 demo preview (0 disk writes)."""
+        with self._lock:
+            target = next(
+                (s for s in self.config.streams if s.stream_id == stream_id),
+                None,
+            )
+            if not target:
+                return
+            self._active_preview_stream_id = stream_id
+
+        cap = open_video_capture(target.camera_source)
+        if not cap.isOpened():
+            with self._lock:
+                if self._active_preview_stream_id == stream_id:
+                    self._active_preview_stream_id = None
+            return
+
+        try:
+            while not self._stop_event.is_set():
+                with self._lock:
+                    if self._active_preview_stream_id != stream_id:
+                        break
+                    current_stream = next(
+                        (
+                            s
+                            for s in self.config.streams
+                            if s.stream_id == stream_id
+                        ),
+                        None,
+                    )
+                    key = self.config.api_key.strip()
+                    global_paused = self._global_paused
+
+                if current_stream is None:
+                    break
+
+                ok, frame = cap.read()
+                if not ok or frame is None:
+                    time.sleep(0.08)
+                    continue
+
+                det_res = self._infer_frame(
+                    frame, hybrid_mode=current_stream.hybrid_mode
+                )
+                annotated = draw_detections(
+                    frame,
+                    det_res,
+                    extra_subtitle=(
+                        f"{current_stream.room_name} · Preview Lokal RAM (0 KB dikirim keluar)"
+                    ),
+                )
+                wipe_frame_from_ram(frame)
+
+                h, w = annotated.shape[:2]
+                if w > 768:
+                    scale = 768.0 / w
+                    annotated = cv2.resize(
+                        annotated,
+                        (768, int(round(h * scale))),
+                        interpolation=cv2.INTER_AREA,
+                    )
+
+                ok_jpg, buf = cv2.imencode(
+                    ".jpg", annotated, [int(cv2.IMWRITE_JPEG_QUALITY), 75]
+                )
+                wipe_frame_from_ram(annotated)
+                with self._lock:
+                    self._total_frames_wiped += 1
+
+                # Also honor scheduled occupancy telemetry sends while previewing live!
+                now_m = time.monotonic()
+                should_send = False
+                with self._lock:
+                    rt = self._runtime.setdefault(
+                        stream_id, StreamRuntimeState()
+                    )
+                    rt.last_count = det_res.total_count
+                    rt.last_head_count = len(det_res.head_boxes)
+                    rt.last_body_count = len(det_res.fallback_body_boxes)
+                    rt.last_inference_ms = round(det_res.inference_ms, 1)
+                    sleeping, hint = self._is_stream_auto_sleeping(
+                        current_stream, rt
+                    )
+                    rt.sleep_hint = hint
+                    if sleeping:
+                        rt.status = "tidur_terjadwal"
+                    elif (
+                        not global_paused
+                        and current_stream.enabled
+                        and key
+                        and now_m >= rt.next_due_monotonic
+                    ):
+                        rt.force_once = False
+                        rt.next_due_monotonic = (
+                            now_m + current_stream.interval_seconds
+                        )
+                        should_send = True
+
+                if should_send:
+                    count_to_send = det_res.total_count
+                    room_to_send = current_stream.room_id
+
+                    def _bg_send() -> None:
+                        hm_wib = now_wib_hm()
+                        try:
+                            self.api_client.send_occupancy(
+                                key,
+                                room_id=room_to_send,
+                                occupancy_count=count_to_send,
+                                camera_health="ok",
+                            )
+                            with self._lock:
+                                rt_inner = self._runtime.setdefault(
+                                    stream_id, StreamRuntimeState()
+                                )
+                                rt_inner.status = "berjalan"
+                                rt_inner.camera_health = "ok"
+                                rt_inner.server_connected = True
+                                rt_inner.last_sent_wib = f"{hm_wib} WIB"
+                                rt_inner.last_error = None
+                                rt_inner.history.appendleft(
+                                    DeliveryLogEntry(
+                                        time_wib=hm_wib,
+                                        status_text="202 diterima",
+                                        count=count_to_send,
+                                        ok=True,
+                                    )
+                                )
+                        except Exception as exc:
+                            with self._lock:
+                                rt_inner = self._runtime.setdefault(
+                                    stream_id, StreamRuntimeState()
+                                )
+                                rt_inner.status = "gagal_server"
+                                rt_inner.last_error = str(exc)
+                                rt_inner.history.appendleft(
+                                    DeliveryLogEntry(
+                                        time_wib=hm_wib,
+                                        status_text="Gagal kirim",
+                                        count=count_to_send,
+                                        ok=False,
+                                    )
+                                )
+
+                    threading.Thread(
+                        target=_bg_send, daemon=True
+                    ).start()
+
+                if ok_jpg:
+                    jpg_bytes = buf.tobytes()
+                    yield (
+                        b"--frame\r\n"
+                        b"Content-Type: image/jpeg\r\n\r\n"
+                        + jpg_bytes
+                        + b"\r\n"
+                    )
+
+                time.sleep(0.08)
+        finally:
+            cap.release()
+            with self._lock:
+                if self._active_preview_stream_id == stream_id:
+                    self._active_preview_stream_id = None
+
+    def get_snapshot_state(self) -> dict[str, Any]:
+        now_m = time.monotonic()
+        with self._lock:
+            streams_payload = []
+            for s in self.config.streams:
+                rt = self._runtime.setdefault(
+                    s.stream_id, StreamRuntimeState()
+                )
+                sleeping, hint = self._is_stream_auto_sleeping(s, rt)
+                rt.sleep_hint = hint
+                if self._global_paused or not s.enabled:
+                    eff_status = "dijeda"
+                elif sleeping:
+                    eff_status = "tidur_terjadwal"
+                elif rt.status == "tidur_terjadwal":
+                    eff_status = "berjalan"
+                else:
+                    eff_status = rt.status
+
+                rem_sec = max(0, int(round(rt.next_due_monotonic - now_m)))
+                streams_payload.append(
+                    {
+                        "stream_id": s.stream_id,
+                        "room_id": s.room_id,
+                        "room_name": s.room_name,
+                        "building_location": s.building_location,
+                        "capacity": s.capacity,
+                        "camera_source_masked": mask_camera_source(
+                            s.camera_source
+                        ),
+                        "camera_source": s.camera_source,
+                        "camera_label": s.camera_label,
+                        "camera_kind": s.camera_kind,
+                        "hybrid_mode": s.hybrid_mode,
+                        "auto_sleep_outside_hours": s.auto_sleep_outside_hours,
+                        "sleep_hint": rt.sleep_hint,
+                        "interval_seconds": s.interval_seconds,
+                        "enabled": s.enabled,
+                        "status": eff_status,
+                        "camera_health": rt.camera_health,
+                        "server_connected": rt.server_connected,
+                        "last_count": rt.last_count,
+                        "last_head_count": rt.last_head_count,
+                        "last_body_count": rt.last_body_count,
+                        "last_inference_ms": rt.last_inference_ms,
+                        "last_sent_wib": rt.last_sent_wib,
+                        "last_error": rt.last_error,
+                        "seconds_until_next": rem_sec,
+                        "is_previewing": self._active_preview_stream_id
+                        == s.stream_id,
+                        "history": [
+                            {
+                                "time_wib": h.time_wib,
+                                "status_text": h.status_text,
+                                "count": h.count,
+                                "ok": h.ok,
+                            }
+                            for h in list(rt.history)[:5]
+                        ],
+                    }
+                )
+
+            return {
+                "version": __version__,
+                "global_paused": self._global_paused,
+                "stored_images_on_disk": 0,
+                "total_frames_wiped": self._total_frames_wiped,
+                "config": self.config.to_public_dict(),
+                "streams": streams_payload,
+            }
+
+
+def Boolean(val: Any) -> bool:
+    return bool(val)

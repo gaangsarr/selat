@@ -327,9 +327,20 @@ export function AdminKeysAndRoomsPanel({
                       />
                     </td>
                     <td className="px-4 py-3.5 text-xs font-medium text-selat-muted">
-                      {rm.last_captured_at
-                        ? formatWibTime(rm.last_captured_at)
-                        : "Belum pernah mengirim"}
+                      {rm.last_captured_at ? (
+                        <div>
+                          <span className="font-semibold text-selat-navy">
+                            {formatWibTime(rm.last_captured_at)}
+                          </span>
+                          {typeof rm.last_occupancy_count === "number" && (
+                            <p className="text-[11px] font-semibold text-[#0A699E]">
+                              Terdeteksi: {rm.last_occupancy_count} orang
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        "Belum pernah mengirim"
+                      )}
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-1.5">
@@ -409,7 +420,7 @@ export function AdminKeysAndRoomsPanel({
               <p className="mt-2 text-xs font-medium text-selat-muted">
                 Kiriman terakhir:{" "}
                 {rm.last_captured_at
-                  ? formatWibTime(rm.last_captured_at)
+                  ? `${formatWibTime(rm.last_captured_at)}${typeof rm.last_occupancy_count === "number" ? ` (${rm.last_occupancy_count} orang)` : ""}`
                   : "Belum pernah mengirim"}
               </p>
 

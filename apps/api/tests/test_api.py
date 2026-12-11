@@ -47,6 +47,20 @@ class StatusEnginePriorityTests(unittest.TestCase):
         self.assertEqual(st_night.status, "Tutup")
         self.assertIsNone(st_night.occupancy_count)
 
+        # Outside operating hours with stale reading (>15 min) -> Tutup & tidur_terjadwal (Eco-Sleep)
+        st_sleep = evaluate_room_state(
+            capacity=40,
+            opening_hours=self.hours,
+            is_temporarily_closed=False,
+            is_paired=True,
+            last_occupancy_count=15,
+            last_captured_at=self.wed_2230_wib_utc - timedelta(minutes=45),
+            now_utc=self.wed_2230_wib_utc,
+        )
+        self.assertEqual(st_sleep.status, "Tutup")
+        self.assertEqual(st_sleep.connection_status, "tidur_terjadwal")
+        self.assertEqual(st_sleep.connection_label, "Tidur terjadwal")
+
         # Temporarily closed during open hours -> Tutup
         st_temp = evaluate_room_state(
             capacity=40,

@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 
 from . import __version__
+from .config import PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL
 
 
 def sha256_hex(raw_key: str) -> str:
@@ -62,7 +63,10 @@ def resolve_supabase_fallback_config() -> tuple[str | None, str | None]:
             )
         )
 
-    return (url.rstrip("/") if url else None), key
+    return (
+        (url.rstrip("/") if url else PUBLIC_SUPABASE_URL),
+        (key if key else PUBLIC_SUPABASE_ANON_KEY),
+    )
 
 
 class SelatEdgeApiClient:
@@ -138,7 +142,7 @@ class SelatEdgeApiClient:
                 f"{self._sb_url}/rest/v1/rooms",
                 headers=sb_headers,
                 params={
-                    "select": "id,name,building_location,capacity,is_paired,agent_instance_id,last_occupancy_count,last_captured_at,is_temporarily_closed",
+                    "select": "id,name,building_location,capacity,opening_hours,is_paired,agent_instance_id,last_occupancy_count,last_captured_at,is_temporarily_closed",
                     "faculty_id": f"eq.{fac_id}",
                     "order": "name.asc",
                 },
@@ -147,6 +151,9 @@ class SelatEdgeApiClient:
             raw_rooms = rooms_res.json()
 
         now = datetime.now(timezone.utc)
+        wib_now = now.astimezone(
+            timezone(offset=__import__("datetime").timedelta(hours=7))
+        )
         rooms_out = []
         unconnected = 0
         connected = 0
@@ -159,18 +166,42 @@ class SelatEdgeApiClient:
                 dt = datetime.fromisoformat(captured_str.replace("Z", "+00:00"))
                 is_fresh = (now - dt).total_seconds() <= 15 * 60
 
+            oh = r.get("opening_hours") if isinstance(r.get("opening_hours"), dict) else {}
+            temp_closed = bool(r.get("is_temporarily_closed"))
+            is_open_now = not temp_closed
+            if is_open_now and oh:
+                wd = wib_now.weekday()
+                slot = (
+                    oh.get("mon_fri")
+                    if wd < 5
+                    else (oh.get("sat") if wd == 5 else oh.get("sun"))
+                )
+                if not isinstance(slot, dict) or not slot.get("open") or not slot.get("close"):
+                    is_open_now = False
+                else:
+                    o_parts = str(slot["open"]).split(":")
+                    c_parts = str(slot["close"]).split(":")
+                    o_min = int(o_parts[0]) * 60 + int(o_parts[1])
+                    c_min = int(c_parts[0]) * 60 + int(c_parts[1])
+                    cur_min = wib_now.hour * 60 + wib_now.minute
+                    is_open_now = o_min <= cur_min < c_min
+
             if not r.get("is_paired") and not captured_str:
                 conn_status = "belum_terhubung"
                 conn_label = "Belum terhubung CCTV"
                 unconnected += 1
-            elif not is_fresh:
-                conn_status = "terputus"
-                conn_label = "Terputus"
-                disconnected += 1
-            else:
+            elif is_fresh:
                 conn_status = "terhubung"
                 conn_label = "Terhubung"
                 connected += 1
+            elif not is_open_now:
+                conn_status = "tidur_terjadwal"
+                conn_label = "Tidur terjadwal"
+                connected += 1
+            else:
+                conn_status = "terputus"
+                conn_label = "Terputus"
+                disconnected += 1
 
             rooms_out.append(
                 {
@@ -178,6 +209,8 @@ class SelatEdgeApiClient:
                     "name": r["name"],
                     "building_location": r["building_location"],
                     "capacity": r["capacity"],
+                    "opening_hours": oh,
+                    "is_temporarily_closed": temp_closed,
                     "connection_status": conn_status,
                     "connection_label": conn_label,
                     "is_paired": bool(r.get("is_paired")),

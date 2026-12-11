@@ -19,6 +19,7 @@ RoomStatusLiteral = Literal[
 ConnectionStatusLiteral = Literal[
     "belum_terhubung",
     "terhubung",
+    "tidur_terjadwal",
     "terputus",
 ]
 
@@ -66,6 +67,10 @@ class RoomOut(BaseModel):
     agent_instance_id: str | None = None
     agent_version: str | None = None
     camera_health: CameraHealthLiteral = "unknown"
+    last_occupancy_count: int | None = Field(
+        default=None,
+        description="Angka deteksi mentah terakhir dari Edge Agent (tetap terisi walau di luar jam buka).",
+    )
     last_captured_at: datetime | None = None
     minutes_since_update: int | None = None
     today_hours_label: str | None = None

@@ -73,7 +73,9 @@ export function AdminOverviewPanel({
   const stats = useMemo(() => {
     const total = rooms.length;
     const connected = rooms.filter(
-      (r) => r.connection_status === "terhubung"
+      (r) =>
+        r.connection_status === "terhubung" ||
+        r.connection_status === "tidur_terjadwal"
     ).length;
     const attentionConn = rooms.filter(
       (r) =>
@@ -380,9 +382,21 @@ export function AdminOverviewPanel({
                       <StatusBadge status={rm.status} size="sm" />
                     </td>
                     <td className="px-4 py-3.5 font-bold text-selat-navy">
-                      {rm.occupancy_count !== null
-                        ? `${rm.occupancy_count} / ${rm.capacity} (${rm.occupancy_pct}%)`
-                        : `-- / ${rm.capacity}`}
+                      {rm.occupancy_count !== null ? (
+                        `${rm.occupancy_count} / ${rm.capacity} (${rm.occupancy_pct}%)`
+                      ) : rm.connection_status === "terhubung" &&
+                        typeof rm.last_occupancy_count === "number" ? (
+                        <div>
+                          <span>
+                            {rm.last_occupancy_count} / {rm.capacity}
+                          </span>
+                          <p className="mt-0.5 text-[11px] font-semibold text-[#0A699E]">
+                            Sensor live (di luar jam buka)
+                          </p>
+                        </div>
+                      ) : (
+                        `-- / ${rm.capacity}`
+                      )}
                     </td>
                     <td className="px-4 py-3.5">
                       <ConnectionBadge
@@ -392,7 +406,20 @@ export function AdminOverviewPanel({
                       />
                     </td>
                     <td className="px-4 py-3.5 text-xs font-medium text-selat-muted">
-                      {formatRoomFreshness(rm)}
+                      {rm.status === "Tutup" &&
+                      rm.connection_status === "terhubung" &&
+                      rm.last_captured_at ? (
+                        <div>
+                          <span className="font-semibold text-selat-navy">
+                            {formatWibTime(rm.last_captured_at)}
+                          </span>
+                          <p className="text-[11px] text-selat-muted">
+                            Portal: {formatRoomFreshness(rm)}
+                          </p>
+                        </div>
+                      ) : (
+                        formatRoomFreshness(rm)
+                      )}
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-1.5">
@@ -473,10 +500,17 @@ export function AdminOverviewPanel({
                 <span className="font-bold text-selat-navy">
                   {rm.occupancy_count !== null
                     ? `${rm.occupancy_count} / ${rm.capacity} kursi (${rm.occupancy_pct}%)`
-                    : `-- / ${rm.capacity} kursi`}
+                    : rm.connection_status === "terhubung" &&
+                        typeof rm.last_occupancy_count === "number"
+                      ? `${rm.last_occupancy_count} / ${rm.capacity} kursi (sensor live)`
+                      : `-- / ${rm.capacity} kursi`}
                 </span>
                 <span className="font-medium text-selat-muted">
-                  {formatRoomFreshness(rm)}
+                  {rm.status === "Tutup" &&
+                  rm.connection_status === "terhubung" &&
+                  rm.last_captured_at
+                    ? `${formatWibTime(rm.last_captured_at)} · ${formatRoomFreshness(rm)}`
+                    : formatRoomFreshness(rm)}
                 </span>
               </div>
 

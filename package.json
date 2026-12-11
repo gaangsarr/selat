@@ -9,6 +9,8 @@
     "start": "npm --prefix apps/web run start",
     "lint": "npm --prefix apps/web run lint",
     "dev:api": "apps\\api\\.venv\\Scripts\\uvicorn main:app --app-dir apps/api --reload --port 8000",
+    "dev:edge": "apps\\edge-agent\\.venv\\Scripts\\python apps/edge-agent/tray_app.py",
+    "build:edge": "powershell -ExecutionPolicy Bypass -File apps/edge-agent/build_exe.ps1",
     "test:api": "apps\\api\\.venv\\Scripts\\python -m unittest discover -s apps/api/tests -v",
     "test:webcam": "apps\\edge-agent\\.venv\\Scripts\\python apps/edge-agent/test_webcam.py --hybrid",
     "test:webcam:usb": "apps\\edge-agent\\.venv\\Scripts\\python apps/edge-agent/test_webcam.py --hybrid --source 1",

@@ -6,3 +6,4 @@ fastapi>=0.115.0
 uvicorn>=0.32.0
 pystray>=0.19.5
 Pillow>=10.4.0
+pyinstaller>=6.11.0

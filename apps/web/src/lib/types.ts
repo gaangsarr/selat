@@ -6,7 +6,11 @@ export type RoomStatus =
   | "Ramai"
   | "Penuh";
 
-export type ConnectionStatus = "belum_terhubung" | "terhubung" | "terputus";
+export type ConnectionStatus =
+  | "belum_terhubung"
+  | "terhubung"
+  | "tidur_terjadwal"
+  | "terputus";
 
 export type CameraHealth = "ok" | "degraded" | "error" | "unknown";
 
@@ -61,6 +65,7 @@ export interface Room {
   agent_instance_id: string | null;
   agent_version: string | null;
   camera_health: CameraHealth;
+  last_occupancy_count?: number | null;
   last_captured_at: string | null;
   minutes_since_update: number | null;
   today_hours_label: string | null;

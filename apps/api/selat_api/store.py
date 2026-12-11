@@ -444,6 +444,7 @@ class SelatStore:
             agent_instance_id=raw_room.get("agent_instance_id"),
             agent_version=raw_room.get("agent_version"),
             camera_health=raw_room.get("camera_health") or "unknown",
+            last_occupancy_count=raw_room.get("last_occupancy_count"),
             last_captured_at=captured_dt,
             minutes_since_update=ev.minutes_since_update,
             today_hours_label=ev.today_hours_label,
@@ -609,7 +610,9 @@ class SelatStore:
         return AgentFacultyRoomsResponse(
             faculty=faculty,
             unconnected_count=sum(1 for r in rooms if r.connection_status == "belum_terhubung"),
-            connected_count=sum(1 for r in rooms if r.connection_status == "terhubung"),
+            connected_count=sum(
+                1 for r in rooms if r.connection_status in ("terhubung", "tidur_terjadwal")
+            ),
             disconnected_count=sum(1 for r in rooms if r.connection_status == "terputus"),
             rooms=rooms,
         )

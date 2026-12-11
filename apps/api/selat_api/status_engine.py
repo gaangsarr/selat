@@ -114,22 +114,27 @@ def evaluate_room_state(
         minutes_ago = int(delta_sec // 60)
         is_fresh = delta_sec <= (freshness_ttl_minutes * 60)
 
-    # 1. Evaluate CCTV / Edge Agent connection health independently
+    # 1. Evaluate opening hours & CCTV / Edge Agent connection health
+    is_open_schedule, today_label = is_within_opening_hours(opening_hours, now_local)
+    is_closed_now = is_temporarily_closed or not is_open_schedule
+
     if not is_paired and captured_utc is None:
         conn_status = "belum_terhubung"
         conn_label = "Belum terhubung CCTV"
-    elif not is_fresh:
+    elif is_fresh:
+        conn_status = "terhubung"
+        conn_label = "Terhubung"
+    elif is_closed_now:
+        conn_status = "tidur_terjadwal"
+        conn_label = "Tidur terjadwal"
+    else:
         conn_status = "terputus"
         conn_label = (
             f"Terputus {minutes_ago} mnt" if minutes_ago is not None else "Terputus"
         )
-    else:
-        conn_status = "terhubung"
-        conn_label = "Terhubung"
 
     # 2. Strict Priority 1: Tutup (outside opening hours OR temporarily closed by Admin)
-    is_open_schedule, today_label = is_within_opening_hours(opening_hours, now_local)
-    if is_temporarily_closed or not is_open_schedule:
+    if is_closed_now:
         return EvaluatedRoomState(
             status="Tutup",
             connection_status=conn_status,

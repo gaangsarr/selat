@@ -140,28 +140,32 @@ export function evaluateRoomState(input: {
     }
   }
 
+  const { isOpenNow, todayLabel } = evaluateOpeningHours(
+    input.opening_hours,
+    now
+  );
+  const isClosedNow = input.is_temporarily_closed || !isOpenNow;
+
   let connectionStatus: ConnectionStatus;
   let connectionLabel: string;
 
   if (!input.is_paired && !input.last_captured_at) {
     connectionStatus = "belum_terhubung";
     connectionLabel = "Belum terhubung CCTV";
-  } else if (!isFresh) {
+  } else if (isFresh) {
+    connectionStatus = "terhubung";
+    connectionLabel = "Terhubung";
+  } else if (isClosedNow) {
+    connectionStatus = "tidur_terjadwal";
+    connectionLabel = "Tidur terjadwal";
+  } else {
     connectionStatus = "terputus";
     connectionLabel =
       minutesAgo !== null ? `Terputus ${minutesAgo} mnt` : "Terputus";
-  } else {
-    connectionStatus = "terhubung";
-    connectionLabel = "Terhubung";
   }
 
-  const { isOpenNow, todayLabel } = evaluateOpeningHours(
-    input.opening_hours,
-    now
-  );
-
   // Strict Priority 1: Tutup
-  if (input.is_temporarily_closed || !isOpenNow) {
+  if (isClosedNow) {
     return {
       status: "Tutup",
       connection_status: connectionStatus,
