@@ -9,6 +9,11 @@
     "start": "npm --prefix apps/web run start",
     "lint": "npm --prefix apps/web run lint",
     "dev:api": "apps\\api\\.venv\\Scripts\\uvicorn main:app --app-dir apps/api --reload --port 8000",
-    "test:api": "apps\\api\\.venv\\Scripts\\python -m unittest discover -s apps/api/tests -v"
+    "test:api": "apps\\api\\.venv\\Scripts\\python -m unittest discover -s apps/api/tests -v",
+    "test:webcam": "apps\\edge-agent\\.venv\\Scripts\\python apps/edge-agent/test_webcam.py --hybrid",
+    "test:webcam:usb": "apps\\edge-agent\\.venv\\Scripts\\python apps/edge-agent/test_webcam.py --hybrid --source 1",
+    "list:cameras": "apps\\edge-agent\\.venv\\Scripts\\python apps/edge-agent/test_webcam.py --list-cameras",
+    "test:webcam:head": "apps\\edge-agent\\.venv\\Scripts\\python apps/edge-agent/test_webcam.py",
+    "test:edge": "apps\\edge-agent\\.venv\\Scripts\\python -m unittest discover -s apps/edge-agent/tests -v"
   }
 }

@@ -1,0 +1,574 @@
+"""Pure ONNX Runtime YOLO26n Detector with Toggleable Hybrid Dual-Cue Fusion.
+
+Supports:
+  - Single-model CCTV mode (hybrid_mode=False, default): runs only yolo26n-head.onnx
+    (raw output [1, 5, 8400], 1 class 0=head, conf=0.25).
+  - Hybrid close-up / webcam mode (hybrid_mode=True): runs yolo26n-head.onnx +
+    yolo26n-coco.onnx (raw output [1, 84, 8400], classes 0=person & 56=chair)
+    with Chair-Aware Suppression and Anti Double-Count Fusion.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Sequence
+
+import cv2
+import numpy as np
+import onnxruntime as ort
+
+BoxWithScore = tuple[float, float, float, float, float]
+
+
+@dataclass(frozen=True)
+class DetectionResult:
+    total_count: int
+    head_boxes: list[BoxWithScore]
+    fallback_body_boxes: list[BoxWithScore]
+    chair_suppressed: int
+    hybrid_mode: bool
+    inference_ms: float
+
+
+def box_iou(
+    a: tuple[float, float, float, float],
+    b: tuple[float, float, float, float],
+) -> float:
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    iw, ih = max(0.0, ix2 - ix1), max(0.0, iy2 - iy1)
+    inter = iw * ih
+    if inter <= 0.0:
+        return 0.0
+    area_a = max(1.0, (a[2] - a[0]) * (a[3] - a[1]))
+    area_b = max(1.0, (b[2] - b[0]) * (b[3] - b[1]))
+    return inter / (area_a + area_b - inter)
+
+
+def letterbox_bgr(
+    image_bgr: np.ndarray,
+    imgsz: int = 640,
+) -> tuple[np.ndarray, float, int, int]:
+    """Resize and pad BGR image to (imgsz, imgsz) matching Ultralytics letterbox."""
+    orig_h, orig_w = image_bgr.shape[:2]
+    gain = min(imgsz / orig_h, imgsz / orig_w)
+    new_unpad_w = int(round(orig_w * gain))
+    new_unpad_h = int(round(orig_h * gain))
+
+    dw = (imgsz - new_unpad_w) / 2.0
+    dh = (imgsz - new_unpad_h) / 2.0
+
+    if (orig_w, orig_h) != (new_unpad_w, new_unpad_h):
+        resized = cv2.resize(
+            image_bgr, (new_unpad_w, new_unpad_h), interpolation=cv2.INTER_LINEAR
+        )
+    else:
+        resized = image_bgr
+
+    top, bottom = int(round(dh - 0.1)), int(round(dh + 0.1))
+    left, right = int(round(dw - 0.1)), int(round(dw + 0.1))
+    padded = cv2.copyMakeBorder(
+        resized,
+        top,
+        bottom,
+        left,
+        right,
+        cv2.BORDER_CONSTANT,
+        value=(114, 114, 114),
+    )
+
+    rgb = padded[:, :, ::-1]
+    chw = np.transpose(rgb, (2, 0, 1))
+    tensor = np.ascontiguousarray(chw, dtype=np.float32) / 255.0
+    return tensor[None, ...], gain, left, top
+
+
+def nms_numpy(
+    boxes_xyxy: np.ndarray,
+    scores: np.ndarray,
+    iou_thres: float = 0.45,
+    max_det: int = 300,
+) -> np.ndarray:
+    """Pure NumPy greedy Non-Maximum Suppression matching torchvision.ops.nms."""
+    if len(boxes_xyxy) == 0:
+        return np.empty((0,), dtype=np.int64)
+
+    x1 = boxes_xyxy[:, 0]
+    y1 = boxes_xyxy[:, 1]
+    x2 = boxes_xyxy[:, 2]
+    y2 = boxes_xyxy[:, 3]
+    areas = np.maximum(0.0, x2 - x1) * np.maximum(0.0, y2 - y1)
+
+    order = scores.argsort()[::-1]
+    if len(order) > 30000:
+        order = order[:30000]
+
+    keep: list[int] = []
+    while order.size > 0:
+        i = int(order[0])
+        keep.append(i)
+        if len(keep) >= max_det or order.size == 1:
+            break
+
+        rest = order[1:]
+        xx1 = np.maximum(x1[i], x1[rest])
+        yy1 = np.maximum(y1[i], y1[rest])
+        xx2 = np.minimum(x2[i], x2[rest])
+        yy2 = np.minimum(y2[i], y2[rest])
+
+        w = np.maximum(0.0, xx2 - xx1)
+        h = np.maximum(0.0, yy2 - yy1)
+        inter = w * h
+        union = areas[i] + areas[rest] - inter
+        iou = np.where(union > 0.0, inter / union, 0.0)
+
+        order = rest[iou <= iou_thres]
+
+    return np.array(keep, dtype=np.int64)
+
+
+def decode_raw_yolo_output(
+    raw_output: np.ndarray,
+    *,
+    orig_w: int,
+    orig_h: int,
+    gain: float,
+    pad_x: int,
+    pad_y: int,
+    conf_thres: float = 0.25,
+    iou_thres: float = 0.50,
+    target_classes: Sequence[int] | None = None,
+    max_det: int = 300,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Decode raw YOLO ONNX tensor [1, 4+nc, 8400] -> (xyxy, conf, cls_ids)."""
+    pred = raw_output[0] if raw_output.ndim == 3 else raw_output
+
+    # End-to-end format [N, 6] fallback if an e2e ONNX is ever supplied
+    if pred.ndim == 2 and pred.shape[1] == 6 and pred.shape[0] <= 1000:
+        mask = pred[:, 4] >= conf_thres
+        if target_classes is not None:
+            mask &= np.isin(pred[:, 5].astype(np.int64), list(target_classes))
+        kept = pred[mask][:max_det]
+        if len(kept) == 0:
+            return (
+                np.zeros((0, 4), dtype=np.float32),
+                np.zeros((0,), dtype=np.float32),
+                np.zeros((0,), dtype=np.int64),
+            )
+        xyxy = kept[:, :4].copy()
+        xyxy[:, [0, 2]] = np.clip((xyxy[:, [0, 2]] - pad_x) / gain, 0.0, float(orig_w))
+        xyxy[:, [1, 3]] = np.clip((xyxy[:, [1, 3]] - pad_y) / gain, 0.0, float(orig_h))
+        return xyxy, kept[:, 4], kept[:, 5].astype(np.int64)
+
+    # Standard raw YOLO head [4+nc, 8400] -> transpose to [8400, 4+nc]
+    if pred.shape[0] < pred.shape[1]:
+        pred = pred.T
+
+    boxes_cxcywh = pred[:, :4]
+    class_scores = pred[:, 4:]
+    num_classes = class_scores.shape[1]
+
+    allowed = (
+        list(target_classes)
+        if target_classes is not None
+        else list(range(num_classes))
+    )
+
+    subset_scores = class_scores[:, allowed]
+    best_rel_idx = np.argmax(subset_scores, axis=1)
+    best_scores = subset_scores[np.arange(len(subset_scores)), best_rel_idx]
+    best_cls = np.array([allowed[i] for i in best_rel_idx], dtype=np.int64)
+
+    mask = best_scores >= conf_thres
+    if not np.any(mask):
+        return (
+            np.zeros((0, 4), dtype=np.float32),
+            np.zeros((0,), dtype=np.float32),
+            np.zeros((0,), dtype=np.int64),
+        )
+
+    b_cxcywh = boxes_cxcywh[mask]
+    scores = best_scores[mask]
+    cls_ids = best_cls[mask]
+
+    half_w = 0.5 * b_cxcywh[:, 2]
+    half_h = 0.5 * b_cxcywh[:, 3]
+    xyxy = np.stack(
+        [
+            b_cxcywh[:, 0] - half_w,
+            b_cxcywh[:, 1] - half_h,
+            b_cxcywh[:, 0] + half_w,
+            b_cxcywh[:, 1] + half_h,
+        ],
+        axis=1,
+    )
+
+    # Class-offset NMS (matches Ultralytics batched_nms with max_wh = 7680)
+    offsets = cls_ids.astype(np.float32) * 7680.0
+    shifted_xyxy = xyxy + offsets[:, None]
+    keep = nms_numpy(shifted_xyxy, scores, iou_thres=iou_thres, max_det=max_det)
+
+    xyxy = xyxy[keep]
+    scores = scores[keep]
+    cls_ids = cls_ids[keep]
+
+    xyxy[:, [0, 2]] = np.clip((xyxy[:, [0, 2]] - pad_x) / gain, 0.0, float(orig_w))
+    xyxy[:, [1, 3]] = np.clip((xyxy[:, [1, 3]] - pad_y) / gain, 0.0, float(orig_h))
+    return xyxy, scores, cls_ids
+
+
+def fuse_head_and_person(
+    head_xyxy: np.ndarray,
+    head_conf: np.ndarray,
+    person_xyxy: np.ndarray,
+    person_conf: np.ndarray,
+    chair_xyxy: np.ndarray,
+    chair_conf: np.ndarray,
+    conf_person_fallback: float = 0.45,
+    min_scale_ratio: float = 0.15,
+    top_fraction: float = 0.65,
+) -> tuple[list[BoxWithScore], list[BoxWithScore], int]:
+    """Exact Hybrid Dual-Cue Fusion + Chair-Aware Suppression from selat_yolo."""
+    raw_persons = [(*b.tolist(), float(s)) for b, s in zip(person_xyxy, person_conf)]
+    chairs = [
+        (*b.tolist(), float(s))
+        for b, s in zip(chair_xyxy, chair_conf)
+        if float(s) >= 0.40
+    ]
+    suppressed = 0
+
+    valid_persons: list[BoxWithScore] = []
+    for p in raw_persons:
+        pb = (float(p[0]), float(p[1]), float(p[2]), float(p[3]))
+        ps = float(p[4])
+        is_chair = False
+        for c in chairs:
+            cb = (float(c[0]), float(c[1]), float(c[2]), float(c[3]))
+            cs = float(c[4])
+            if box_iou(pb, cb) >= 0.45 and (cs >= ps - 0.05 or cs >= 0.50):
+                is_chair = True
+                break
+        if is_chair:
+            suppressed += 1
+        else:
+            valid_persons.append((*pb, ps))
+
+    heads: list[BoxWithScore] = []
+    for hb, hs_raw in zip(head_xyxy, head_conf):
+        hx1, hy1, hx2, hy2 = (
+            float(hb[0]),
+            float(hb[1]),
+            float(hb[2]),
+            float(hb[3]),
+        )
+        hs = float(hs_raw)
+        hcx, hcy = 0.5 * (hx1 + hx2), 0.5 * (hy1 + hy2)
+
+        is_empty_headrest = False
+        if hs < 0.62 and chairs:
+            in_any_person = any(
+                (
+                    p[0] <= hcx <= p[2]
+                    and p[1] - 0.15 * (p[3] - p[1]) <= hcy <= p[3]
+                )
+                for p in valid_persons
+                if p[4] >= 0.35
+            )
+            if not in_any_person:
+                for cx1, cy1, cx2, cy2, cs in chairs:
+                    if cs < 0.45:
+                        continue
+                    cw, ch = max(1.0, cx2 - cx1), max(1.0, cy2 - cy1)
+                    if (cx1 - 0.05 * cw <= hcx <= cx2 + 0.05 * cw) and (
+                        cy1 - 0.10 * ch <= hcy <= cy1 + 0.40 * ch
+                    ):
+                        is_empty_headrest = True
+                        break
+        if is_empty_headrest:
+            suppressed += 1
+        else:
+            heads.append((hx1, hy1, hx2, hy2, hs))
+
+    fallback: list[BoxWithScore] = []
+    for px1, py1, px2, py2, ps in valid_persons:
+        if ps < conf_person_fallback:
+            continue
+        pw = max(1.0, px2 - px1)
+        ph = max(1.0, py2 - py1)
+
+        matched = False
+        for hx1, hy1, hx2, hy2, _ in heads:
+            hcx = 0.5 * (hx1 + hx2)
+            hcy = 0.5 * (hy1 + hy2)
+            hw = hx2 - hx1
+
+            in_x = (px1 - 0.08 * pw) <= hcx <= (px2 + 0.08 * pw)
+            in_y = (py1 - 0.15 * ph) <= hcy <= (py1 + top_fraction * ph)
+            scale_ok = (hw / pw) >= min_scale_ratio
+
+            if in_x and in_y and scale_ok:
+                matched = True
+                break
+
+        if not matched:
+            fallback.append((px1, py1, px2, py2, ps))
+
+    return heads, fallback, suppressed
+
+
+def draw_detections(
+    image_bgr: np.ndarray,
+    result: DetectionResult,
+    *,
+    extra_subtitle: str | None = None,
+) -> np.ndarray:
+    """Draw bounding boxes and privacy-safe live stats overlay on a preview frame."""
+    out = image_bgr.copy()
+    h, w = out.shape[:2]
+    thick = max(2, round(min(w, h) / 360))
+    font_scale = max(0.45, min(w, h) / 1400)
+
+    green = (0, 225, 80)
+    green_bg = (0, 135, 45)
+    cyan = (245, 190, 0)
+    cyan_bg = (155, 105, 0)
+    white = (255, 255, 255)
+    navy = (55, 35, 22)
+
+    for x1, y1, x2, y2, sc in result.fallback_body_boxes:
+        p1 = (int(round(x1)), int(round(y1)))
+        p2 = (int(round(x2)), int(round(y2)))
+        cv2.rectangle(out, p1, p2, cyan, thick + 1)
+        lbl = f"body {sc:.2f}"
+        (tw, th), _ = cv2.getTextSize(
+            lbl, cv2.FONT_HERSHEY_SIMPLEX, font_scale * 0.85, 1
+        )
+        ty = max(th + 6, p1[1] - 2)
+        cv2.rectangle(
+            out, (p1[0], ty - th - 4), (p1[0] + tw + 6, ty + 2), cyan_bg, -1
+        )
+        cv2.putText(
+            out,
+            lbl,
+            (p1[0] + 3, ty - 2),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            font_scale * 0.85,
+            white,
+            1,
+            cv2.LINE_AA,
+        )
+
+    for x1, y1, x2, y2, sc in result.head_boxes:
+        p1 = (int(round(x1)), int(round(y1)))
+        p2 = (int(round(x2)), int(round(y2)))
+        cv2.rectangle(out, p1, p2, green, thick)
+        lbl = f"head {sc:.2f}"
+        (tw, th), _ = cv2.getTextSize(
+            lbl, cv2.FONT_HERSHEY_SIMPLEX, font_scale * 0.82, 1
+        )
+        ty = max(th + 4, p1[1] - 2)
+        cv2.rectangle(
+            out, (p1[0], ty - th - 4), (p1[0] + tw + 4, ty + 2), green_bg, -1
+        )
+        cv2.putText(
+            out,
+            lbl,
+            (p1[0] + 2, ty - 2),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            font_scale * 0.82,
+            white,
+            1,
+            cv2.LINE_AA,
+        )
+
+    mode_str = "HYBRID ON (Head+Body+Chair)" if result.hybrid_mode else "CCTV HEAD-ONLY"
+    line1 = (
+        f"SELAT: {result.total_count} orang "
+        f"(Head: {len(result.head_boxes)} | +Body: {len(result.fallback_body_boxes)}) "
+        f"| {mode_str} | {result.inference_ms:.0f} ms"
+    )
+    line2 = extra_subtitle or "[H] Toggle Hybrid  |  [S] Kirim ke Server  |  [Q] Keluar"
+
+    b_scale = max(0.50, min(0.75, w / 1200))
+    (bw1, bh1), _ = cv2.getTextSize(line1, cv2.FONT_HERSHEY_SIMPLEX, b_scale, 2)
+    (bw2, bh2), _ = cv2.getTextSize(
+        line2, cv2.FONT_HERSHEY_SIMPLEX, b_scale * 0.82, 1
+    )
+    box_w = max(bw1, bw2) + 24
+    box_h = bh1 + bh2 + 28
+
+    cv2.rectangle(out, (10, 10), (10 + box_w, 10 + box_h), navy, -1)
+    cv2.rectangle(out, (10, 10), (10 + box_w, 10 + box_h), green, 2)
+    cv2.putText(
+        out,
+        line1,
+        (22, 18 + bh1),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        b_scale,
+        white,
+        2,
+        cv2.LINE_AA,
+    )
+    cv2.putText(
+        out,
+        line2,
+        (22, 26 + bh1 + bh2),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        b_scale * 0.82,
+        (190, 235, 255),
+        1,
+        cv2.LINE_AA,
+    )
+    return out
+
+
+class Yolo26OnnxDetector:
+    """CPU-optimized ONNX Runtime occupancy counter with runtime HYBRID_MODE toggle."""
+
+    def __init__(
+        self,
+        head_model_path: str | Path,
+        coco_model_path: str | Path | None = None,
+        *,
+        hybrid_mode: bool = False,
+        imgsz: int = 640,
+        conf_head: float = 0.25,
+        conf_person_fallback: float = 0.45,
+        iou_thres: float = 0.50,
+    ) -> None:
+        self.head_model_path = Path(head_model_path)
+        self.coco_model_path = Path(coco_model_path) if coco_model_path else None
+        self.imgsz = imgsz
+        self.conf_head = conf_head
+        self.conf_person_fallback = conf_person_fallback
+        self.iou_thres = iou_thres
+        self._hybrid_mode = hybrid_mode
+
+        if not self.head_model_path.is_file():
+            raise FileNotFoundError(
+                f"Model utama tidak ditemukan: {self.head_model_path}"
+            )
+
+        sess_opts = ort.SessionOptions()
+        sess_opts.graph_optimization_level = (
+            ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        )
+        sess_opts.intra_op_num_threads = 0  # Let ORT pick optimal physical CPU cores
+
+        self._sess_opts = sess_opts
+        self._providers = ["CPUExecutionProvider"]
+
+        self._head_session = ort.InferenceSession(
+            str(self.head_model_path),
+            sess_options=self._sess_opts,
+            providers=self._providers,
+        )
+        self._head_input_name = self._head_session.get_inputs()[0].name
+
+        self._coco_session: ort.InferenceSession | None = None
+        self._coco_input_name: str | None = None
+
+        if self._hybrid_mode:
+            self._ensure_coco_loaded()
+
+    def _ensure_coco_loaded(self) -> bool:
+        if self._coco_session is not None:
+            return True
+        if not self.coco_model_path or not self.coco_model_path.is_file():
+            return False
+        self._coco_session = ort.InferenceSession(
+            str(self.coco_model_path),
+            sess_options=self._sess_opts,
+            providers=self._providers,
+        )
+        self._coco_input_name = self._coco_session.get_inputs()[0].name
+        return True
+
+    @property
+    def hybrid_mode(self) -> bool:
+        return self._hybrid_mode
+
+    @hybrid_mode.setter
+    def hybrid_mode(self, enabled: bool) -> None:
+        if enabled and not self._ensure_coco_loaded():
+            raise FileNotFoundError(
+                f"Model COCO fallback tidak ditemukan untuk HYBRID_MODE: {self.coco_model_path}"
+            )
+        self._hybrid_mode = bool(enabled)
+
+    def infer(self, frame_bgr: np.ndarray) -> DetectionResult:
+        t0 = time.perf_counter()
+        orig_h, orig_w = frame_bgr.shape[:2]
+
+        blob, gain, pad_x, pad_y = letterbox_bgr(frame_bgr, imgsz=self.imgsz)
+
+        head_raw = self._head_session.run(
+            None, {self._head_input_name: blob}
+        )[0]
+        h_xyxy, h_conf, _ = decode_raw_yolo_output(
+            head_raw,
+            orig_w=orig_w,
+            orig_h=orig_h,
+            gain=gain,
+            pad_x=pad_x,
+            pad_y=pad_y,
+            conf_thres=self.conf_head,
+            iou_thres=self.iou_thres,
+            target_classes=[0],
+        )
+
+        if not self._hybrid_mode or not self._ensure_coco_loaded():
+            heads: list[BoxWithScore] = [
+                (float(b[0]), float(b[1]), float(b[2]), float(b[3]), float(s))
+                for b, s in zip(h_xyxy, h_conf)
+            ]
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            return DetectionResult(
+                total_count=len(heads),
+                head_boxes=heads,
+                fallback_body_boxes=[],
+                chair_suppressed=0,
+                hybrid_mode=False,
+                inference_ms=elapsed_ms,
+            )
+
+        assert self._coco_session is not None and self._coco_input_name is not None
+        coco_raw = self._coco_session.run(
+            None, {self._coco_input_name: blob}
+        )[0]
+        c_all_xyxy, c_all_conf, c_all_cls = decode_raw_yolo_output(
+            coco_raw,
+            orig_w=orig_w,
+            orig_h=orig_h,
+            gain=gain,
+            pad_x=pad_x,
+            pad_y=pad_y,
+            conf_thres=0.25,
+            iou_thres=self.iou_thres,
+            target_classes=[0, 56],
+        )
+
+        person_mask = c_all_cls == 0
+        chair_mask = c_all_cls == 56
+
+        heads, fallback, suppressed = fuse_head_and_person(
+            head_xyxy=h_xyxy,
+            head_conf=h_conf,
+            person_xyxy=c_all_xyxy[person_mask],
+            person_conf=c_all_conf[person_mask],
+            chair_xyxy=c_all_xyxy[chair_mask],
+            chair_conf=c_all_conf[chair_mask],
+            conf_person_fallback=self.conf_person_fallback,
+        )
+
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        return DetectionResult(
+            total_count=len(heads) + len(fallback),
+            head_boxes=heads,
+            fallback_body_boxes=fallback,
+            chair_suppressed=suppressed,
+            hybrid_mode=True,
+            inference_ms=elapsed_ms,
+        )

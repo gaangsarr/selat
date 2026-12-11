@@ -1,0 +1,339 @@
+"""Count-only HTTPS/HTTP API client for SELAT Edge Agent (FastAPI + Supabase RPC fallback)."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import socket
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from . import __version__
+
+
+def sha256_hex(raw_key: str) -> str:
+    return hashlib.sha256(raw_key.strip().encode("utf-8")).hexdigest()
+
+
+def _read_dotenv_value(env_path: Path, key: str) -> str | None:
+    if not env_path.is_file():
+        return None
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        if k.strip() == key:
+            return v.strip().strip('"').strip("'")
+    return None
+
+
+def resolve_supabase_fallback_config() -> tuple[str | None, str | None]:
+    """Read public SUPABASE_URL and SUPABASE_ANON_KEY from env or repo .env files."""
+    url = os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL")
+    key = (
+        os.getenv("SUPABASE_ANON_KEY")
+        or os.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+        or os.getenv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")
+    )
+    if url and key:
+        return url.rstrip("/"), key
+
+    repo_root = Path(__file__).resolve().parents[3]
+    candidates = [
+        repo_root / "apps" / "api" / ".env",
+        repo_root / "apps" / "web" / ".env.local",
+    ]
+    for env_file in candidates:
+        url = (
+            url
+            or _read_dotenv_value(env_file, "SUPABASE_URL")
+            or _read_dotenv_value(env_file, "NEXT_PUBLIC_SUPABASE_URL")
+        )
+        key = (
+            key
+            or _read_dotenv_value(env_file, "SUPABASE_ANON_KEY")
+            or _read_dotenv_value(env_file, "NEXT_PUBLIC_SUPABASE_ANON_KEY")
+            or _read_dotenv_value(
+                env_file, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+            )
+        )
+
+    return (url.rstrip("/") if url else None), key
+
+
+class SelatEdgeApiClient:
+    """Sends count-only occupancy telemetry to FastAPI (/api/v1/*) or direct Supabase RPC."""
+
+    def __init__(
+        self,
+        api_base_url: str = "http://127.0.0.1:8000",
+        agent_instance_id: str | None = None,
+    ) -> None:
+        self.api_base_url = api_base_url.rstrip("/")
+        self.agent_instance_id = agent_instance_id or socket.gethostname()
+        self._sb_url, self._sb_anon_key = resolve_supabase_fallback_config()
+        self._fastapi_down_until: float = 0.0
+
+    def _sb_headers(self) -> dict[str, str]:
+        assert self._sb_anon_key is not None
+        headers = {
+            "apikey": self._sb_anon_key,
+            "Content-Type": "application/json",
+        }
+        if self._sb_anon_key.count(".") == 2:
+            headers["Authorization"] = f"Bearer {self._sb_anon_key}"
+        return headers
+
+    def verify_key_and_list_rooms(self, api_key: str) -> dict[str, Any]:
+        cleaned_key = api_key.strip()
+        if not cleaned_key:
+            raise ValueError("Kunci API Fakultas belum diisi.")
+
+        try:
+            with httpx.Client(timeout=3.0) as client:
+                resp = client.get(
+                    f"{self.api_base_url}/api/v1/agent/rooms",
+                    headers={"X-API-Key": cleaned_key},
+                )
+            if resp.status_code == 401:
+                raise PermissionError(
+                    "Kunci API Fakultas tidak dikenali atau sudah dicabut."
+                )
+            if resp.is_success:
+                return resp.json()
+        except PermissionError:
+            raise
+        except httpx.HTTPError:
+            pass
+
+        if not self._sb_url or not self._sb_anon_key:
+            raise ConnectionError(
+                f"Tidak dapat menghubungi server SELAT di {self.api_base_url}. Pastikan npm run dev:api berjalan."
+            )
+
+        key_hash = sha256_hex(cleaned_key)
+        sb_headers = self._sb_headers()
+
+        with httpx.Client(timeout=8.0) as client:
+            verify_res = client.post(
+                f"{self._sb_url}/rest/v1/rpc/rpc_verify_faculty_key",
+                headers=sb_headers,
+                json={"p_key_hash": key_hash},
+            )
+            if verify_res.status_code >= 400 or not verify_res.json():
+                raise PermissionError(
+                    "Kunci API Fakultas tidak valid atau sudah di-reset."
+                )
+
+            fac_info = verify_res.json()
+            if isinstance(fac_info, list):
+                fac_info = fac_info[0]
+
+            fac_id = fac_info["id"]
+            rooms_res = client.get(
+                f"{self._sb_url}/rest/v1/rooms",
+                headers=sb_headers,
+                params={
+                    "select": "id,name,building_location,capacity,is_paired,agent_instance_id,last_occupancy_count,last_captured_at,is_temporarily_closed",
+                    "faculty_id": f"eq.{fac_id}",
+                    "order": "name.asc",
+                },
+            )
+            rooms_res.raise_for_status()
+            raw_rooms = rooms_res.json()
+
+        now = datetime.now(timezone.utc)
+        rooms_out = []
+        unconnected = 0
+        connected = 0
+        disconnected = 0
+
+        for r in raw_rooms:
+            captured_str = r.get("last_captured_at")
+            is_fresh = False
+            if captured_str:
+                dt = datetime.fromisoformat(captured_str.replace("Z", "+00:00"))
+                is_fresh = (now - dt).total_seconds() <= 15 * 60
+
+            if not r.get("is_paired") and not captured_str:
+                conn_status = "belum_terhubung"
+                conn_label = "Belum terhubung CCTV"
+                unconnected += 1
+            elif not is_fresh:
+                conn_status = "terputus"
+                conn_label = "Terputus"
+                disconnected += 1
+            else:
+                conn_status = "terhubung"
+                conn_label = "Terhubung"
+                connected += 1
+
+            rooms_out.append(
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "building_location": r["building_location"],
+                    "capacity": r["capacity"],
+                    "connection_status": conn_status,
+                    "connection_label": conn_label,
+                    "is_paired": bool(r.get("is_paired")),
+                    "agent_instance_id": r.get("agent_instance_id"),
+                }
+            )
+
+        return {
+            "faculty": {
+                "id": fac_id,
+                "slug": fac_info["slug"],
+                "name": fac_info["name"],
+                "short_name": fac_info["short_name"],
+                "campus_name": "Universitas Indonesia",
+            },
+            "unconnected_count": unconnected,
+            "connected_count": connected,
+            "disconnected_count": disconnected,
+            "rooms": rooms_out,
+        }
+
+    def quick_create_room(
+        self,
+        api_key: str,
+        *,
+        name: str,
+        building_location: str,
+        capacity: int,
+        open_time: str = "08:00",
+        close_time: str = "20:00",
+        facilities: list[str] | None = None,
+    ) -> dict[str, Any]:
+        cleaned_key = api_key.strip()
+        facs = facilities or ["Wi-Fi", "Stopkontak", "AC"]
+
+        try:
+            with httpx.Client(timeout=4.0) as client:
+                resp = client.post(
+                    f"{self.api_base_url}/api/v1/agent/rooms",
+                    headers={"X-API-Key": cleaned_key},
+                    json={
+                        "name": name,
+                        "building_location": building_location,
+                        "capacity": capacity,
+                        "open_time": open_time,
+                        "close_time": close_time,
+                        "facilities": facs,
+                        "agent_instance_id": self.agent_instance_id,
+                    },
+                )
+            if resp.is_success:
+                return resp.json()
+        except httpx.HTTPError:
+            pass
+
+        if not self._sb_url or not self._sb_anon_key:
+            raise ConnectionError("Server API belum aktif untuk membuat ruang.")
+
+        key_hash = sha256_hex(cleaned_key)
+        opening_hours = {
+            "mon_fri": {"open": open_time, "close": close_time},
+            "sat": {"open": open_time, "close": "16:00"},
+            "sun": None,
+        }
+
+        with httpx.Client(timeout=8.0) as client:
+            res = client.post(
+                f"{self._sb_url}/rest/v1/rpc/rpc_agent_quick_create_room",
+                headers=self._sb_headers(),
+                json={
+                    "p_key_hash": key_hash,
+                    "p_name": name,
+                    "p_building_location": building_location,
+                    "p_capacity": int(capacity),
+                    "p_opening_hours": opening_hours,
+                    "p_facilities": facs,
+                    "p_agent_instance_id": self.agent_instance_id,
+                },
+            )
+            res.raise_for_status()
+            data = res.json()
+            return data[0] if isinstance(data, list) else data
+
+    def send_occupancy(
+        self,
+        api_key: str,
+        *,
+        room_id: str,
+        occupancy_count: int,
+        camera_health: str = "ok",
+    ) -> dict[str, Any]:
+        cleaned_key = api_key.strip()
+        captured_iso = datetime.now(timezone.utc).isoformat()
+
+        import time
+
+        if time.monotonic() >= self._fastapi_down_until:
+            try:
+                with httpx.Client(timeout=0.8) as client:
+                    resp = client.post(
+                        f"{self.api_base_url}/api/v1/occupancy",
+                        headers={"X-API-Key": cleaned_key},
+                        json={
+                            "room_id": room_id,
+                            "occupancy_count": int(occupancy_count),
+                            "captured_at": captured_iso,
+                            "agent_version": __version__,
+                            "agent_instance_id": self.agent_instance_id,
+                            "camera_health": camera_health,
+                            "source": "edge_agent",
+                        },
+                    )
+                if resp.status_code in (401, 403, 422):
+                    detail = resp.json().get("detail", resp.text)
+                    raise ValueError(
+                        f"Ditolak server ({resp.status_code}): {detail}"
+                    )
+                if resp.is_success:
+                    out = resp.json()
+                    out["transport"] = "fastapi_202"
+                    return out
+            except ValueError:
+                raise
+            except httpx.HTTPError:
+                self._fastapi_down_until = time.monotonic() + 30.0
+
+        if not self._sb_url or not self._sb_anon_key:
+            raise ConnectionError(
+                f"Gagal mengirim angka ke {self.api_base_url} dan kredensial Supabase tidak ditemukan."
+            )
+
+        key_hash = sha256_hex(cleaned_key)
+        with httpx.Client(timeout=8.0) as client:
+            res = client.post(
+                f"{self._sb_url}/rest/v1/rpc/rpc_agent_ingest_occupancy",
+                headers=self._sb_headers(),
+                json={
+                    "p_key_hash": key_hash,
+                    "p_room_id": room_id,
+                    "p_raw_count": int(occupancy_count),
+                    "p_effective_count": int(occupancy_count),
+                    "p_captured_at": captured_iso,
+                    "p_agent_version": __version__,
+                    "p_agent_instance_id": self.agent_instance_id,
+                    "p_camera_health": camera_health,
+                    "p_source": "edge_agent",
+                },
+            )
+            if res.status_code >= 400:
+                raise ValueError(f"Supabase RPC menolak kiriman: {res.text}")
+            data = res.json()
+            row = data[0] if isinstance(data, list) and data else data
+            return {
+                "room_id": room_id,
+                "effective_count": int(occupancy_count),
+                "received_at": captured_iso,
+                "transport": "supabase_rpc_202",
+                **(row if isinstance(row, dict) else {}),
+            }
