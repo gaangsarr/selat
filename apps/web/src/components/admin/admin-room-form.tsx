@@ -1,0 +1,612 @@
+"use client";
+
+import React, { useState } from "react";
+import { Check, Save } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { AdminRoomUpsertInput, Room } from "@/lib/types";
+
+const FACILITY_OPTIONS = [
+  "Wi-Fi",
+  "Stopkontak",
+  "AC",
+  "Meja Diskusi",
+  "Area Tenang",
+  "Papan Tulis",
+  "Monitor Eksternal",
+  "Loker",
+];
+
+const ROLE_OPTIONS = [
+  "Mahasiswa UI",
+  "Mahasiswa Fasilkom",
+  "Dosen & Tendik",
+  "Tamu Terdaftar",
+];
+
+export function AdminRoomForm({
+  facultyShortName,
+  initialRoom,
+  onSave,
+  onCancel,
+}: {
+  facultyShortName: string;
+  initialRoom?: Room | null;
+  onSave: (input: AdminRoomUpsertInput) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const isEditing = Boolean(initialRoom);
+
+  const [name, setName] = useState<string>(initialRoom?.name ?? "");
+  const [building, setBuilding] = useState<string>(
+    initialRoom?.building_location ?? ""
+  );
+  const [floor, setFloor] = useState<string>("");
+  const [capacityStr, setCapacityStr] = useState<string>(
+    initialRoom ? String(initialRoom.capacity) : ""
+  );
+
+  const [monFriOpen, setMonFriOpen] = useState<boolean>(
+    Boolean(initialRoom ? initialRoom.opening_hours?.mon_fri : true)
+  );
+  const [monFriStart, setMonFriStart] = useState<string>(
+    initialRoom?.opening_hours?.mon_fri?.open ?? "07:30"
+  );
+  const [monFriEnd, setMonFriEnd] = useState<string>(
+    initialRoom?.opening_hours?.mon_fri?.close ?? "21:00"
+  );
+
+  const [satOpen, setSatOpen] = useState<boolean>(
+    Boolean(initialRoom ? initialRoom.opening_hours?.sat : true)
+  );
+  const [satStart, setSatStart] = useState<string>(
+    initialRoom?.opening_hours?.sat?.open ?? "08:00"
+  );
+  const [satEnd, setSatEnd] = useState<string>(
+    initialRoom?.opening_hours?.sat?.close ?? "16:00"
+  );
+
+  const [sunOpen, setSunOpen] = useState<boolean>(
+    Boolean(initialRoom?.opening_hours?.sun)
+  );
+  const [sunStart, setSunStart] = useState<string>(
+    initialRoom?.opening_hours?.sun?.open ?? "09:00"
+  );
+  const [sunEnd, setSunEnd] = useState<string>(
+    initialRoom?.opening_hours?.sun?.close ?? "16:00"
+  );
+
+  const [allowedRoles, setAllowedRoles] = useState<string[]>(
+    initialRoom?.allowed_roles?.length
+      ? initialRoom.allowed_roles
+      : ["Mahasiswa UI"]
+  );
+  const [accessMethod, setAccessMethod] = useState<string>(
+    initialRoom?.access_method ?? "Tap KTM di gerbang pintu masuk"
+  );
+  const [accessNote, setAccessNote] = useState<string>(
+    initialRoom?.access_note ??
+      "Lupa KTM? Tunjukkan akun kampus di aplikasi ke petugas."
+  );
+  const [facilities, setFacilities] = useState<string[]>(
+    initialRoom?.facilities?.length
+      ? initialRoom.facilities
+      : ["Wi-Fi", "Stopkontak", "AC"]
+  );
+  const [isTempClosed, setIsTempClosed] = useState<boolean>(
+    Boolean(initialRoom?.is_temporarily_closed)
+  );
+
+  const [capacityError, setCapacityError] = useState<string | null>(null);
+  const [generalError, setGeneralError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+
+  function toggleChip(
+    list: string[],
+    setList: React.Dispatch<React.SetStateAction<string[]>>,
+    value: string,
+    requireAtLeastOne = false
+  ) {
+    if (list.includes(value)) {
+      if (requireAtLeastOne && list.length <= 1) return;
+      setList(list.filter((item) => item !== value));
+    } else {
+      setList([...list, value]);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setCapacityError(null);
+    setGeneralError(null);
+
+    if (name.trim().length < 2) {
+      setGeneralError("Nama ruang wajib diisi minimal 2 karakter.");
+      return;
+    }
+
+    if (building.trim().length < 2) {
+      setGeneralError("Nama gedung atau lokasi ruang wajib diisi.");
+      return;
+    }
+
+    const parsedCap = Number(capacityStr);
+    if (
+      !capacityStr.trim() ||
+      !Number.isInteger(parsedCap) ||
+      parsedCap < 1 ||
+      parsedCap > 2000
+    ) {
+      setCapacityError(
+        "Masukkan angka kapasitas bulat antara 1 sampai 2.000 kursi."
+      );
+      return;
+    }
+
+    const combinedLocation =
+      !isEditing && floor.trim()
+        ? `${building.trim()} ${floor.trim()}`
+        : building.trim();
+
+    const payload: AdminRoomUpsertInput = {
+      name: name.trim(),
+      building_location: combinedLocation,
+      capacity: parsedCap,
+      opening_hours: {
+        mon_fri: monFriOpen ? { open: monFriStart, close: monFriEnd } : null,
+        sat: satOpen ? { open: satStart, close: satEnd } : null,
+        sun: sunOpen ? { open: sunStart, close: sunEnd } : null,
+      },
+      is_temporarily_closed: isTempClosed,
+      allowed_roles: allowedRoles,
+      access_method: accessMethod.trim() || "Tap KTM di pintu masuk",
+      access_note: accessNote.trim() || null,
+      facilities,
+    };
+
+    setIsSaving(true);
+    try {
+      await onSave(payload);
+    } catch (err) {
+      setGeneralError(
+        err instanceof Error ? err.message : "Gagal menyimpan data ruang."
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {!isEditing && (
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
+            Tambah ruang belajar
+          </h1>
+          <p className="mt-1 text-sm font-medium text-selat-muted">
+            Daftarkan ruang belajar di {facultyShortName}. Setelah disimpan,
+            ruang siap dipilih langsung dari aplikasi Selat Edge Agent.
+          </p>
+        </div>
+      )}
+
+      <div
+        className={cn(
+          "grid items-start gap-6",
+          !isEditing && "xl:grid-cols-[1fr_340px]"
+        )}
+      >
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="selat-card space-y-5 rounded-2xl p-6 sm:p-7"
+        >
+          {/* Nama Ruang */}
+          <div>
+            <label
+              htmlFor="room-name"
+              className="mb-1.5 block text-[13px] font-semibold text-selat-navy"
+            >
+              Nama ruang
+            </label>
+            <input
+              id="room-name"
+              type="text"
+              placeholder="Contoh: Ruang Kolaborasi Gedung Baru"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="min-h-[44px] w-full rounded-[10px] border border-selat-border bg-white px-3.5 text-base font-medium text-selat-navy placeholder:text-selat-subtle/70 focus:border-selat-action"
+            />
+          </div>
+
+          {/* Gedung & Lantai matching Figma A-02 (#406:3465) */}
+          <div
+            className={cn(
+              "grid gap-4",
+              !isEditing ? "sm:grid-cols-[1fr_150px]" : "grid-cols-1"
+            )}
+          >
+            <div>
+              <label
+                htmlFor="room-building"
+                className="mb-1.5 block text-[13px] font-semibold text-selat-navy"
+              >
+                {isEditing ? "Lokasi gedung & lantai" : "Gedung"}
+              </label>
+              <input
+                id="room-building"
+                type="text"
+                placeholder={
+                  isEditing
+                    ? "Gedung Baru Fasilkom Lt 3"
+                    : "Gedung Baru Fasilkom"
+                }
+                value={building}
+                onChange={(e) => setBuilding(e.target.value)}
+                className="min-h-[44px] w-full rounded-[10px] border border-selat-border bg-white px-3.5 text-base font-medium text-selat-navy placeholder:text-selat-subtle/70 focus:border-selat-action"
+              />
+            </div>
+
+            {!isEditing && (
+              <div>
+                <label
+                  htmlFor="room-floor"
+                  className="mb-1.5 block text-[13px] font-semibold text-selat-navy"
+                >
+                  Lantai
+                </label>
+                <input
+                  id="room-floor"
+                  type="text"
+                  placeholder="Lt 3"
+                  value={floor}
+                  onChange={(e) => setFloor(e.target.value)}
+                  className="min-h-[44px] w-full rounded-[10px] border border-selat-border bg-white px-3.5 text-base font-medium text-selat-navy placeholder:text-selat-subtle/70 focus:border-selat-action"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Kapasitas (with Figma A-02B validation state) */}
+          <div>
+            <label
+              htmlFor="room-capacity"
+              className="mb-1.5 block text-[13px] font-semibold text-selat-navy"
+            >
+              Kapasitas (orang)
+            </label>
+            <input
+              id="room-capacity"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={2000}
+              placeholder="40"
+              value={capacityStr}
+              onChange={(e) => {
+                setCapacityStr(e.target.value);
+                if (capacityError) setCapacityError(null);
+              }}
+              aria-invalid={Boolean(capacityError)}
+              className={cn(
+                "min-h-[44px] w-full rounded-[10px] border bg-white px-3.5 text-base font-medium text-selat-navy placeholder:text-selat-subtle/70",
+                capacityError
+                  ? "border-[#B4232E] bg-[#FFF8F8] focus:border-[#B4232E]"
+                  : "border-selat-border focus:border-selat-action"
+              )}
+            />
+            {capacityError ? (
+              <p
+                role="alert"
+                className="mt-1.5 text-xs font-bold text-[#B4232E]"
+              >
+                {capacityError}
+              </p>
+            ) : (
+              <p className="mt-1.5 text-xs font-medium text-selat-muted">
+                Jumlah orang yang bisa belajar nyaman di ruang ini. Dipakai
+                untuk menghitung persentase dan status.
+              </p>
+            )}
+          </div>
+
+          {/* Jam Buka */}
+          <fieldset className="space-y-2.5">
+            <legend className="text-[13px] font-semibold text-selat-navy">
+              Jam buka operasional (WIB)
+            </legend>
+
+            {/* Senin - Jumat */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7FBFE] p-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-selat-navy">
+                <input
+                  type="checkbox"
+                  checked={monFriOpen}
+                  onChange={(e) => setMonFriOpen(e.target.checked)}
+                  className="h-4 w-4 accent-[#0C7BB8]"
+                />
+                <span>Senin - Jumat</span>
+              </label>
+              {monFriOpen ? (
+                <div className="flex items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="time"
+                    aria-label="Jam buka Senin sampai Jumat"
+                    value={monFriStart}
+                    onChange={(e) => setMonFriStart(e.target.value)}
+                    className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
+                  />
+                  <span>sampai</span>
+                  <input
+                    type="time"
+                    aria-label="Jam tutup Senin sampai Jumat"
+                    value={monFriEnd}
+                    onChange={(e) => setMonFriEnd(e.target.value)}
+                    className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
+                  />
+                </div>
+              ) : (
+                <span className="text-xs font-semibold text-selat-subtle">
+                  Tutup
+                </span>
+              )}
+            </div>
+
+            {/* Sabtu */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7FBFE] p-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-selat-navy">
+                <input
+                  type="checkbox"
+                  checked={satOpen}
+                  onChange={(e) => setSatOpen(e.target.checked)}
+                  className="h-4 w-4 accent-[#0C7BB8]"
+                />
+                <span>Sabtu</span>
+              </label>
+              {satOpen ? (
+                <div className="flex items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="time"
+                    aria-label="Jam buka Sabtu"
+                    value={satStart}
+                    onChange={(e) => setSatStart(e.target.value)}
+                    className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
+                  />
+                  <span>sampai</span>
+                  <input
+                    type="time"
+                    aria-label="Jam tutup Sabtu"
+                    value={satEnd}
+                    onChange={(e) => setSatEnd(e.target.value)}
+                    className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
+                  />
+                </div>
+              ) : (
+                <span className="text-xs font-semibold text-selat-subtle">
+                  Tutup
+                </span>
+              )}
+            </div>
+
+            {/* Minggu */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7FBFE] p-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-selat-navy">
+                <input
+                  type="checkbox"
+                  checked={sunOpen}
+                  onChange={(e) => setSunOpen(e.target.checked)}
+                  className="h-4 w-4 accent-[#0C7BB8]"
+                />
+                <span>Minggu & libur nasional</span>
+              </label>
+              {sunOpen ? (
+                <div className="flex items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="time"
+                    aria-label="Jam buka Minggu"
+                    value={sunStart}
+                    onChange={(e) => setSunStart(e.target.value)}
+                    className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
+                  />
+                  <span>sampai</span>
+                  <input
+                    type="time"
+                    aria-label="Jam tutup Minggu"
+                    value={sunEnd}
+                    onChange={(e) => setSunEnd(e.target.value)}
+                    className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
+                  />
+                </div>
+              ) : (
+                <span className="text-xs font-semibold text-selat-subtle">
+                  Tutup
+                </span>
+              )}
+            </div>
+          </fieldset>
+
+          {/* Fasilitas Chips */}
+          <div>
+            <p className="mb-2 text-[13px] font-semibold text-selat-navy">
+              Fasilitas ruang
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {FACILITY_OPTIONS.map((fac) => {
+                const active = facilities.includes(fac);
+                return (
+                  <button
+                    key={fac}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleChip(facilities, setFacilities, fac)}
+                    className={cn(
+                      "inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
+                      active
+                        ? "border-[#0C7BB8] bg-[#EBF6FD] text-[#0A699E]"
+                        : "border-selat-border bg-white text-selat-muted hover:bg-[#F7FBFE] hover:text-selat-navy"
+                    )}
+                  >
+                    {active && <Check className="h-3.5 w-3.5" aria-hidden />}
+                    <span>{fac}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Akses & Kebijakan */}
+          <div className="space-y-3 border-t border-[#EBF3FA] pt-4">
+            <div>
+              <p className="mb-2 text-[13px] font-semibold text-selat-navy">
+                Siapa yang boleh masuk
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {ROLE_OPTIONS.map((role) => {
+                  const active = allowedRoles.includes(role);
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        toggleChip(allowedRoles, setAllowedRoles, role, true)
+                      }
+                      className={cn(
+                        "inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
+                        active
+                          ? "border-[#0C7BB8] bg-[#EBF6FD] text-[#0A699E]"
+                          : "border-selat-border bg-white text-selat-muted hover:bg-[#F7FBFE]"
+                      )}
+                    >
+                      {active && <Check className="h-3.5 w-3.5" aria-hidden />}
+                      <span>{role}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="room-access-method"
+                  className="mb-1 block text-xs font-semibold text-selat-navy"
+                >
+                  Cara masuk
+                </label>
+                <input
+                  id="room-access-method"
+                  type="text"
+                  value={accessMethod}
+                  onChange={(e) => setAccessMethod(e.target.value)}
+                  className="min-h-[42px] w-full rounded-[10px] border border-selat-border bg-white px-3 text-sm font-medium text-selat-navy"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="room-access-note"
+                  className="mb-1 block text-xs font-semibold text-selat-navy"
+                >
+                  Catatan akses (opsional)
+                </label>
+                <input
+                  id="room-access-note"
+                  type="text"
+                  value={accessNote}
+                  onChange={(e) => setAccessNote(e.target.value)}
+                  className="min-h-[42px] w-full rounded-[10px] border border-selat-border bg-white px-3 text-sm font-medium text-selat-navy"
+                />
+              </div>
+            </div>
+
+            <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2.5 pt-1 text-xs font-bold text-selat-navy">
+              <input
+                type="checkbox"
+                checked={isTempClosed}
+                onChange={(e) => setIsTempClosed(e.target.checked)}
+                className="h-4 w-4 accent-[#0C7BB8]"
+              />
+              <span>
+                Tandai ruang ini sedang Tutup Sementara di Portal Mahasiswa
+              </span>
+            </label>
+          </div>
+
+          {generalError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-[#F8C6CA] bg-[#FDECEC] px-3.5 py-2.5 text-xs font-semibold text-[#B4232E]"
+            >
+              {generalError}
+            </div>
+          )}
+
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-selat-border bg-white px-5 py-2.5 text-sm font-semibold text-selat-navy hover:bg-selat-input"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="selat-btn-primary inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Save className="h-4 w-4" aria-hidden />
+              <span>
+                {isSaving
+                  ? "Menyimpan..."
+                  : isEditing
+                    ? "Simpan perubahan ruang"
+                    : "Simpan ruang belajar"}
+              </span>
+            </button>
+          </div>
+        </form>
+
+        {/* Right Helper Column matching Figma A-02 (#406:3509) */}
+        {!isEditing && (
+          <aside className="selat-card space-y-3.5 rounded-2xl p-6">
+            <h2 className="text-base font-bold text-selat-navy">
+              Setelah disimpan
+            </h2>
+            <ol className="space-y-3">
+              <li className="flex items-start gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#DDF3FD] text-xs font-extrabold text-[#0A699E]">
+                  1
+                </span>
+                <p className="text-[13px] leading-relaxed font-medium text-selat-muted">
+                  Ruang baru langsung masuk ke daftar {facultyShortName} dengan
+                  indikator{" "}
+                  <strong className="font-semibold text-selat-navy">
+                    Belum terhubung CCTV
+                  </strong>
+                  .
+                </p>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#DDF3FD] text-xs font-extrabold text-[#0A699E]">
+                  2
+                </span>
+                <p className="text-[13px] leading-relaxed font-medium text-selat-muted">
+                  Buka aplikasi Selat Edge Agent di komputer kamera, tempel
+                  Kunci API Fakultas {facultyShortName}, lalu pilih ruang ini.
+                </p>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#DDF3FD] text-xs font-extrabold text-[#0A699E]">
+                  3
+                </span>
+                <p className="text-[13px] leading-relaxed font-medium text-selat-muted">
+                  Begitu agen mengirim hitungan pertama, status ruang otomatis
+                  tampil aktif di Portal Mahasiswa.
+                </p>
+              </li>
+            </ol>
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}

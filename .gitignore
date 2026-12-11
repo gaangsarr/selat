@@ -17,6 +17,7 @@ draft/
 # Node.js / Next.js
 node_modules/
 .next/
+.next-dev/
 out/
 build/
 .vercel/

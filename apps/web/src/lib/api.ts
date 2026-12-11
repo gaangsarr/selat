@@ -17,6 +17,26 @@ const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
 ).replace(/\/$/, "");
 
+let cachedFastApiStatus: { online: boolean; checkedAt: number } | null = null;
+
+export async function isFastApiOnline(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const now = Date.now();
+  if (cachedFastApiStatus && now - cachedFastApiStatus.checkedAt < 20_000) {
+    return cachedFastApiStatus.online;
+  }
+  try {
+    const res = await fetch("/api/backend-probe", { cache: "no-store" });
+    const data = (await res.json()) as { online?: boolean };
+    const online = Boolean(data.online);
+    cachedFastApiStatus = { online, checkedAt: now };
+    return online;
+  } catch {
+    cachedFastApiStatus = { online: false, checkedAt: now };
+    return false;
+  }
+}
+
 export interface RawSupabaseRoomRow {
   id: string;
   faculty_id: string;
@@ -130,32 +150,34 @@ export async function fetchPortalData(): Promise<{
   faculties: Faculty[];
   roomsPayload: RoomsListPayload;
 }> {
-  try {
-    const [facRes, roomsRes] = await Promise.all([
-      fetchWithTimeout(`${API_BASE_URL}/api/v1/faculties`),
-      fetchWithTimeout(`${API_BASE_URL}/api/v1/rooms`),
-    ]);
+  if (await isFastApiOnline()) {
+    try {
+      const [facRes, roomsRes] = await Promise.all([
+        fetchWithTimeout(`${API_BASE_URL}/api/v1/faculties`),
+        fetchWithTimeout(`${API_BASE_URL}/api/v1/rooms`),
+      ]);
 
-    if (facRes.ok && roomsRes.ok) {
-      const faculties = (await facRes.json()) as Faculty[];
-      const rawPayload = (await roomsRes.json()) as Omit<
-        RoomsListPayload,
-        "source"
-      >;
-      const sortedRooms = sortRoomsForStudent(rawPayload.rooms);
-      return {
-        faculties,
-        roomsPayload: {
-          campus_name: rawPayload.campus_name || "Universitas Indonesia",
-          total_rooms: sortedRooms.length,
-          summary: computeRoomsSummary(sortedRooms),
-          rooms: sortedRooms,
-          source: "fastapi",
-        },
-      };
+      if (facRes.ok && roomsRes.ok) {
+        const faculties = (await facRes.json()) as Faculty[];
+        const rawPayload = (await roomsRes.json()) as Omit<
+          RoomsListPayload,
+          "source"
+        >;
+        const sortedRooms = sortRoomsForStudent(rawPayload.rooms);
+        return {
+          faculties,
+          roomsPayload: {
+            campus_name: rawPayload.campus_name || "Universitas Indonesia",
+            total_rooms: sortedRooms.length,
+            summary: computeRoomsSummary(sortedRooms),
+            rooms: sortedRooms,
+            source: "fastapi",
+          },
+        };
+      }
+    } catch {
+      cachedFastApiStatus = { online: false, checkedAt: Date.now() };
     }
-  } catch {
-    // Seamless fallback to direct cloud Supabase query below
   }
 
   const supabase = createClient();
@@ -217,27 +239,29 @@ export async function submitRoomConditionReport(
 ): Promise<void> {
   const trimmedNote = input.note?.trim() || null;
 
-  try {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/api/v1/reports`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          room_id: input.room_id,
-          category: input.category,
-          note: trimmedNote,
-          reporter_email: input.reporter_email ?? null,
-        }),
-      },
-      3200
-    );
+  if (await isFastApiOnline()) {
+    try {
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/api/v1/reports`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            room_id: input.room_id,
+            category: input.category,
+            note: trimmedNote,
+            reporter_email: input.reporter_email ?? null,
+          }),
+        },
+        3200
+      );
 
-    if (res.ok) {
-      return;
+      if (res.ok) {
+        return;
+      }
+    } catch {
+      cachedFastApiStatus = { online: false, checkedAt: Date.now() };
     }
-  } catch {
-    // Fallback to direct Supabase insert below
   }
 
   const supabase = createClient();

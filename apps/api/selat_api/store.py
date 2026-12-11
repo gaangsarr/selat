@@ -971,6 +971,7 @@ class SelatStore:
             "GET",
             "admin_users",
             params={"select": "id,faculty_id,email,auth_user_id"},
+            bearer_jwt=bearer_token,
         )
         matched = next(
             (
@@ -997,6 +998,8 @@ class SelatStore:
         self,
         faculty: FacultyOut,
         payload: AdminCreateRoomRequest,
+        *,
+        bearer_jwt: str | None = None,
     ) -> RoomOut:
         body = {
             "campus_id": UI_CAMPUS_ID,
@@ -1018,7 +1021,11 @@ class SelatStore:
         fac_map = await self._faculty_map()
         if self.settings.has_supabase:
             rows = await self._sb_request(
-                "POST", "rooms", json_body=body, prefer="return=representation"
+                "POST",
+                "rooms",
+                json_body=body,
+                prefer="return=representation",
+                bearer_jwt=bearer_jwt,
             )
             return self._hydrate_room(rows[0], fac_map)
 
@@ -1038,6 +1045,8 @@ class SelatStore:
         faculty: FacultyOut,
         room_id: str,
         payload: AdminUpdateRoomRequest,
+        *,
+        bearer_jwt: str | None = None,
     ) -> RoomOut:
         existing = await self.get_room(room_id)
         if existing.faculty_id != faculty.id:
@@ -1056,6 +1065,7 @@ class SelatStore:
                 params={"id": f"eq.{room_id}"},
                 json_body=updates,
                 prefer="return=representation",
+                bearer_jwt=bearer_jwt,
             )
             return self._hydrate_room(rows[0], fac_map)
 
@@ -1063,7 +1073,13 @@ class SelatStore:
         raw.update(updates)
         return self._hydrate_room(raw, fac_map)
 
-    async def admin_delete_room(self, faculty: FacultyOut, room_id: str) -> None:
+    async def admin_delete_room(
+        self,
+        faculty: FacultyOut,
+        room_id: str,
+        *,
+        bearer_jwt: str | None = None,
+    ) -> None:
         existing = await self.get_room(room_id)
         if existing.faculty_id != faculty.id:
             raise HTTPException(
@@ -1071,11 +1087,21 @@ class SelatStore:
                 detail="Admin hanya dapat menghapus ruangan di fakultasnya sendiri.",
             )
         if self.settings.has_supabase:
-            await self._sb_request("DELETE", "rooms", params={"id": f"eq.{room_id}"})
+            await self._sb_request(
+                "DELETE",
+                "rooms",
+                params={"id": f"eq.{room_id}"},
+                bearer_jwt=bearer_jwt,
+            )
         else:
             self._mem["rooms"] = [r for r in self._mem["rooms"] if str(r["id"]) != room_id]
 
-    async def admin_list_api_keys(self, faculty: FacultyOut) -> list[FacultyApiKeyMaskedOut]:
+    async def admin_list_api_keys(
+        self,
+        faculty: FacultyOut,
+        *,
+        bearer_jwt: str | None = None,
+    ) -> list[FacultyApiKeyMaskedOut]:
         if self.settings.has_supabase:
             rows = await self._sb_request(
                 "GET",
@@ -1085,6 +1111,7 @@ class SelatStore:
                     "faculty_id": f"eq.{faculty.id}",
                     "order": "created_at.desc",
                 },
+                bearer_jwt=bearer_jwt,
             )
         else:
             rows = [k for k in self._mem["api_keys"] if k["faculty_id"] == faculty.id]
@@ -1108,6 +1135,7 @@ class SelatStore:
         *,
         label: str = "Kunci Utama Edge Agent",
         revoke_previous: bool = True,
+        bearer_jwt: str | None = None,
     ) -> FacultyApiKeyCreatedOut:
         plaintext, digest, masked = generate_faculty_api_key(faculty.slug)
         now = datetime.now(timezone.utc)
@@ -1119,6 +1147,7 @@ class SelatStore:
                     "faculty_api_keys",
                     params={"faculty_id": f"eq.{faculty.id}", "is_active": "eq.true"},
                     json_body={"is_active": False, "revoked_at": now.isoformat()},
+                    bearer_jwt=bearer_jwt,
                 )
             rows = await self._sb_request(
                 "POST",
@@ -1131,6 +1160,7 @@ class SelatStore:
                     "is_active": True,
                 },
                 prefer="return=representation",
+                bearer_jwt=bearer_jwt,
             )
             created_id = str(rows[0]["id"])
             created_at = parse_iso_dt(rows[0]["created_at"]) or now
@@ -1166,7 +1196,12 @@ class SelatStore:
             created_at=created_at,
         )
 
-    async def admin_list_reports(self, faculty: FacultyOut) -> list[ReportOut]:
+    async def admin_list_reports(
+        self,
+        faculty: FacultyOut,
+        *,
+        bearer_jwt: str | None = None,
+    ) -> list[ReportOut]:
         rooms_resp = await self.list_rooms(faculty_slug=faculty.slug)
         room_names = {r.id: r.name for r in rooms_resp.rooms}
 
@@ -1179,6 +1214,7 @@ class SelatStore:
                     "faculty_id": f"eq.{faculty.id}",
                     "order": "created_at.desc",
                 },
+                bearer_jwt=bearer_jwt,
             )
         else:
             rows = [r for r in self._mem["reports"] if r["faculty_id"] == faculty.id]
@@ -1205,12 +1241,15 @@ class SelatStore:
         faculty: FacultyOut,
         report_id: str,
         payload: UpdateReportStatusRequest,
+        *,
+        bearer_jwt: str | None = None,
     ) -> ReportOut:
         if self.settings.has_supabase:
             existing_rows = await self._sb_request(
                 "GET",
                 "room_reports",
                 params={"select": "*", "id": f"eq.{report_id}", "limit": "1"},
+                bearer_jwt=bearer_jwt,
             )
             if not existing_rows:
                 raise HTTPException(status_code=404, detail="Laporan tidak ditemukan.")
@@ -1223,6 +1262,7 @@ class SelatStore:
                 params={"id": f"eq.{report_id}"},
                 json_body={"status": payload.status, "admin_note": payload.admin_note},
                 prefer="return=representation",
+                bearer_jwt=bearer_jwt,
             )
             row = updated[0]
         else:

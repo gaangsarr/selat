@@ -104,3 +104,60 @@ export interface StudentSession {
   userId: string | null;
   isDemoAccount: boolean;
 }
+
+export type ReportStatus = "baru" | "diproses" | "selesai";
+
+export interface RoomReport {
+  id: string;
+  room_id: string;
+  room_name: string;
+  faculty_id: string;
+  faculty_short_name: string;
+  category: ReportCategory;
+  note: string | null;
+  reporter_email: string | null;
+  status: ReportStatus;
+  admin_note: string | null;
+  created_at: string;
+}
+
+export interface FacultyApiKeyMasked {
+  id: string;
+  faculty_id: string;
+  label: string;
+  key_masked: string;
+  is_active: boolean;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export interface FacultyApiKeyCreated {
+  id: string;
+  faculty_id: string;
+  faculty_short_name: string;
+  label: string;
+  plaintext_key: string;
+  key_masked: string;
+  created_at: string;
+}
+
+export interface AdminRoomUpsertInput {
+  name: string;
+  building_location: string;
+  capacity: number;
+  opening_hours: OpeningHoursMap;
+  is_temporarily_closed: boolean;
+  allowed_roles: string[];
+  access_method: string;
+  access_note: string | null;
+  facilities: string[];
+  smoothing_enabled?: boolean;
+}
+
+export interface AdminOperatorSession {
+  email: string;
+  fullName: string;
+  faculty: Faculty;
+  bearerToken: string;
+  authMode: "supabase_jwt" | "demo_token";
+}

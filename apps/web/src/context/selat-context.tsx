@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import {
   type RawSupabaseRoomRow,
@@ -99,6 +100,9 @@ const EMPTY_SUMMARY: RoomsSummary = {
 };
 
 export function SelatProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isAdminRoute = Boolean(pathname?.startsWith("/admin"));
+
   const [faculties, setFaculties] = useState<Faculty[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [dataSource, setDataSource] = useState<"fastapi" | "supabase">(
@@ -224,6 +228,11 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
 
   // Hydrate auth/guest session, compare tray, and initial room data
   useEffect(() => {
+    if (isAdminRoute) {
+      setIsHydrated(true);
+      setIsLoading(false);
+      return;
+    }
     let isMounted = true;
 
     async function bootstrap() {
@@ -322,10 +331,11 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       isMounted = false;
       authSub?.data.subscription.unsubscribe();
     };
-  }, [loadLocalFavorites, refreshRooms, syncSupabaseFavorites]);
+  }, [isAdminRoute, loadLocalFavorites, refreshRooms, syncSupabaseFavorites]);
 
   // Subscribe to Supabase Realtime postgres_changes on public.rooms + 30s freshness clock
   useEffect(() => {
+    if (isAdminRoute) return;
     const supabase = createClient();
     if (!supabase) return;
 
@@ -407,7 +417,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       window.clearInterval(freshnessTimer);
       void supabase.removeChannel(channel);
     };
-  }, [refreshRooms]);
+  }, [isAdminRoute, refreshRooms]);
 
   const summary = useMemo(() => {
     if (rooms.length === 0) return EMPTY_SUMMARY;

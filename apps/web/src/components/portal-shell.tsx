@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { usePathname } from "next/navigation";
 import { CompareTray } from "@/components/compare-tray";
 import { LoginGateScreen, LoginPromptDialog } from "@/components/login-gate";
 import { StudentNavbar } from "@/components/navbar";
@@ -9,7 +10,12 @@ import { useSelat } from "@/context/selat-context";
 import { cn } from "@/lib/utils";
 
 export function PortalShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const { isHydrated, session, compareIds } = useSelat();
+
+  if (pathname?.startsWith("/admin")) {
+    return <>{children}</>;
+  }
 
   if (!isHydrated) {
     return (

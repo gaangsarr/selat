@@ -1,0 +1,657 @@
+import {
+  type RawSupabaseRoomRow,
+  isFastApiOnline,
+  mapSupabaseRowToRoom,
+  sortRoomsForStudent,
+} from "./api";
+import { createClient } from "./supabase/client";
+import type {
+  AdminOperatorSession,
+  AdminRoomUpsertInput,
+  Faculty,
+  FacultyApiKeyCreated,
+  FacultyApiKeyMasked,
+  ReportCategory,
+  ReportStatus,
+  Room,
+  RoomReport,
+} from "./types";
+
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
+).replace(/\/$/, "");
+
+const UI_CAMPUS_ID = "11111111-1111-4111-8111-111111111101";
+const DEMO_ADMIN_EMAIL = "admin.fasilkom@ui.ac.id";
+const DEMO_ADMIN_PASS = "FasilkomUI2026!";
+const DEMO_BEARER_SECRET = "selat_admin_demo_2026";
+const ADMIN_SESSION_STORAGE_KEY = "selat_v3_admin_demo_session";
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 3500
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      cache: "no-store",
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function sha256HexBrowser(input: string): Promise<string> {
+  const encoded = new TextEncoder().encode(input.trim());
+  const hashBuffer = await window.crypto.subtle.digest("SHA-256", encoded);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function generateBrowserFacultyKey(
+  facultySlug: string
+): Promise<{ plaintext: string; keyHash: string; keyMasked: string }> {
+  const alphabet =
+    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  const bytes = new Uint8Array(20);
+  window.crypto.getRandomValues(bytes);
+  const token = Array.from(bytes)
+    .map((b) => alphabet[b % alphabet.length])
+    .join("");
+  const plaintext = `selat_fk_${facultySlug}_${token}`;
+  const keyHash = await sha256HexBrowser(plaintext);
+  const keyMasked = `selat_fk_${facultySlug}_${token.slice(0, 4)}••••••••••••${token.slice(-4)}`;
+  return { plaintext, keyHash, keyMasked };
+}
+
+async function resolveAdminProfileFromSupabase(
+  accessToken: string,
+  fallbackEmail: string
+): Promise<AdminOperatorSession> {
+  const supabase = createClient();
+  if (!supabase) {
+    throw new Error("Koneksi Supabase belum dikonfigurasi.");
+  }
+
+  const { data: adminRows, error: adminErr } = await supabase
+    .from("admin_users")
+    .select("id, email, full_name, faculty_id")
+    .limit(1);
+
+  if (adminErr) {
+    throw new Error(`Gagal memeriksa hak akses operator: ${adminErr.message}`);
+  }
+
+  if (!adminRows || adminRows.length === 0) {
+    await supabase.auth.signOut();
+    throw new Error(
+      "Akun ini tidak terdaftar sebagai Operator Fakultas di SELAT."
+    );
+  }
+
+  const adminRow = adminRows[0];
+  const { data: facRow, error: facErr } = await supabase
+    .from("faculties")
+    .select("id, slug, name, short_name")
+    .eq("id", adminRow.faculty_id)
+    .single();
+
+  if (facErr || !facRow) {
+    throw new Error("Data unit fakultas operator tidak ditemukan.");
+  }
+
+  return {
+    email: (adminRow.email || fallbackEmail).toLowerCase(),
+    fullName: adminRow.full_name || "Operator Fakultas",
+    faculty: {
+      id: facRow.id,
+      slug: facRow.slug,
+      name: facRow.name,
+      short_name: facRow.short_name,
+      campus_name: "Universitas Indonesia",
+    },
+    bearerToken: accessToken,
+    authMode: "supabase_jwt",
+  };
+}
+
+export async function restoreAdminSession(): Promise<AdminOperatorSession | null> {
+  const supabase = createClient();
+  if (supabase) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.access_token && session.user?.email) {
+      try {
+        return await resolveAdminProfileFromSupabase(
+          session.access_token,
+          session.user.email
+        );
+      } catch {
+        // Not an admin session (e.g., student OTP session active in browser)
+      }
+    }
+  }
+
+  if (typeof window !== "undefined") {
+    const rawDemo = window.sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+    if (rawDemo) {
+      try {
+        return JSON.parse(rawDemo) as AdminOperatorSession;
+      } catch {
+        window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+      }
+    }
+  }
+
+  return null;
+}
+
+export async function signInAdminOperator(
+  rawEmail: string,
+  password: string
+): Promise<AdminOperatorSession> {
+  const email = rawEmail.trim().toLowerCase();
+  if (!email || !password) {
+    throw new Error("INVALID_CREDENTIALS");
+  }
+
+  const supabase = createClient();
+  if (supabase) {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (!error && data.session?.access_token) {
+      const resolved = await resolveAdminProfileFromSupabase(
+        data.session.access_token,
+        email
+      );
+      if (typeof window !== "undefined") {
+        window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+      }
+      return resolved;
+    }
+  }
+
+  if (email === DEMO_ADMIN_EMAIL && password === DEMO_ADMIN_PASS) {
+    let faculty: Faculty | null = null;
+
+    if (await isFastApiOnline()) {
+      try {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/api/v1/admin/me`, {
+          headers: { Authorization: `Bearer ${DEMO_BEARER_SECRET}` },
+        });
+        if (res.ok) {
+          faculty = (await res.json()) as Faculty;
+        }
+      } catch {
+        // Fallback to Supabase below
+      }
+    }
+
+    if (!faculty && supabase) {
+      const { data: facRow } = await supabase
+        .from("faculties")
+        .select("id, slug, name, short_name")
+        .eq("slug", "fasilkom")
+        .single();
+      if (facRow) {
+        faculty = {
+          id: facRow.id as string,
+          slug: facRow.slug as string,
+          name: facRow.name as string,
+          short_name: facRow.short_name as string,
+          campus_name: "Universitas Indonesia",
+        };
+      }
+    }
+
+    if (faculty) {
+      const demoSession: AdminOperatorSession = {
+        email: DEMO_ADMIN_EMAIL,
+        fullName: "Operator Fasilitas Fasilkom UI",
+        faculty,
+        bearerToken: DEMO_BEARER_SECRET,
+        authMode: "demo_token",
+      };
+      if (typeof window !== "undefined") {
+        window.sessionStorage.setItem(
+          ADMIN_SESSION_STORAGE_KEY,
+          JSON.stringify(demoSession)
+        );
+      }
+      return demoSession;
+    }
+  }
+
+  throw new Error("INVALID_CREDENTIALS");
+}
+
+export async function signOutAdminOperator(): Promise<void> {
+  const supabase = createClient();
+  if (supabase) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.user?.email?.toLowerCase() === DEMO_ADMIN_EMAIL) {
+      await supabase.auth.signOut();
+    }
+  }
+  if (typeof window !== "undefined") {
+    window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+  }
+}
+
+export async function fetchAdminDashboardData(
+  admin: AdminOperatorSession
+): Promise<{
+  rooms: Room[];
+  apiKeys: FacultyApiKeyMasked[];
+  reports: RoomReport[];
+}> {
+  const authHeaders = {
+    Authorization: `Bearer ${admin.bearerToken}`,
+  };
+
+  if (await isFastApiOnline()) {
+    try {
+      const [roomsRes, keysRes, reportsRes] = await Promise.all([
+        fetchWithTimeout(
+          `${API_BASE_URL}/api/v1/rooms?faculty=${encodeURIComponent(admin.faculty.slug)}`
+        ),
+        fetchWithTimeout(`${API_BASE_URL}/api/v1/admin/api-keys`, {
+          headers: authHeaders,
+        }),
+        fetchWithTimeout(`${API_BASE_URL}/api/v1/admin/reports`, {
+          headers: authHeaders,
+        }),
+      ]);
+
+      if (roomsRes.ok && keysRes.ok && reportsRes.ok) {
+        const roomsData = (await roomsRes.json()) as { rooms: Room[] };
+        const apiKeys = (await keysRes.json()) as FacultyApiKeyMasked[];
+        const reports = (await reportsRes.json()) as RoomReport[];
+        return {
+          rooms: sortRoomsForStudent(roomsData.rooms),
+          apiKeys,
+          reports,
+        };
+      }
+    } catch {
+      // Fallback to direct Supabase RLS queries when FastAPI is offline
+    }
+  }
+
+  const supabase = createClient();
+  if (!supabase) {
+    throw new Error(
+      "Server API belum aktif. Jalankan npm run dev:api di terminal Anda."
+    );
+  }
+
+  const [roomsQuery, keysQuery, reportsQuery] = await Promise.all([
+    supabase
+      .from("rooms")
+      .select(
+        "id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
+      )
+      .eq("faculty_id", admin.faculty.id),
+    supabase
+      .from("faculty_api_keys")
+      .select(
+        "id, faculty_id, label, key_masked, is_active, created_at, last_used_at"
+      )
+      .eq("faculty_id", admin.faculty.id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("room_reports")
+      .select(
+        "id, room_id, faculty_id, category, note, reporter_email, status, admin_note, created_at"
+      )
+      .eq("faculty_id", admin.faculty.id)
+      .order("created_at", { ascending: false }),
+  ]);
+
+  if (roomsQuery.error) {
+    throw new Error(`Gagal memuat ruang fakultas: ${roomsQuery.error.message}`);
+  }
+
+  const facultyMap = new Map<string, Faculty>([
+    [admin.faculty.id, admin.faculty],
+  ]);
+  const now = new Date();
+  const rooms = sortRoomsForStudent(
+    (roomsQuery.data ?? []).map((row) =>
+      mapSupabaseRowToRoom(row as RawSupabaseRoomRow, facultyMap, now)
+    )
+  );
+  const roomNameMap = new Map(rooms.map((r) => [r.id, r.name]));
+
+  const apiKeys: FacultyApiKeyMasked[] = (keysQuery.data ?? []).map((k) => ({
+    id: k.id as string,
+    faculty_id: k.faculty_id as string,
+    label: k.label as string,
+    key_masked: k.key_masked as string,
+    is_active: Boolean(k.is_active),
+    created_at: k.created_at as string,
+    last_used_at: (k.last_used_at as string | null) ?? null,
+  }));
+
+  const reports: RoomReport[] = (reportsQuery.data ?? []).map((rep) => ({
+    id: rep.id as string,
+    room_id: rep.room_id as string,
+    room_name: roomNameMap.get(rep.room_id as string) ?? "Ruang Fakultas",
+    faculty_id: rep.faculty_id as string,
+    faculty_short_name: admin.faculty.short_name,
+    category: rep.category as ReportCategory,
+    note: (rep.note as string | null) ?? null,
+    reporter_email: (rep.reporter_email as string | null) ?? null,
+    status: rep.status as ReportStatus,
+    admin_note: (rep.admin_note as string | null) ?? null,
+    created_at: rep.created_at as string,
+  }));
+
+  return { rooms, apiKeys, reports };
+}
+
+export async function createAdminRoom(
+  admin: AdminOperatorSession,
+  input: AdminRoomUpsertInput
+): Promise<Room> {
+  if (await isFastApiOnline()) {
+    try {
+      const res = await fetchWithTimeout(`${API_BASE_URL}/api/v1/admin/rooms`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${admin.bearerToken}`,
+        },
+        body: JSON.stringify(input),
+      });
+      if (res.ok) {
+        return (await res.json()) as Room;
+      }
+    } catch {
+      // Direct Supabase RLS fallback
+    }
+  }
+
+  const supabase = createClient();
+  if (!supabase || admin.authMode !== "supabase_jwt") {
+    throw new Error(
+      "Gagal menambah ruang. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql."
+    );
+  }
+
+  const { data, error } = await supabase
+    .from("rooms")
+    .insert({
+      campus_id: UI_CAMPUS_ID,
+      faculty_id: admin.faculty.id,
+      name: input.name.trim(),
+      building_location: input.building_location.trim(),
+      capacity: input.capacity,
+      opening_hours: input.opening_hours,
+      is_temporarily_closed: input.is_temporarily_closed,
+      allowed_roles: input.allowed_roles,
+      access_method: input.access_method.trim(),
+      access_note: input.access_note?.trim() || null,
+      facilities: input.facilities,
+      smoothing_enabled: Boolean(input.smoothing_enabled),
+      is_paired: false,
+      camera_health: "unknown",
+      created_via: "admin_web",
+    })
+    .select(
+      "id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
+    )
+    .single();
+
+  if (error || !data) {
+    throw new Error(`Gagal menyimpan ruang baru: ${error?.message ?? ""}`);
+  }
+
+  const facultyMap = new Map<string, Faculty>([
+    [admin.faculty.id, admin.faculty],
+  ]);
+  return mapSupabaseRowToRoom(data as RawSupabaseRoomRow, facultyMap);
+}
+
+export async function updateAdminRoom(
+  admin: AdminOperatorSession,
+  roomId: string,
+  patch: Partial<AdminRoomUpsertInput>
+): Promise<Room> {
+  if (await isFastApiOnline()) {
+    try {
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/api/v1/admin/rooms/${roomId}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${admin.bearerToken}`,
+          },
+          body: JSON.stringify(patch),
+        }
+      );
+      if (res.ok) {
+        return (await res.json()) as Room;
+      }
+    } catch {
+      // Direct Supabase RLS fallback
+    }
+  }
+
+  const supabase = createClient();
+  if (!supabase || admin.authMode !== "supabase_jwt") {
+    throw new Error(
+      "Gagal memperbarui ruang. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql."
+    );
+  }
+
+  const { data, error } = await supabase
+    .from("rooms")
+    .update(patch)
+    .eq("id", roomId)
+    .eq("faculty_id", admin.faculty.id)
+    .select(
+      "id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
+    )
+    .single();
+
+  if (error || !data) {
+    throw new Error(`Gagal mengubah ruang: ${error?.message ?? ""}`);
+  }
+
+  const facultyMap = new Map<string, Faculty>([
+    [admin.faculty.id, admin.faculty],
+  ]);
+  return mapSupabaseRowToRoom(data as RawSupabaseRoomRow, facultyMap);
+}
+
+export async function deleteAdminRoom(
+  admin: AdminOperatorSession,
+  roomId: string
+): Promise<void> {
+  if (await isFastApiOnline()) {
+    try {
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/api/v1/admin/rooms/${roomId}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${admin.bearerToken}` },
+        }
+      );
+      if (res.ok || res.status === 204) {
+        return;
+      }
+    } catch {
+      // Direct Supabase RLS fallback
+    }
+  }
+
+  const supabase = createClient();
+  if (!supabase || admin.authMode !== "supabase_jwt") {
+    throw new Error(
+      "Gagal menghapus ruang. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql."
+    );
+  }
+
+  const { error } = await supabase
+    .from("rooms")
+    .delete()
+    .eq("id", roomId)
+    .eq("faculty_id", admin.faculty.id);
+
+  if (error) {
+    throw new Error(`Gagal menghapus ruang: ${error.message}`);
+  }
+}
+
+export async function rotateFacultyApiKey(
+  admin: AdminOperatorSession,
+  label = "Kunci Utama Edge Agent"
+): Promise<FacultyApiKeyCreated> {
+  if (await isFastApiOnline()) {
+    try {
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/api/v1/admin/api-keys/rotate?label=${encodeURIComponent(label)}&revoke_previous=true`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${admin.bearerToken}` },
+        }
+      );
+      if (res.ok) {
+        return (await res.json()) as FacultyApiKeyCreated;
+      }
+    } catch {
+      // Direct Supabase RLS fallback using WebCrypto SHA-256
+    }
+  }
+
+  const supabase = createClient();
+  if (!supabase || admin.authMode !== "supabase_jwt") {
+    throw new Error(
+      "Gagal membuat kunci API baru. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql."
+    );
+  }
+
+  const { plaintext, keyHash, keyMasked } = await generateBrowserFacultyKey(
+    admin.faculty.slug
+  );
+  const nowIso = new Date().toISOString();
+
+  await supabase
+    .from("faculty_api_keys")
+    .update({ is_active: false, revoked_at: nowIso })
+    .eq("faculty_id", admin.faculty.id)
+    .eq("is_active", true);
+
+  const { data, error } = await supabase
+    .from("faculty_api_keys")
+    .insert({
+      faculty_id: admin.faculty.id,
+      label,
+      key_hash: keyHash,
+      key_masked: keyMasked,
+      is_active: true,
+    })
+    .select("id, created_at")
+    .single();
+
+  if (error || !data) {
+    throw new Error(`Gagal menyimpan kunci API fakultas: ${error?.message ?? ""}`);
+  }
+
+  return {
+    id: data.id as string,
+    faculty_id: admin.faculty.id,
+    faculty_short_name: admin.faculty.short_name,
+    label,
+    plaintext_key: plaintext,
+    key_masked: keyMasked,
+    created_at: data.created_at as string,
+  };
+}
+
+export async function updateAdminReportStatus(
+  admin: AdminOperatorSession,
+  reportId: string,
+  status: ReportStatus,
+  adminNote?: string | null
+): Promise<RoomReport> {
+  if (await isFastApiOnline()) {
+    try {
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/api/v1/admin/reports/${reportId}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${admin.bearerToken}`,
+          },
+          body: JSON.stringify({
+            status,
+            admin_note: adminNote?.trim() || null,
+          }),
+        }
+      );
+      if (res.ok) {
+        return (await res.json()) as RoomReport;
+      }
+    } catch {
+      // Direct Supabase RLS fallback
+    }
+  }
+
+  const supabase = createClient();
+  if (!supabase || admin.authMode !== "supabase_jwt") {
+    throw new Error(
+      "Gagal memperbarui laporan. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql."
+    );
+  }
+
+  const { data, error } = await supabase
+    .from("room_reports")
+    .update({
+      status,
+      admin_note: adminNote?.trim() || null,
+    })
+    .eq("id", reportId)
+    .eq("faculty_id", admin.faculty.id)
+    .select(
+      "id, room_id, faculty_id, category, note, reporter_email, status, admin_note, created_at"
+    )
+    .single();
+
+  if (error || !data) {
+    throw new Error(`Gagal menyimpan status laporan: ${error?.message ?? ""}`);
+  }
+
+  return {
+    id: data.id as string,
+    room_id: data.room_id as string,
+    room_name: "Ruang Fakultas",
+    faculty_id: data.faculty_id as string,
+    faculty_short_name: admin.faculty.short_name,
+    category: data.category as ReportCategory,
+    note: (data.note as string | null) ?? null,
+    reporter_email: (data.reporter_email as string | null) ?? null,
+    status: data.status as ReportStatus,
+    admin_note: (data.admin_note as string | null) ?? null,
+    created_at: data.created_at as string,
+  };
+}
+
+export const DEMO_ADMIN_CREDENTIALS = {
+  email: DEMO_ADMIN_EMAIL,
+  password: DEMO_ADMIN_PASS,
+} as const;

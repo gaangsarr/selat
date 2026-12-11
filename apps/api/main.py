@@ -222,6 +222,12 @@ async def admin_get_my_faculty(
     return faculty
 
 
+def _extract_jwt(creds: HTTPAuthorizationCredentials | None) -> str | None:
+    if not creds or not creds.credentials:
+        return None
+    return creds.credentials if creds.credentials.count(".") == 2 else None
+
+
 @app.post(
     "/api/v1/admin/rooms",
     response_model=RoomOut,
@@ -232,8 +238,11 @@ async def admin_get_my_faculty(
 async def admin_create_room(
     payload: AdminCreateRoomRequest,
     faculty: FacultyOut = Depends(require_faculty_admin),
+    creds: HTTPAuthorizationCredentials | None = Security(admin_bearer_scheme),
 ) -> RoomOut:
-    return await store.admin_create_room(faculty, payload)
+    return await store.admin_create_room(
+        faculty, payload, bearer_jwt=_extract_jwt(creds)
+    )
 
 
 @app.patch(
@@ -246,8 +255,11 @@ async def admin_update_room(
     room_id: str,
     payload: AdminUpdateRoomRequest,
     faculty: FacultyOut = Depends(require_faculty_admin),
+    creds: HTTPAuthorizationCredentials | None = Security(admin_bearer_scheme),
 ) -> RoomOut:
-    return await store.admin_update_room(faculty, room_id, payload)
+    return await store.admin_update_room(
+        faculty, room_id, payload, bearer_jwt=_extract_jwt(creds)
+    )
 
 
 @app.delete(
@@ -259,8 +271,11 @@ async def admin_update_room(
 async def admin_delete_room(
     room_id: str,
     faculty: FacultyOut = Depends(require_faculty_admin),
+    creds: HTTPAuthorizationCredentials | None = Security(admin_bearer_scheme),
 ) -> Response:
-    await store.admin_delete_room(faculty, room_id)
+    await store.admin_delete_room(
+        faculty, room_id, bearer_jwt=_extract_jwt(creds)
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -272,8 +287,11 @@ async def admin_delete_room(
 )
 async def admin_list_keys(
     faculty: FacultyOut = Depends(require_faculty_admin),
+    creds: HTTPAuthorizationCredentials | None = Security(admin_bearer_scheme),
 ) -> list[FacultyApiKeyMaskedOut]:
-    return await store.admin_list_api_keys(faculty)
+    return await store.admin_list_api_keys(
+        faculty, bearer_jwt=_extract_jwt(creds)
+    )
 
 
 @app.post(
@@ -290,9 +308,13 @@ async def admin_rotate_key(
         description="Cabut kunci aktif sebelumnya milik fakultas ini secara otomatis.",
     ),
     faculty: FacultyOut = Depends(require_faculty_admin),
+    creds: HTTPAuthorizationCredentials | None = Security(admin_bearer_scheme),
 ) -> FacultyApiKeyCreatedOut:
     return await store.admin_rotate_api_key(
-        faculty, label=label, revoke_previous=revoke_previous
+        faculty,
+        label=label,
+        revoke_previous=revoke_previous,
+        bearer_jwt=_extract_jwt(creds),
     )
 
 
@@ -304,8 +326,11 @@ async def admin_rotate_key(
 )
 async def admin_list_reports(
     faculty: FacultyOut = Depends(require_faculty_admin),
+    creds: HTTPAuthorizationCredentials | None = Security(admin_bearer_scheme),
 ) -> list[ReportOut]:
-    return await store.admin_list_reports(faculty)
+    return await store.admin_list_reports(
+        faculty, bearer_jwt=_extract_jwt(creds)
+    )
 
 
 @app.patch(
@@ -318,5 +343,8 @@ async def admin_update_report(
     report_id: str,
     payload: UpdateReportStatusRequest,
     faculty: FacultyOut = Depends(require_faculty_admin),
+    creds: HTTPAuthorizationCredentials | None = Security(admin_bearer_scheme),
 ) -> ReportOut:
-    return await store.admin_update_report(faculty, report_id, payload)
+    return await store.admin_update_report(
+        faculty, report_id, payload, bearer_jwt=_extract_jwt(creds)
+    )
