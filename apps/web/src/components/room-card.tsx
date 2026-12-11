@@ -1,0 +1,167 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { Bookmark, Check, Columns2, MapPin } from "lucide-react";
+import { OccupancyBar, StatusBadge } from "@/components/status-badge";
+import { useSelat } from "@/context/selat-context";
+import { formatRoomFreshness } from "@/lib/status-engine";
+import { cn } from "@/lib/utils";
+import type { Room } from "@/lib/types";
+
+export function RoomCard({ room }: { room: Room }) {
+  const { isInCompare, toggleCompare, isFavorite, toggleFavorite } = useSelat();
+  const inCompare = isInCompare(room.id);
+  const savedFav = isFavorite(room.id);
+
+  const isClosed = room.status === "Tutup";
+  const isStale = room.status === "Tidak Ada Data Terkini";
+
+  return (
+    <article
+      className={cn(
+        "selat-card group relative flex flex-col justify-between rounded-[20px] p-5 transition-all duration-150 hover:border-selat-border-strong",
+        inCompare && "ring-2 ring-[#0C7BB8]"
+      )}
+    >
+      {/* Top Row: Title + Status Badge */}
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <Link
+              href={`/ruang/${room.id}`}
+              className="block rounded-md focus:outline-none"
+            >
+              <h3 className="truncate text-base font-bold tracking-tight text-selat-navy transition-colors group-hover:text-selat-link sm:text-[17px]">
+                {room.name}
+              </h3>
+            </Link>
+            <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-selat-muted">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-selat-subtle" aria-hidden />
+              <span className="truncate">{room.building_location}</span>
+              <span aria-hidden="true">·</span>
+              <span className="shrink-0 font-semibold text-selat-navy">
+                {room.faculty_short_name}
+              </span>
+            </p>
+          </div>
+
+          <StatusBadge status={room.status} size="sm" />
+        </div>
+
+        {/* Occupancy Number & Capacity Row */}
+        <div className="mt-4 flex items-baseline justify-between gap-2">
+          <div className="flex items-baseline gap-1.5">
+            {isClosed ? (
+              <span className="text-lg font-extrabold text-selat-muted">
+                Tutup
+              </span>
+            ) : isStale || room.occupancy_count === null ? (
+              <>
+                <span className="text-xl font-extrabold text-selat-muted">
+                  --
+                </span>
+                <span className="text-sm font-semibold text-selat-subtle">
+                  / {room.capacity} kursi
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-xl font-extrabold tracking-tight text-selat-navy">
+                  {room.occupancy_count} orang
+                </span>
+                <span className="text-sm font-semibold text-selat-muted">
+                  / {room.capacity}
+                </span>
+              </>
+            )}
+          </div>
+
+          <span className="text-xs font-medium text-selat-subtle">
+            {formatRoomFreshness(room)}
+          </span>
+        </div>
+
+        {/* Progress Bar */}
+        <OccupancyBar
+          status={room.status}
+          occupancyPct={room.occupancy_pct}
+          className="mt-2.5"
+        />
+      </div>
+
+      {/* Bottom Row: Facility Preview + Detail Link + Action Buttons (>= 44px touch targets) */}
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#EBF3FA] pt-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {room.facilities.slice(0, 3).map((fac) => (
+            <span
+              key={fac}
+              className="rounded-lg bg-[#F1F8FD] px-2 py-0.5 text-[11px] font-semibold text-selat-muted"
+            >
+              {fac}
+            </span>
+          ))}
+          {room.facilities.length > 3 && (
+            <span className="text-[11px] font-semibold text-selat-subtle">
+              +{room.facilities.length - 3}
+            </span>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => void toggleFavorite(room)}
+            aria-pressed={savedFav}
+            aria-label={
+              savedFav
+                ? `Hapus ${room.name} dari favorit`
+                : `Simpan ${room.name} ke favorit`
+            }
+            title={savedFav ? "Tersimpan di Favorit" : "Simpan ke Favorit"}
+            className={cn(
+              "inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border transition-colors",
+              savedFav
+                ? "border-[#B4E1FA] bg-[#DDF3FD] text-[#0A699E]"
+                : "border-transparent bg-transparent text-selat-muted hover:bg-[#F1F8FD] hover:text-selat-navy"
+            )}
+          >
+            <Bookmark
+              className={cn("h-4 w-4", savedFav && "fill-current")}
+              aria-hidden
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggleCompare(room.id)}
+            aria-pressed={inCompare}
+            aria-label={
+              inCompare
+                ? `Hapus ${room.name} dari perbandingan`
+                : `Tambahkan ${room.name} ke perbandingan`
+            }
+            title={
+              inCompare ? "Dipilih untuk dibandingkan" : "Bandingkan ruang"
+            }
+            className={cn(
+              "inline-flex h-11 min-w-[44px] cursor-pointer items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition-colors",
+              inCompare
+                ? "border-[#0C7BB8] bg-[#0C7BB8] text-white"
+                : "border-selat-border bg-[#F7FBFE] text-selat-navy hover:bg-[#EBF6FD]"
+            )}
+          >
+            {inCompare ? (
+              <Check className="h-4 w-4" aria-hidden />
+            ) : (
+              <Columns2 className="h-4 w-4" aria-hidden />
+            )}
+            <span className="hidden sm:inline">
+              {inCompare ? "Dipilih" : "Bandingkan"}
+            </span>
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}

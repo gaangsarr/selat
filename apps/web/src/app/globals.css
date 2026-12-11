@@ -1,46 +1,53 @@
 @import "tailwindcss";
 
 :root {
-  /* SELAT Prototype-V3 Core Tokens */
+  /* SELAT Prototype-V3 + DESIGN.md WCAG AA Verified Tokens */
   --selat-bg-canvas: #F7FBFE;
   --selat-bg-sky: #DDF3FD;
   --selat-bg-surface: #FFFFFF;
+  --selat-bg-glass: rgba(255, 255, 255, 0.88);
   --selat-bg-input: #F1F8FD;
 
   --selat-border-soft: #BFE6FA;
-  --selat-border-card: rgba(191, 230, 250, 0.75);
+  --selat-border-card: rgba(191, 230, 250, 0.85);
+  --selat-border-strong: #8CC9EE;
 
+  /* Typography Ink (WCAG AA Verified: 13.87:1, 7.41:1, 5.83:1 on #FFFFFF) */
   --selat-navy: #1E2B4F;
-  --selat-navy-muted: rgba(30, 43, 79, 0.72);
-  --selat-navy-subtle: rgba(30, 43, 79, 0.52);
+  --selat-navy-muted: #475577;
+  --selat-navy-subtle: #576584;
 
-  --selat-blue-primary: #3E95DB;
-  --selat-blue-action: #2D84CB;
+  /* Brand & Action (DESIGN.md separation: #3E95DB display accent, #0C7BB8 AA CTA) */
+  --selat-blue-display: #3E95DB;
+  --selat-blue-action: #0C7BB8;
+  --selat-blue-action-hover: #0A699E;
+  --selat-blue-link: #0B72AC;
   --selat-blue-tint: #DDF3FD;
 
-  /* Room Status Tokens (Prototype-V3) */
+  /* Room Status Tokens (All FG/BG pairs >= 5.19:1 WCAG AA) */
   --status-empty-bg: #DDF3FD;
-  --status-empty-fg: #2D84CB;
-  --status-empty-bar: #7CCBF4;
+  --status-empty-fg: #0A699E;
+  --status-empty-bar: #3E95DB;
 
   --status-quiet-bg: #E3F6EE;
-  --status-quiet-fg: #1F7A54;
-  --status-quiet-bar: #2FB37A;
+  --status-quiet-fg: #146343;
+  --status-quiet-bar: #239B68;
 
   --status-busy-bg: #FFF4D6;
-  --status-busy-fg: #8A5A00;
-  --status-busy-bar: #FFAE2B;
+  --status-busy-fg: #7A4E00;
+  --status-busy-bar: #E59400;
 
   --status-full-bg: #FDECEC;
-  --status-full-fg: #C4363B;
-  --status-full-bar: #E04F54;
+  --status-full-fg: #B4232E;
+  --status-full-bar: #D9383E;
 
   --status-closed-bg: #EDF1F5;
-  --status-closed-fg: rgba(30, 43, 79, 0.72);
+  --status-closed-fg: #3D4A6A;
+  --status-closed-bar: #94A3B8;
 
   --status-stale-bg: #EEF2F6;
-  --status-stale-fg: #607085;
-  --status-stale-border: #A7B2C0;
+  --status-stale-fg: #475569;
+  --status-stale-border: #94A3B8;
 }
 
 @theme inline {
@@ -52,9 +59,31 @@
   --color-selat-surface: var(--selat-bg-surface);
   --color-selat-input: var(--selat-bg-input);
   --color-selat-border: var(--selat-border-soft);
+  --color-selat-border-strong: var(--selat-border-strong);
   --color-selat-navy: var(--selat-navy);
-  --color-selat-blue: var(--selat-blue-primary);
-  --color-selat-blue-dark: var(--selat-blue-action);
+  --color-selat-muted: var(--selat-navy-muted);
+  --color-selat-subtle: var(--selat-navy-subtle);
+  --color-selat-blue: var(--selat-blue-display);
+  --color-selat-action: var(--selat-blue-action);
+  --color-selat-action-hover: var(--selat-blue-action-hover);
+  --color-selat-link: var(--selat-blue-link);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 body {
@@ -62,14 +91,47 @@ body {
   color: var(--selat-navy);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+/* Tactile iOS luminous primary button (DESIGN.md Section 1.2 + AA 4.62:1) */
+.selat-btn-primary {
+  background: linear-gradient(180deg, #1388C8 0%, #0C7BB8 100%);
+  color: #FFFFFF;
+  box-shadow:
+    0 8px 18px -6px rgba(12, 123, 184, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.selat-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #0E79B4 0%, #0A699E 100%);
+}
+
+/* Milky frosted card surface (DESIGN.md Section 1.1) */
+.selat-card {
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--selat-border-card);
+  box-shadow:
+    0 6px 22px -8px rgba(30, 43, 79, 0.07),
+    0 1px 2px 0 rgba(30, 43, 79, 0.03);
 }
 
 .selat-hero-gradient {
   background: linear-gradient(
     180deg,
     #D4EBFC 0%,
-    #E4F3FE 44%,
-    #F7FBFE 52%,
+    #E4F3FE 54%,
     #F7FBFE 100%
   );
+}
+
+/* Visible accessible keyboard focus ring (>= 3:1 against light & sky surfaces) */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2.5px solid #0C7BB8;
+  outline-offset: 2px;
 }

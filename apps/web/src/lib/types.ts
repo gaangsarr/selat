@@ -1,0 +1,106 @@
+export type RoomStatus =
+  | "Tutup"
+  | "Tidak Ada Data Terkini"
+  | "Kosong"
+  | "Sepi"
+  | "Ramai"
+  | "Penuh";
+
+export type ConnectionStatus = "belum_terhubung" | "terhubung" | "terputus";
+
+export type CameraHealth = "ok" | "degraded" | "error" | "unknown";
+
+export type ReportCategory =
+  | "Jumlah orang berbeda jauh"
+  | "Ruang tutup padahal tertulis buka"
+  | "Fasilitas tidak berfungsi"
+  | "Lainnya";
+
+export const REPORT_CATEGORIES: ReportCategory[] = [
+  "Jumlah orang berbeda jauh",
+  "Ruang tutup padahal tertulis buka",
+  "Fasilitas tidak berfungsi",
+  "Lainnya",
+];
+
+export interface OpeningHoursSlot {
+  open: string;
+  close: string;
+}
+
+export interface OpeningHoursMap {
+  mon_fri?: OpeningHoursSlot | null;
+  sat?: OpeningHoursSlot | null;
+  sun?: OpeningHoursSlot | null;
+  [key: string]: OpeningHoursSlot | null | undefined;
+}
+
+export interface Faculty {
+  id: string;
+  slug: string;
+  name: string;
+  short_name: string;
+  campus_name: string;
+}
+
+export interface Room {
+  id: string;
+  name: string;
+  faculty_id: string;
+  faculty_slug: string;
+  faculty_name: string;
+  faculty_short_name: string;
+  building_location: string;
+  capacity: number;
+  status: RoomStatus;
+  occupancy_count: number | null;
+  occupancy_pct: number | null;
+  connection_status: ConnectionStatus;
+  connection_label: string;
+  is_paired: boolean;
+  agent_instance_id: string | null;
+  agent_version: string | null;
+  camera_health: CameraHealth;
+  last_captured_at: string | null;
+  minutes_since_update: number | null;
+  today_hours_label: string | null;
+  opening_hours: OpeningHoursMap;
+  is_temporarily_closed: boolean;
+  allowed_roles: string[];
+  access_method: string;
+  access_note: string | null;
+  facilities: string[];
+}
+
+export interface RoomsSummary {
+  sepi_atau_kosong: number;
+  ramai_atau_penuh: number;
+  tutup_atau_tanpa_data: number;
+}
+
+export interface RoomsListPayload {
+  campus_name: string;
+  total_rooms: number;
+  summary: RoomsSummary;
+  rooms: Room[];
+  source: "fastapi" | "supabase";
+}
+
+export interface CreateReportInput {
+  room_id: string;
+  faculty_id: string;
+  category: ReportCategory;
+  note?: string;
+  reporter_email?: string | null;
+  reporter_user_id?: string | null;
+}
+
+export type SessionMode = "unauthenticated" | "guest" | "student";
+
+export interface StudentSession {
+  mode: SessionMode;
+  email: string | null;
+  displayName: string | null;
+  userId: string | null;
+  isDemoAccount: boolean;
+}
