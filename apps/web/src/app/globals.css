@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+:root {
+  /* SELAT Prototype-V3 Core Tokens */
+  --selat-bg-canvas: #F7FBFE;
+  --selat-bg-sky: #DDF3FD;
+  --selat-bg-surface: #FFFFFF;
+  --selat-bg-input: #F1F8FD;
+
+  --selat-border-soft: #BFE6FA;
+  --selat-border-card: rgba(191, 230, 250, 0.75);
+
+  --selat-navy: #1E2B4F;
+  --selat-navy-muted: rgba(30, 43, 79, 0.72);
+  --selat-navy-subtle: rgba(30, 43, 79, 0.52);
+
+  --selat-blue-primary: #3E95DB;
+  --selat-blue-action: #2D84CB;
+  --selat-blue-tint: #DDF3FD;
+
+  /* Room Status Tokens (Prototype-V3) */
+  --status-empty-bg: #DDF3FD;
+  --status-empty-fg: #2D84CB;
+  --status-empty-bar: #7CCBF4;
+
+  --status-quiet-bg: #E3F6EE;
+  --status-quiet-fg: #1F7A54;
+  --status-quiet-bar: #2FB37A;
+
+  --status-busy-bg: #FFF4D6;
+  --status-busy-fg: #8A5A00;
+  --status-busy-bar: #FFAE2B;
+
+  --status-full-bg: #FDECEC;
+  --status-full-fg: #C4363B;
+  --status-full-bar: #E04F54;
+
+  --status-closed-bg: #EDF1F5;
+  --status-closed-fg: rgba(30, 43, 79, 0.72);
+
+  --status-stale-bg: #EEF2F6;
+  --status-stale-fg: #607085;
+  --status-stale-border: #A7B2C0;
+}
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+
+  --color-selat-canvas: var(--selat-bg-canvas);
+  --color-selat-sky: var(--selat-bg-sky);
+  --color-selat-surface: var(--selat-bg-surface);
+  --color-selat-input: var(--selat-bg-input);
+  --color-selat-border: var(--selat-border-soft);
+  --color-selat-navy: var(--selat-navy);
+  --color-selat-blue: var(--selat-blue-primary);
+  --color-selat-blue-dark: var(--selat-blue-action);
+}
+
+body {
+  background-color: var(--selat-bg-canvas);
+  color: var(--selat-navy);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.selat-hero-gradient {
+  background: linear-gradient(
+    180deg,
+    #D4EBFC 0%,
+    #E4F3FE 44%,
+    #F7FBFE 52%,
+    #F7FBFE 100%
+  );
+}
