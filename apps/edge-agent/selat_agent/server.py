@@ -232,6 +232,15 @@ def create_local_agent_app(
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    @app.post("/api/streams/trigger-all")
+    def trigger_all_streams() -> dict:
+        triggered = sup.trigger_all_streams_now()
+        return {
+            "ok": True,
+            "triggered": triggered,
+            "state": sup.get_snapshot_state(),
+        }
+
     @app.post("/api/streams/{stream_id}/trigger")
     def trigger_stream(stream_id: str) -> dict:
         sup.trigger_stream_now(stream_id)

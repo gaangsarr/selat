@@ -18,6 +18,7 @@ import os
 import re
 import socket
 import sys
+import threading
 import uuid
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -32,6 +33,26 @@ except Exception:
     pass
 
 _WORKING_LOCAL_BACKEND: dict[int, int] = {}
+_DSHOW_NAME_CACHE: dict[int, str] = {}
+_SOURCE_LOCKS_GUARD = threading.Lock()
+_SOURCE_LOCKS: dict[str, threading.Lock] = {}
+
+
+def normalize_camera_source_key(source: int | str) -> str:
+    s = str(source).strip()
+    if s.lower().startswith("dshow:"):
+        s = s.split(":", 1)[1].strip()
+    return s
+
+
+def get_camera_source_lock(source: int | str) -> threading.Lock:
+    key = normalize_camera_source_key(source)
+    with _SOURCE_LOCKS_GUARD:
+        lock = _SOURCE_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _SOURCE_LOCKS[key] = lock
+        return lock
 
 VIRTUAL_CAMERA_KEYWORDS = (
     "obs",
@@ -322,9 +343,19 @@ def enumerate_windows_dshow_devices() -> list[tuple[int, str]]:
         finally:
             vcall(dev_enum, 2, c_ulong)(dev_enum)
 
+        for idx_item, name_item in results:
+            _DSHOW_NAME_CACHE[idx_item] = name_item
         return results
     except Exception:
         return []
+
+
+def get_dshow_device_name(index: int) -> str:
+    if index in _DSHOW_NAME_CACHE:
+        return _DSHOW_NAME_CACHE[index]
+    for idx_item, name_item in enumerate_windows_dshow_devices():
+        _DSHOW_NAME_CACHE[idx_item] = name_item
+    return _DSHOW_NAME_CACHE.get(index, "")
 
 
 def _classify_camera_name(name: str) -> str:
@@ -334,8 +365,37 @@ def _classify_camera_name(name: str) -> str:
     return "local"
 
 
+def _friendly_camera_error_message(source: int | str, raw_exc: Exception | None = None) -> str:
+    key = normalize_camera_source_key(source)
+    if key.isdigit():
+        idx = int(key)
+        dev_name = get_dshow_device_name(idx)
+        if dev_name and _classify_camera_name(dev_name) == "virtual":
+            return (
+                f"{dev_name} (Index #{idx}) sedang tidak mengirim video atau dihentikan. "
+                f"Pastikan aplikasi {dev_name.split()[0]} terbuka dan tombol 'Start Virtual Camera' sedang aktif."
+            )
+        label = f"{dev_name} (Index #{idx})" if dev_name else f"Index Kamera #{idx}"
+        return (
+            f"{label} tidak dapat diakses. Kemungkinan kamera sedang dikunci aplikasi lain "
+            f"(seperti Google Meet / Zoom / browser) atau kabel USB terlepas."
+        )
+    masked = mask_camera_source(source)
+    if raw_exc and "Unknown C++ exception" not in str(raw_exc):
+        return f"Kamera ({masked}) gagal diakses: {raw_exc}"
+    return f"Kamera ({masked}) tidak merespons. Periksa koneksi kamera atau URL stream RTSP."
+
+
+def _safe_release_capture(cap: cv2.VideoCapture | None) -> None:
+    if cap is not None:
+        try:
+            cap.release()
+        except Exception:
+            pass
+
+
 def open_video_capture(source: int | str) -> cv2.VideoCapture:
-    """Open local webcam, OBS virtual cam (DSHOW -> MSMF -> ANY), RTSP/HTTP CCTV, or video file."""
+    """Open local webcam, OBS virtual cam (safe DSHOW-only for virtual filters), RTSP/HTTP CCTV, or video file."""
     if isinstance(source, str):
         cleaned = source.strip()
         if cleaned.lower().startswith("dshow:"):
@@ -344,82 +404,107 @@ def open_video_capture(source: int | str) -> cv2.VideoCapture:
             source = int(cleaned)
 
     if isinstance(source, int):
+        dev_name = get_dshow_device_name(source) if sys.platform.startswith("win") else ""
+        is_virtual = bool(dev_name and _classify_camera_name(dev_name) == "virtual")
+
         if sys.platform.startswith("win"):
-            cached = _WORKING_LOCAL_BACKEND.get(source)
-            default_order = [cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY]
-            backends = (
-                [cached] + [b for b in default_order if b != cached]
-                if cached is not None
-                else default_order
-            )
+            if is_virtual:
+                # Virtual DirectShow filters (OBS Virtual Camera, DroidCam, EShare) MUST NOT fall back to CAP_MSMF
+                # (MediaFoundation throws uncaught C++ exceptions on virtual DirectShow pins)
+                backends = [cv2.CAP_DSHOW]
+            else:
+                cached = _WORKING_LOCAL_BACKEND.get(source)
+                default_order = [cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY]
+                backends = (
+                    [cached] + [b for b in default_order if b != cached]
+                    if cached is not None
+                    else default_order
+                )
         else:
             backends = [cv2.CAP_ANY]
 
         for backend in backends:
-            cap = (
-                cv2.VideoCapture(source, backend)
-                if backend != cv2.CAP_ANY
-                else cv2.VideoCapture(source)
-            )
-            if cap.isOpened():
-                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-                # Request 640x480 matching YOLO 640px input (cuts USB/CPU decode & copy by 66% vs 720p)
-                cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-                ok, sample = cap.read()
-                if ok and sample is not None and sample.size > 0:
-                    wipe_frame_from_ram(sample)
-                    _WORKING_LOCAL_BACKEND[source] = backend
-                    return cap
-                cap.release()
+            cap: cv2.VideoCapture | None = None
+            try:
+                cap = (
+                    cv2.VideoCapture(source, backend)
+                    if backend != cv2.CAP_ANY
+                    else cv2.VideoCapture(source)
+                )
+                if cap is not None and cap.isOpened():
+                    if not is_virtual:
+                        # Only negotiate 640x480 on physical hardware cameras; virtual cameras use fixed shared-memory canvas
+                        try:
+                            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                            cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+                        except Exception:
+                            pass
+                    ok, sample = cap.read()
+                    if ok and sample is not None and sample.size > 0:
+                        wipe_frame_from_ram(sample)
+                        if not is_virtual:
+                            _WORKING_LOCAL_BACKEND[source] = backend
+                        return cap
+            except Exception:
+                _WORKING_LOCAL_BACKEND.pop(source, None)
+            _safe_release_capture(cap)
 
-        # Return best-effort handle if device exists (e.g., virtual camera warming up)
-        fallback = (
-            cv2.VideoCapture(source, cv2.CAP_DSHOW)
-            if sys.platform.startswith("win")
-            else cv2.VideoCapture(source)
-        )
-        return fallback
+        raise RuntimeError(_friendly_camera_error_message(source))
 
     src_str = str(source).strip()
     if src_str.lower().startswith("rtsp://"):
         os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = (
             "rtsp_transport;tcp|stimeout;5000000|fflags;nobuffer"
         )
-    cap = cv2.VideoCapture(src_str, cv2.CAP_FFMPEG)
-    if not cap.isOpened():
-        cap = cv2.VideoCapture(src_str)
-    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-    return cap
+    try:
+        cap = cv2.VideoCapture(src_str, cv2.CAP_FFMPEG)
+        if not cap.isOpened():
+            _safe_release_capture(cap)
+            cap = cv2.VideoCapture(src_str)
+        try:
+            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        except Exception:
+            pass
+        return cap
+    except Exception as exc:
+        raise RuntimeError(_friendly_camera_error_message(src_str, exc)) from exc
 
 
 def capture_single_snapshot(
     source: int | str,
     warmup_frames: int = 2,
 ) -> np.ndarray:
-    """Open camera/stream, discard initial buffer frames, return 1 fresh BGR frame, and close."""
-    cap = open_video_capture(source)
-    if not cap.isOpened():
-        masked = mask_camera_source(source)
-        raise RuntimeError(
-            f"Kamera ({masked}) tidak merespons. Pastikan kamera aktif, OBS Virtual Camera sudah klik 'Start Virtual Camera', atau URL RTSP benar."
-        )
+    """Open camera/stream under per-source mutex, grab 1 fresh BGR frame, and close cleanly."""
+    src_lock = get_camera_source_lock(source)
+    with src_lock:
+        cap: cv2.VideoCapture | None = None
+        try:
+            cap = open_video_capture(source)
+            if not cap.isOpened():
+                raise RuntimeError(_friendly_camera_error_message(source))
 
-    try:
-        frame: np.ndarray | None = None
-        attempts = warmup_frames if isinstance(source, int) or str(source).isdigit() else 2
-        for _ in range(max(1, attempts)):
-            ok, grabbed = cap.read()
-            if ok and grabbed is not None and grabbed.size > 0:
-                frame = grabbed
-        if frame is None:
-            masked = mask_camera_source(source)
-            raise RuntimeError(
-                f"Kamera ({masked}) terdeteksi tetapi belum mengeluarkan gambar video."
-            )
-        return frame
-    finally:
-        cap.release()
+            frame: np.ndarray | None = None
+            is_local = isinstance(source, int) or normalize_camera_source_key(source).isdigit()
+            attempts = warmup_frames if is_local else 2
+            for _ in range(max(1, attempts)):
+                ok, grabbed = cap.read()
+                if ok and grabbed is not None and grabbed.size > 0:
+                    if frame is not None and frame is not grabbed:
+                        wipe_frame_from_ram(frame)
+                    frame = grabbed
+            if frame is None:
+                raise RuntimeError(_friendly_camera_error_message(source))
+            return frame
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            key = normalize_camera_source_key(source)
+            if key.isdigit():
+                _WORKING_LOCAL_BACKEND.pop(int(key), None)
+            raise RuntimeError(_friendly_camera_error_message(source, exc)) from exc
+        finally:
+            _safe_release_capture(cap)
 
 
 def wipe_frame_from_ram(frame: np.ndarray | None) -> None:

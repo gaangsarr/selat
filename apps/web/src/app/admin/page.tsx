@@ -346,7 +346,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-selat-canvas lg:flex-row">
       {/* Desktop Left Sidebar (264px matching Figma A-01..A-04 #406:3284) */}
-      <aside className="hidden w-[264px] shrink-0 flex-col justify-between border-r border-selat-border bg-white px-5 py-6 lg:flex">
+      <aside className="hidden w-[264px] shrink-0 flex-col justify-between border-r border-selat-border bg-white px-5 py-6 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto">
         <div>
           <div className="flex items-center gap-3 px-1">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EBF6FD]">

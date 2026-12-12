@@ -44,6 +44,10 @@ class EdgeAgentApplicationTests(unittest.TestCase):
         self.assertNotIn("\u2014", content, "UI HTML must not contain em-dashes")
         self.assertIn("OBS Virtual Camera", content)
         self.assertIn("HYBRID_MODE", content)
+        self.assertIn("navBtnApi", content)
+        self.assertIn("navBtnMonitor", content)
+        self.assertIn("navBtnPair", content)
+        self.assertIn("inspectorDrawer", content)
 
     def test_cctv_url_presets_and_password_masking(self) -> None:
         tapo_url = build_cctv_url(

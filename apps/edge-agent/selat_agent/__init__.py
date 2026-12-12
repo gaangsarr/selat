@@ -15,4 +15,4 @@ for _env_key, _env_val in (
 ):
     os.environ.setdefault(_env_key, _env_val)
 
-__version__ = "1.0.4"
+__version__ = "1.1.0"

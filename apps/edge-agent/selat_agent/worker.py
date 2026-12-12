@@ -18,8 +18,11 @@ import cv2
 from . import __version__
 from .api_client import SelatEdgeApiClient
 from .camera import (
+    _safe_release_capture,
     capture_single_snapshot,
+    get_camera_source_lock,
     mask_camera_source,
+    normalize_camera_source_key,
     open_video_capture,
     wipe_frame_from_ram,
 )
@@ -161,6 +164,7 @@ class EdgeAgentSupervisor:
         self._scheduler_thread: threading.Thread | None = None
 
         self._active_preview_stream_id: str | None = None
+        self._active_preview_camera_key: str | None = None
         self._total_frames_wiped: int = 0
         self._next_schedule_sync_monotonic: float = 0.0
 
@@ -599,6 +603,26 @@ class EdgeAgentSupervisor:
             rt.next_due_monotonic = 0.0
         self._wakeup_event.set()
 
+    def trigger_all_streams_now(self) -> int:
+        count = 0
+        with self._lock:
+            if not self.config.streams:
+                return 0
+            self._global_paused = False
+            for s in self.config.streams:
+                if not s.enabled:
+                    continue
+                rt = self._runtime.setdefault(
+                    s.stream_id, StreamRuntimeState()
+                )
+                rt.force_once = True
+                rt.status = "berjalan"
+                rt.next_due_monotonic = 0.0
+                count += 1
+        if count > 0:
+            self._wakeup_event.set()
+        return count
+
     def _execute_one_stream_cycle(self, stream: StreamAssignment) -> None:
         hm_wib = now_wib_hm()
 
@@ -753,8 +777,15 @@ class EdgeAgentSupervisor:
                             rt.status = "berjalan"
                             rt.next_due_monotonic = 0.0
 
-                        if self._active_preview_stream_id == s.stream_id:
-                            # Preview generator handles live inference & scheduled sends while open
+                        if (
+                            self._active_preview_stream_id == s.stream_id
+                            or (
+                                self._active_preview_camera_key is not None
+                                and normalize_camera_source_key(s.camera_source)
+                                == self._active_preview_camera_key
+                            )
+                        ):
+                            # Preview generator currently holds this camera device open
                             continue
                         if now_m >= rt.next_due_monotonic:
                             due_stream = s
@@ -795,6 +826,7 @@ class EdgeAgentSupervisor:
     def stop_preview(self) -> None:
         with self._lock:
             self._active_preview_stream_id = None
+            self._active_preview_camera_key = None
         self._wakeup_event.set()
 
     def stream_live_preview_mjpeg(self, stream_id: str) -> Iterator[bytes]:
@@ -806,13 +838,34 @@ class EdgeAgentSupervisor:
             )
             if not target:
                 return
+            cam_key = normalize_camera_source_key(target.camera_source)
             self._active_preview_stream_id = stream_id
+            self._active_preview_camera_key = cam_key
 
-        cap = open_video_capture(target.camera_source)
-        if not cap.isOpened():
+        src_lock = get_camera_source_lock(target.camera_source)
+        cap: cv2.VideoCapture | None = None
+        with src_lock:
+            try:
+                cap = open_video_capture(target.camera_source)
+            except Exception as open_exc:
+                with self._lock:
+                    rt_err = self._runtime.setdefault(
+                        stream_id, StreamRuntimeState()
+                    )
+                    rt_err.status = "gagal_kamera"
+                    rt_err.last_error = str(open_exc)
+                    if self._active_preview_stream_id == stream_id:
+                        self._active_preview_stream_id = None
+                        self._active_preview_camera_key = None
+                self._wakeup_event.set()
+                return
+
+        if cap is None or not cap.isOpened():
+            _safe_release_capture(cap)
             with self._lock:
                 if self._active_preview_stream_id == stream_id:
                     self._active_preview_stream_id = None
+                    self._active_preview_camera_key = None
             self._wakeup_event.set()
             return
 
@@ -843,7 +896,17 @@ class EdgeAgentSupervisor:
                 if current_stream is None:
                     break
 
-                ok, frame = cap.read()
+                try:
+                    ok, frame = cap.read()
+                except Exception as read_exc:
+                    with self._lock:
+                        rt_err = self._runtime.setdefault(
+                            stream_id, StreamRuntimeState()
+                        )
+                        rt_err.status = "gagal_kamera"
+                        rt_err.last_error = str(read_exc)
+                    break
+
                 if not ok or frame is None:
                     if self._stop_event.wait(0.25):
                         break
@@ -971,10 +1034,11 @@ class EdgeAgentSupervisor:
                 if self._stop_event.wait(rest_sec):
                     break
         finally:
-            cap.release()
+            _safe_release_capture(cap)
             with self._lock:
                 if self._active_preview_stream_id == stream_id:
                     self._active_preview_stream_id = None
+                    self._active_preview_camera_key = None
             trim_process_working_set(force=False, min_interval_sec=15.0)
             self._wakeup_event.set()
 

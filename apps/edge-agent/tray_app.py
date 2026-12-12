@@ -145,7 +145,7 @@ def open_standalone_app_window(url: str) -> None:
                         [
                             exe,
                             f"--app={url}",
-                            "--window-size=980,820",
+                            "--window-size=1240,840",
                             "--disable-extensions",
                         ],
                         creationflags=creation_flags,
