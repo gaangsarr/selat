@@ -176,6 +176,20 @@ class EdgeAgentApplicationTests(unittest.TestCase):
                 r_del = client.delete(f"/api/streams/{s1_id}")
                 self.assertEqual(r_del.status_code, 200)
                 self.assertEqual(len(r_del.json()["state"]["streams"]), 1)
+
+                # Verify ONNX detector auto-unloads cleanly when paused / sleeping
+                import numpy as np
+
+                dummy_frame = np.zeros((480, 640, 3), dtype=np.uint8)
+                res_inf = sup._infer_frame(dummy_frame, hybrid_mode=True)
+                self.assertEqual(res_inf.total_count, 0)
+                self.assertIsNotNone(sup._detector)
+
+                sup.set_global_paused(True)
+                self.assertIsNone(
+                    sup._detector,
+                    "ONNX detector must unload from RAM when globally paused",
+                )
         finally:
             sup.shutdown()
 

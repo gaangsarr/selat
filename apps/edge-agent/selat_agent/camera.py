@@ -26,6 +26,13 @@ from urllib.parse import quote, urlsplit, urlunsplit
 import cv2
 import numpy as np
 
+try:
+    cv2.setNumThreads(1)
+except Exception:
+    pass
+
+_WORKING_LOCAL_BACKEND: dict[int, int] = {}
+
 VIRTUAL_CAMERA_KEYWORDS = (
     "obs",
     "virtual",
@@ -337,11 +344,17 @@ def open_video_capture(source: int | str) -> cv2.VideoCapture:
             source = int(cleaned)
 
     if isinstance(source, int):
-        backends = (
-            [cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY]
-            if sys.platform.startswith("win")
-            else [cv2.CAP_ANY]
-        )
+        if sys.platform.startswith("win"):
+            cached = _WORKING_LOCAL_BACKEND.get(source)
+            default_order = [cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY]
+            backends = (
+                [cached] + [b for b in default_order if b != cached]
+                if cached is not None
+                else default_order
+            )
+        else:
+            backends = [cv2.CAP_ANY]
+
         for backend in backends:
             cap = (
                 cv2.VideoCapture(source, backend)
@@ -349,11 +362,14 @@ def open_video_capture(source: int | str) -> cv2.VideoCapture:
                 else cv2.VideoCapture(source)
             )
             if cap.isOpened():
-                cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                # Request 640x480 matching YOLO 640px input (cuts USB/CPU decode & copy by 66% vs 720p)
+                cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
                 ok, sample = cap.read()
                 if ok and sample is not None and sample.size > 0:
                     wipe_frame_from_ram(sample)
+                    _WORKING_LOCAL_BACKEND[source] = backend
                     return cap
                 cap.release()
 
@@ -379,7 +395,7 @@ def open_video_capture(source: int | str) -> cv2.VideoCapture:
 
 def capture_single_snapshot(
     source: int | str,
-    warmup_frames: int = 4,
+    warmup_frames: int = 2,
 ) -> np.ndarray:
     """Open camera/stream, discard initial buffer frames, return 1 fresh BGR frame, and close."""
     cap = open_video_capture(source)
@@ -588,7 +604,7 @@ def discover_network_cameras() -> list[DiscoveredCamera]:
 
     host_ports: dict[str, list[int]] = {}
     if candidate_ips:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=64) as pool:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
             futures = [
                 pool.submit(_probe_host_ports, ip) for ip in sorted(candidate_ips)
             ]

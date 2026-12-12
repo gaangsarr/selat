@@ -5,9 +5,13 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from fastapi import FastAPI, HTTPException, Query
+import anyio
+import anyio.to_thread
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field
+
+from . import __version__
 
 from .camera import (
     CCTV_BRAND_PRESETS,
@@ -81,12 +85,19 @@ def create_local_agent_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        try:
+            anyio.to_thread.current_default_thread_limiter().total_tokens = 6
+        except Exception:
+            pass
         sup.start()
-        yield
+        try:
+            yield
+        finally:
+            sup.shutdown()
 
     app = FastAPI(
         title="Selat Edge Agent Local Control Panel",
-        version="1.0.2",
+        version=__version__,
         docs_url=None,
         redoc_url=None,
         lifespan=lifespan,
@@ -242,9 +253,25 @@ def create_local_agent_app(
         return {"ok": True}
 
     @app.get("/api/streams/{stream_id}/preview.mjpeg")
-    def live_preview_mjpeg(stream_id: str) -> StreamingResponse:
+    async def live_preview_mjpeg(
+        stream_id: str, request: Request
+    ) -> StreamingResponse:
+        async def _guarded_mjpeg() -> AsyncIterator[bytes]:
+            gen = sup.stream_live_preview_mjpeg(stream_id)
+            try:
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    chunk = await anyio.to_thread.run_sync(next, gen, None)
+                    if chunk is None:
+                        break
+                    yield chunk
+            finally:
+                sup.stop_preview()
+                await anyio.to_thread.run_sync(gen.close)
+
         return StreamingResponse(
-            sup.stream_live_preview_mjpeg(stream_id),
+            _guarded_mjpeg(),
             media_type="multipart/x-mixed-replace; boundary=frame",
             headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
         )

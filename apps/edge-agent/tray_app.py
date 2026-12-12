@@ -5,6 +5,18 @@ from __future__ import annotations
 
 import argparse
 import os
+
+# Must run before importing Pillow / NumPy / OpenCV / ONNX Runtime so C++ thread pools stay tiny
+for _env_key, _env_val in (
+    ("OMP_NUM_THREADS", "2"),
+    ("OPENBLAS_NUM_THREADS", "1"),
+    ("MKL_NUM_THREADS", "1"),
+    ("NUMEXPR_NUM_THREADS", "1"),
+    ("VECLIB_MAXIMUM_THREADS", "1"),
+    ("OMP_WAIT_POLICY", "PASSIVE"),
+):
+    os.environ.setdefault(_env_key, _env_val)
+
 import shutil
 import socket
 import subprocess
@@ -126,7 +138,9 @@ def open_standalone_app_window(url: str) -> None:
         for exe in candidates:
             if exe and Path(exe).is_file():
                 try:
-                    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                    creation_flags = (
+                        getattr(subprocess, "CREATE_NO_WINDOW", 0) | 0x00000020
+                    )
                     subprocess.Popen(
                         [
                             exe,
@@ -141,6 +155,26 @@ def open_standalone_app_window(url: str) -> None:
                     continue
 
     webbrowser.open(url)
+
+
+def set_below_normal_process_priority() -> bool:
+    """Lower daemon priority to BELOW_NORMAL_PRIORITY_CLASS (0x4000) on 64-bit Windows."""
+    if not sys.platform.startswith("win"):
+        return False
+    try:
+        import ctypes
+
+        below_normal_flag = 0x00004000
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetCurrentProcess.argtypes = []
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        k32.SetPriorityClass.restype = ctypes.c_int
+
+        handle = k32.GetCurrentProcess()
+        return bool(k32.SetPriorityClass(handle, below_normal_flag))
+    except Exception:
+        return False
 
 
 def main() -> None:
@@ -184,6 +218,8 @@ def main() -> None:
         if not args.no_open:
             open_standalone_app_window(panel_url)
         return
+
+    set_below_normal_process_priority()
 
     supervisor = EdgeAgentSupervisor()
     fastapi_app = create_local_agent_app(supervisor)

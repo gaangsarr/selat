@@ -38,9 +38,16 @@ a = Analysis(
         "ultralytics",
         "IPython",
         "pytest",
+        "setuptools",
+        "pkg_resources",
+        "wheel",
+        "pip",
+        "unittest",
+        "pydoc",
+        "doctest",
     ],
     noarchive=False,
-    optimize=0,
+    optimize=1,
 )
 
 pyz = PYZ(a.pure)

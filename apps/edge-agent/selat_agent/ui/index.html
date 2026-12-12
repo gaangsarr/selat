@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Selat Edge Agent 1.0.2</title>
+  <title>Selat Edge Agent 1.0.4</title>
   <style>
     :root {
       --bg-canvas: #F7FBFE;
@@ -525,7 +525,7 @@
         </svg>
       </div>
       <div>
-        <p class="brand-title">SELAT Edge Agent <span style="font-weight:600;color:var(--muted);font-size:13px;">v1.0.2</span></p>
+        <p class="brand-title">SELAT Edge Agent <span id="appVersionBadge" style="font-weight:600;color:var(--muted);font-size:13px;">v1.0.4</span></p>
         <p class="brand-sub" id="facultyHeaderLabel">Universitas Indonesia · Agen Kamera Lokal</p>
       </div>
     </div>
@@ -842,6 +842,8 @@
     let activeCamTab = "auto";
     let editingStreamId = null;
     let openPreviewStreamId = null;
+    let openPreviewStartedAt = 0;
+    let hasScannedLocalOnce = false;
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -888,6 +890,10 @@
         mon.classList.add("hidden");
         btnSet.classList.add("active");
         btnMon.classList.remove("active");
+        if (!hasScannedLocalOnce) {
+          hasScannedLocalOnce = true;
+          void scanCameras(false);
+        }
       }
     }
 
@@ -1416,14 +1422,20 @@
       } else {
         await stopAllPreviews();
         openPreviewStreamId = streamId;
+        openPreviewStartedAt = Date.now();
       }
       renderMonitorStreams();
     }
 
     async function stopAllPreviews() {
       openPreviewStreamId = null;
+      openPreviewStartedAt = 0;
       try {
-        await apiCall("/api/preview/stop", { method: "POST" });
+        await fetch("/api/preview/stop", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+        });
       } catch {
         // Ignore
       }
@@ -1643,6 +1655,19 @@
           .join("");
       }
 
+      if (state.version) {
+        const verEl = document.getElementById("appVersionBadge");
+        if (verEl) verEl.textContent = `v${state.version}`;
+      }
+
+      if (openPreviewStreamId && Date.now() - openPreviewStartedAt > 4500) {
+        const activeSt = streams.find((s) => s.stream_id === openPreviewStreamId);
+        if (!activeSt || !activeSt.is_previewing) {
+          openPreviewStreamId = null;
+          openPreviewStartedAt = 0;
+        }
+      }
+
       if (openPreviewStreamId) {
         updateMonitorStreamsInPlace();
       } else {
@@ -1675,14 +1700,36 @@
       }
       if (state?.streams?.length > 0) {
         switchMainView("monitor");
+      } else {
+        hasScannedLocalOnce = true;
+        void scanCameras(false);
       }
-      void scanCameras(true);
 
-      setInterval(() => {
-        if (!document.getElementById("monitorView").classList.contains("hidden")) {
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          if (openPreviewStreamId) {
+            void stopAllPreviews();
+            renderMonitorStreams();
+          }
+        } else if (!document.getElementById("monitorView").classList.contains("hidden")) {
           void fetchState();
         }
-      }, 2000);
+      });
+
+      window.addEventListener("pagehide", () => {
+        if (openPreviewStreamId) {
+          void stopAllPreviews();
+        }
+      });
+
+      setInterval(() => {
+        if (
+          !document.hidden &&
+          !document.getElementById("monitorView").classList.contains("hidden")
+        ) {
+          void fetchState();
+        }
+      }, 2500);
     }
 
     void bootstrap();

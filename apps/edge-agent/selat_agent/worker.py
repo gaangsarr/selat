@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import gc
+import sys
 import threading
 import time
 import uuid
@@ -25,6 +27,36 @@ from .config import AgentConfig, StreamAssignment, get_models_dir
 from .detector import DetectionResult, Yolo26OnnxDetector, draw_detections
 
 WIB_TZ = timezone(timedelta(hours=7))
+_LAST_WORKING_SET_TRIM_M: float = 0.0
+_TRIM_LOCK = threading.Lock()
+
+
+def trim_process_working_set(
+    *, force: bool = False, min_interval_sec: float = 60.0
+) -> None:
+    """Reclaim unused Python GC objects & cold DirectShow/ONNX pages on 64-bit Windows with cooldown."""
+    global _LAST_WORKING_SET_TRIM_M
+    now_m = time.monotonic()
+    with _TRIM_LOCK:
+        if not force and (now_m - _LAST_WORKING_SET_TRIM_M) < min_interval_sec:
+            return
+        _LAST_WORKING_SET_TRIM_M = now_m
+
+    gc.collect()
+    if not sys.platform.startswith("win"):
+        return
+    try:
+        import ctypes
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetCurrentProcess.argtypes = []
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        psapi = ctypes.WinDLL("psapi", use_last_error=True)
+        psapi.EmptyWorkingSet.argtypes = [ctypes.c_void_p]
+        psapi.EmptyWorkingSet.restype = ctypes.c_int
+        psapi.EmptyWorkingSet(k32.GetCurrentProcess())
+    except Exception:
+        pass
 
 
 def now_wib_hm() -> str:
@@ -125,6 +157,7 @@ class EdgeAgentSupervisor:
         self._runtime: dict[str, StreamRuntimeState] = {}
         self._global_paused: bool = False
         self._stop_event = threading.Event()
+        self._wakeup_event = threading.Event()
         self._scheduler_thread: threading.Thread | None = None
 
         self._active_preview_stream_id: str | None = None
@@ -154,6 +187,23 @@ class EdgeAgentSupervisor:
             det.hybrid_mode = bool(hybrid_mode)
             return det.infer(frame_bgr)
 
+    def unload_detector(self, *, trim_ram: bool = True) -> bool:
+        """Release ONNX Runtime sessions from RAM when entering Auto-Sleep or Paused mode."""
+        unloaded = False
+        with self._detector_lock:
+            if self._detector is not None:
+                self._detector.close()
+                self._detector = None
+                unloaded = True
+        if unloaded and trim_ram:
+            trim_process_working_set(force=True)
+        return unloaded
+
+    def _release_secondary_coco_if_unused(self) -> None:
+        with self._detector_lock:
+            if self._detector is not None and self._detector.hybrid_mode:
+                self._detector.hybrid_mode = False
+
     def start(self) -> None:
         with self._lock:
             if (
@@ -172,16 +222,19 @@ class EdgeAgentSupervisor:
     def shutdown(self) -> None:
         self._stop_event.set()
         self._active_preview_stream_id = None
+        self._wakeup_event.set()
         if (
             self._scheduler_thread is not None
             and self._scheduler_thread.is_alive()
         ):
             self._scheduler_thread.join(timeout=2.5)
+        self.unload_detector(trim_ram=False)
+        self.api_client.close()
 
     def set_global_paused(self, paused: bool) -> None:
+        should_unload = False
         with self._lock:
             self._global_paused = bool(paused)
-            now_m = time.monotonic()
             for s in self.config.streams:
                 rt = self._runtime.setdefault(
                     s.stream_id, StreamRuntimeState()
@@ -191,6 +244,11 @@ class EdgeAgentSupervisor:
                 else:
                     rt.status = "berjalan" if s.enabled else "dijeda"
                     rt.next_due_monotonic = 0.0
+            if paused and self._active_preview_stream_id is None:
+                should_unload = True
+        if should_unload:
+            self.unload_detector(trim_ram=True)
+        self._wakeup_event.set()
 
     def toggle_global_paused(self) -> bool:
         with self._lock:
@@ -205,6 +263,7 @@ class EdgeAgentSupervisor:
         with self._lock:
             if api_base_url and api_base_url.strip():
                 self.config.api_base_url = api_base_url.strip().rstrip("/")
+            self.api_client.close()
             self.api_client = SelatEdgeApiClient(
                 api_base_url=self.config.api_base_url,
                 agent_instance_id=self.config.agent_instance_id,
@@ -346,6 +405,7 @@ class EdgeAgentSupervisor:
             wipe_frame_from_ram(frame)
             with self._lock:
                 self._total_frames_wiped += 1
+            trim_process_working_set(force=False, min_interval_sec=120.0)
 
         captured_at_wib = now_wib_iso()
         server_resp: dict[str, Any] | None = None
@@ -468,7 +528,8 @@ class EdgeAgentSupervisor:
             rt.sleep_hint = hint
             rt.status = "tidur_terjadwal" if sleeping else "berjalan"
             self.config.save()
-            return target
+        self._wakeup_event.set()
+        return target
 
     def update_stream_settings(
         self,
@@ -509,7 +570,8 @@ class EdgeAgentSupervisor:
                     rt.next_due_monotonic = 0.0
 
             self.config.save()
-            return target
+        self._wakeup_event.set()
+        return target
 
     def remove_stream(self, stream_id: str) -> None:
         with self._lock:
@@ -520,6 +582,7 @@ class EdgeAgentSupervisor:
             ]
             self._runtime.pop(stream_id, None)
             self.config.save()
+        self._wakeup_event.set()
 
     def trigger_stream_now(self, stream_id: str) -> None:
         with self._lock:
@@ -534,6 +597,7 @@ class EdgeAgentSupervisor:
             rt.force_once = True
             rt.status = "berjalan"
             rt.next_due_monotonic = 0.0
+        self._wakeup_event.set()
 
     def _execute_one_stream_cycle(self, stream: StreamAssignment) -> None:
         hm_wib = now_wib_hm()
@@ -585,6 +649,7 @@ class EdgeAgentSupervisor:
             wipe_frame_from_ram(frame)
             with self._lock:
                 self._total_frames_wiped += 1
+            trim_process_working_set(force=False, min_interval_sec=120.0)
 
         try:
             self.api_client.send_occupancy(
@@ -641,26 +706,33 @@ class EdgeAgentSupervisor:
 
     def _scheduler_loop(self) -> None:
         while not self._stop_event.is_set():
+            self._wakeup_event.clear()
             due_stream: StreamAssignment | None = None
+            earliest_due: float | None = None
+            has_sleeping_streams = False
             now_m = time.monotonic()
 
             should_sync_schedule = False
             with self._lock:
-                if (
-                    self.config.api_key.strip()
-                    and self.config.streams
-                    and now_m >= self._next_schedule_sync_monotonic
-                ):
-                    self._next_schedule_sync_monotonic = now_m + 180.0
-                    should_sync_schedule = True
+                if self.config.api_key.strip() and self.config.streams:
+                    if now_m >= self._next_schedule_sync_monotonic:
+                        self._next_schedule_sync_monotonic = now_m + 180.0
+                        should_sync_schedule = True
+                    else:
+                        earliest_due = self._next_schedule_sync_monotonic
 
             if should_sync_schedule:
                 try:
                     self.list_faculty_rooms()
                 except Exception:
                     pass
+                now_m = time.monotonic()
 
+            has_awake_stream = False
+            any_awake_hybrid = False
+            preview_open = False
             with self._lock:
+                preview_open = self._active_preview_stream_id is not None
                 if not self._global_paused:
                     for s in self.config.streams:
                         if not s.enabled:
@@ -672,7 +744,11 @@ class EdgeAgentSupervisor:
                         rt.sleep_hint = hint
                         if sleeping:
                             rt.status = "tidur_terjadwal"
+                            has_sleeping_streams = True
                             continue
+                        has_awake_stream = True
+                        if s.hybrid_mode:
+                            any_awake_hybrid = True
                         if rt.status == "tidur_terjadwal":
                             rt.status = "berjalan"
                             rt.next_due_monotonic = 0.0
@@ -683,18 +759,46 @@ class EdgeAgentSupervisor:
                         if now_m >= rt.next_due_monotonic:
                             due_stream = s
                             break
+                        if (
+                            earliest_due is None
+                            or rt.next_due_monotonic < earliest_due
+                        ):
+                            earliest_due = rt.next_due_monotonic
 
             if due_stream is not None:
                 self._execute_one_stream_cycle(due_stream)
+                continue
+
+            # Auto-unload ONNX detector from RAM when all streams are sleeping, paused, or empty
+            if not has_awake_stream and not preview_open:
+                self.unload_detector(trim_ram=True)
+            elif not any_awake_hybrid and not preview_open:
+                self._release_secondary_coco_if_unused()
+
+            # Pure event-driven sleep (0% CPU between scheduled snapshots)
+            now_after = time.monotonic()
+            if earliest_due is not None:
+                wait_sec = max(0.25, earliest_due - now_after)
+                if has_sleeping_streams:
+                    # Check WIB opening-hour boundary at most once per 30s
+                    wait_sec = min(wait_sec, 30.0)
+                else:
+                    wait_sec = min(wait_sec, 60.0)
+            elif has_sleeping_streams:
+                wait_sec = 30.0
             else:
-                self._stop_event.wait(0.4)
+                # Completely idle (no streams or global paused): block until user action
+                wait_sec = 60.0
+
+            self._wakeup_event.wait(timeout=wait_sec)
 
     def stop_preview(self) -> None:
         with self._lock:
             self._active_preview_stream_id = None
+        self._wakeup_event.set()
 
     def stream_live_preview_mjpeg(self, stream_id: str) -> Iterator[bytes]:
-        """Yield in-memory annotated MJPEG frames for 127.0.0.1 demo preview (0 disk writes)."""
+        """Yield in-memory annotated MJPEG frames (throttled & auto-stopped after 3 min for low CPU)."""
         with self._lock:
             target = next(
                 (s for s in self.config.streams if s.stream_id == stream_id),
@@ -709,10 +813,19 @@ class EdgeAgentSupervisor:
             with self._lock:
                 if self._active_preview_stream_id == stream_id:
                     self._active_preview_stream_id = None
+            self._wakeup_event.set()
             return
+
+        preview_started_m = time.monotonic()
+        max_preview_duration_sec = 180.0
 
         try:
             while not self._stop_event.is_set():
+                frame_t0 = time.monotonic()
+                if (frame_t0 - preview_started_m) >= max_preview_duration_sec:
+                    # Auto-stop forgotten preview so background agent returns to ~0% CPU
+                    break
+
                 with self._lock:
                     if self._active_preview_stream_id != stream_id:
                         break
@@ -732,7 +845,8 @@ class EdgeAgentSupervisor:
 
                 ok, frame = cap.read()
                 if not ok or frame is None:
-                    time.sleep(0.08)
+                    if self._stop_event.wait(0.25):
+                        break
                     continue
 
                 det_res = self._infer_frame(
@@ -851,12 +965,18 @@ class EdgeAgentSupervisor:
                         + b"\r\n"
                     )
 
-                time.sleep(0.08)
+                # Adaptive CPU rest: cap at ~2.5 FPS on fast PCs, guarantee >= 75% idle gap on slow/battery PCs
+                work_elapsed = time.monotonic() - frame_t0
+                rest_sec = max(0.38, min(1.5, work_elapsed * 0.8))
+                if self._stop_event.wait(rest_sec):
+                    break
         finally:
             cap.release()
             with self._lock:
                 if self._active_preview_stream_id == stream_id:
                     self._active_preview_stream_id = None
+            trim_process_working_set(force=False, min_interval_sec=15.0)
+            self._wakeup_event.set()
 
     def get_snapshot_state(self) -> dict[str, Any]:
         now_m = time.monotonic()

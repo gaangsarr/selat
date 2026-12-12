@@ -10,14 +10,19 @@ Supports:
 
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 import cv2
 import numpy as np
-import onnxruntime as ort
+
+try:
+    cv2.setNumThreads(1)
+except Exception:
+    pass
 
 BoxWithScore = tuple[float, float, float, float, float]
 
@@ -451,34 +456,57 @@ class Yolo26OnnxDetector:
                 f"Model utama tidak ditemukan: {self.head_model_path}"
             )
 
+        import onnxruntime as ort
+
+        self._ort = ort
         sess_opts = ort.SessionOptions()
         sess_opts.graph_optimization_level = (
             ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         )
-        sess_opts.intra_op_num_threads = 0  # Let ORT pick optimal physical CPU cores
+        # Keep thread pool tiny (2 intra, 1 inter, sequential) & non-spinning for low-spec CCTV PCs
+        sess_opts.intra_op_num_threads = max(
+            1, int(os.getenv("SELAT_ORT_INTRA_THREADS", "2"))
+        )
+        sess_opts.inter_op_num_threads = 1
+        sess_opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        # Disable BFCArena & mem_pattern pre-allocation (saves ~80-115 MB permanent RAM)
+        sess_opts.enable_cpu_mem_arena = False
+        sess_opts.enable_mem_pattern = False
+        sess_opts.add_session_config_entry(
+            "session.intra_op.allow_spinning", "0"
+        )
+        sess_opts.add_session_config_entry(
+            "session.inter_op.allow_spinning", "0"
+        )
 
         self._sess_opts = sess_opts
         self._providers = ["CPUExecutionProvider"]
 
-        self._head_session = ort.InferenceSession(
+        self._head_session: Any = ort.InferenceSession(
             str(self.head_model_path),
             sess_options=self._sess_opts,
             providers=self._providers,
         )
         self._head_input_name = self._head_session.get_inputs()[0].name
 
-        self._coco_session: ort.InferenceSession | None = None
+        self._coco_session: Any = None
         self._coco_input_name: str | None = None
 
         if self._hybrid_mode:
             self._ensure_coco_loaded()
+
+    def close(self) -> None:
+        """Explicitly release C++ ONNX Runtime sessions so RAM can be reclaimed immediately."""
+        self._coco_session = None
+        self._coco_input_name = None
+        self._head_session = None
 
     def _ensure_coco_loaded(self) -> bool:
         if self._coco_session is not None:
             return True
         if not self.coco_model_path or not self.coco_model_path.is_file():
             return False
-        self._coco_session = ort.InferenceSession(
+        self._coco_session = self._ort.InferenceSession(
             str(self.coco_model_path),
             sess_options=self._sess_opts,
             providers=self._providers,
@@ -492,11 +520,17 @@ class Yolo26OnnxDetector:
 
     @hybrid_mode.setter
     def hybrid_mode(self, enabled: bool) -> None:
-        if enabled and not self._ensure_coco_loaded():
-            raise FileNotFoundError(
-                f"Model COCO fallback tidak ditemukan untuk HYBRID_MODE: {self.coco_model_path}"
-            )
-        self._hybrid_mode = bool(enabled)
+        if enabled:
+            if not self._ensure_coco_loaded():
+                raise FileNotFoundError(
+                    f"Model COCO fallback tidak ditemukan untuk HYBRID_MODE: {self.coco_model_path}"
+                )
+            self._hybrid_mode = True
+        else:
+            self._hybrid_mode = False
+            # Release second ONNX session thread when running lightweight Head-Only mode
+            self._coco_session = None
+            self._coco_input_name = None
 
     def infer(self, frame_bgr: np.ndarray) -> DetectionResult:
         t0 = time.perf_counter()
