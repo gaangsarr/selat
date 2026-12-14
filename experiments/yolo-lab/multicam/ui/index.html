@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SELAT YOLO Lab: Sandbox 2 Kamera 2D Homography BEV</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --border: #d5dde7;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --success: #15803d;
+      --amber: #b45309;
+      --danger: #b91c1c;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+    main {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 16px 20px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      color: var(--text);
+      background: #fff;
+    }
+    input[type="file"] {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 4px;
+      font-size: 13px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button {
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #fff; color: var(--text); border-color: #cbd5e1; }
+    .btn-secondary:hover { background: #f1f5f9; }
+    .btn-active { background: #0f172a; color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stat-val { font-size: 26px; font-weight: 700; margin-top: 2px; }
+    .val-total { color: var(--success); }
+    .val-a { color: var(--amber); }
+    .val-b { color: var(--primary); }
+    .panels-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 1100px) {
+      .panels-grid { grid-template-columns: 1fr; }
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    .panel-title { font-size: 14px; font-weight: 700; }
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      background: #0f172a;
+      border-radius: 8px;
+      overflow: hidden;
+      min-height: 260px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .canvas-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+    }
+    .canvas-wrap canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    .status-line {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .error-banner {
+      display: none;
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .tip-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>SELAT YOLO Lab: Sandbox 2 Kamera 1 Ruangan (2D Homography BEV)</h1>
+      <div class="subtitle">Eksperimen terisolasi di branch fine-tuning | Port 8766 | 0 byte gambar keluar perangkat</div>
+    </div>
+    <span class="badge">Hungarian Deduplication + Polygon ROI</span>
+  </header>
+
+  <main>
+    <div id="errorBanner" class="error-banner"></div>
+
+    <section class="card">
+      <div class="controls-grid">
+        <div>
+          <label for="modelSelect">Model ONNX</label>
+          <select id="modelSelect"></select>
+        </div>
+        <div>
+          <label for="sourceA">Sumber Kamera A (index 0, RTSP, atau path video/foto)</label>
+          <input id="sourceA" type="text" value="0" placeholder="0 atau rtsp://... atau path file" />
+        </div>
+        <div>
+          <label for="sourceB">Sumber Kamera B (index 1, RTSP, atau path video/foto)</label>
+          <input id="sourceB" type="text" value="1" placeholder="1 atau rtsp://... atau path file" />
+        </div>
+        <div>
+          <label for="uploadA">Upload Foto/Video Simulasi Cam A</label>
+          <input id="uploadA" type="file" accept="image/*,video/*" />
+        </div>
+        <div>
+          <label for="uploadB">Upload Foto/Video Simulasi Cam B</label>
+          <input id="uploadB" type="file" accept="image/*,video/*" />
+        </div>
+        <div>
+          <label for="confInput">Conf Threshold</label>
+          <input id="confInput" type="number" step="0.05" min="0.05" max="0.95" value="0.25" />
+        </div>
+        <div>
+          <label for="iouInput">NMS IoU Threshold</label>
+          <input id="iouInput" type="number" step="0.05" min="0.10" max="0.95" value="0.50" />
+        </div>
+        <div>
+          <label for="radiusInput">Merge Radius BEV (meter)</label>
+          <input id="radiusInput" type="number" step="0.05" min="0.20" max="3.00" value="0.65" />
+        </div>
+        <div>
+          <label for="roomW">Lebar Bidang Acuan (m)</label>
+          <input id="roomW" type="number" step="0.5" min="1.0" max="50.0" value="6.0" />
+        </div>
+        <div>
+          <label for="roomH">Panjang Bidang Acuan (m)</label>
+          <input id="roomH" type="number" step="0.5" min="1.0" max="50.0" value="4.0" />
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnSnap" class="btn-secondary">1. Ambil Frame Kalibrasi</button>
+        <button id="btnModeCal" class="btn-secondary">Mode: Klik 4 Titik Kalibrasi</button>
+        <button id="btnModeRoi" class="btn-secondary">Mode: Gambar Polygon ROI</button>
+        <button id="btnClearA" class="btn-secondary">Reset Titik/ROI Cam A</button>
+        <button id="btnClearB" class="btn-secondary">Reset Titik/ROI Cam B</button>
+        <button id="btnSaveCal" class="btn-secondary">Simpan Kalibrasi</button>
+        <button id="btnStep" class="btn-primary">Uji 1 Frame Fusi</button>
+        <button id="btnToggleLive" class="btn-primary">Mulai Live Fusi</button>
+        <button id="btnRelease" class="btn-danger">Lepas Kamera</button>
+      </div>
+
+      <div class="tip-box" style="margin-top: 12px;">
+        <strong>Tips Kalibrasi Akurat:</strong> Klik 4 titik acuan yang sama (urutan <code>1 -> 2 -> 3 -> 4</code> searah jarum jam) di Kamera A dan Kamera B pada <strong>bidang tinggi meja / sandaran kursi (~0.8 - 1.0 m)</strong>, bukan lantai, agar bebas pergeseran paralaks kepala duduk.
+      </div>
+    </section>
+
+    <section class="stats-bar">
+      <div class="stat-box">
+        <div class="stat-label">Total Fused (Unik)</div>
+        <div id="statTotal" class="stat-val val-total">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Gabung 2 Kamera (Matched)</div>
+        <div id="statMatched" class="stat-val val-total">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Hanya Kamera A</div>
+        <div id="statOnlyA" class="stat-val val-a">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Hanya Kamera B</div>
+        <div id="statOnlyB" class="stat-val val-b">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Total Deteksi Mentah (A / B)</div>
+        <div id="statRaw" class="stat-val">0 / 0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Latency Total CPU ONNX</div>
+        <div id="statMs" class="stat-val">- ms</div>
+      </div>
+    </section>
+
+    <section class="panels-grid">
+      <div class="card">
+        <div class="panel-head">
+          <span class="panel-title">Kamera A</span>
+          <span id="calStatusA" class="status-line" style="margin:0;">Titik: 0/4 | ROI: 0</span>
+        </div>
+        <div class="canvas-wrap">
+          <img id="imgA" alt="Preview Kamera A" />
+          <canvas id="cvA"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-head">
+          <span class="panel-title">Kamera B</span>
+          <span id="calStatusB" class="status-line" style="margin:0;">Titik: 0/4 | ROI: 0</span>
+        </div>
+        <div class="canvas-wrap">
+          <img id="imgB" alt="Preview Kamera B" />
+          <canvas id="cvB"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-head">
+          <span class="panel-title">Denah 2D Bird's-Eye View (BEV)</span>
+          <span id="reprojStatus" class="status-line" style="margin:0;">Reproj Err: -</span>
+        </div>
+        <div class="canvas-wrap" style="background:#f8fafc;">
+          <img id="imgBev" alt="Denah 2D BEV" />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const uiState = {
+      editMode: "cal", // "cal" | "roi"
+      pointsA: [],
+      pointsB: [],
+      roiA: [],
+      roiB: [],
+      liveRunning: false,
+      busy: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showError(msg) {
+      const el = $("errorBanner");
+      if (!msg) {
+        el.style.display = "none";
+        el.textContent = "";
+      } else {
+        el.style.display = "block";
+        el.textContent = msg;
+      }
+    }
+
+    function updateEditModeButtons() {
+      $("btnModeCal").className = uiState.editMode === "cal" ? "btn-active" : "btn-secondary";
+      $("btnModeRoi").className = uiState.editMode === "roi" ? "btn-active" : "btn-secondary";
+    }
+
+    function drawOverlay(canvasId, points, roi) {
+      const cv = $(canvasId);
+      const rect = cv.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+      cv.width = rect.width;
+      cv.height = rect.height;
+      const ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, cv.width, cv.height);
+
+      // Draw ROI polygon
+      if (roi.length > 0) {
+        ctx.strokeStyle = "#f59e0b";
+        ctx.fillStyle = "rgba(245, 158, 11, 0.14)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        roi.forEach((p, idx) => {
+          const x = p[0] * cv.width;
+          const y = p[1] * cv.height;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        if (roi.length >= 3) {
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.stroke();
+      }
+
+      // Draw 4-point calibration quad
+      if (points.length > 0) {
+        ctx.strokeStyle = "#22c55e";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        points.forEach((p, idx) => {
+          const x = p[0] * cv.width;
+          const y = p[1] * cv.height;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        if (points.length === 4) ctx.closePath();
+        ctx.stroke();
+
+        points.forEach((p, idx) => {
+          const x = p[0] * cv.width;
+          const y = p[1] * cv.height;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(x, y, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#1d4ed8";
+          ctx.beginPath();
+          ctx.arc(x, y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 11px sans-serif";
+          ctx.fillText(String(idx + 1), x - 3, y + 4);
+        });
+      }
+      $("calStatusA").textContent = `Titik: ${uiState.pointsA.length}/4 | ROI: ${uiState.roiA.length}`;
+      $("calStatusB").textContent = `Titik: ${uiState.pointsB.length}/4 | ROI: ${uiState.roiB.length}`;
+    }
+
+    function redrawAll() {
+      drawOverlay("cvA", uiState.pointsA, uiState.roiA);
+      drawOverlay("cvB", uiState.pointsB, uiState.roiB);
+    }
+
+    function attachCanvasClick(canvasId, slot) {
+      $(canvasId).addEventListener("click", (ev) => {
+        const cv = $(canvasId);
+        const rect = cv.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+        if (uiState.editMode === "cal") {
+          const arr = slot === "a" ? uiState.pointsA : uiState.pointsB;
+          if (arr.length >= 4) arr.length = 0;
+          arr.push([Number(nx.toFixed(4)), Number(ny.toFixed(4))]);
+        } else {
+          const arr = slot === "a" ? uiState.roiA : uiState.roiB;
+          arr.push([Number(nx.toFixed(4)), Number(ny.toFixed(4))]);
+        }
+        redrawAll();
+      });
+    }
+
+    function currentCalibrationPayload() {
+      return {
+        room_width_m: parseFloat($("roomW").value) || 6.0,
+        room_height_m: parseFloat($("roomH").value) || 4.0,
+        merge_radius_m: parseFloat($("radiusInput").value) || 0.65,
+        points_a_norm: uiState.pointsA,
+        points_b_norm: uiState.pointsB,
+        roi_a_norm: uiState.roiA,
+        roi_b_norm: uiState.roiB,
+      };
+    }
+
+    async function loadInit() {
+      const [mRes, cRes] = await Promise.all([
+        fetch("/api/models").then((r) => r.json()),
+        fetch("/api/calibration").then((r) => r.json()),
+      ]);
+      const sel = $("modelSelect");
+      sel.innerHTML = "";
+      (mRes.models || []).forEach((m) => {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = `${m.label} (${m.size_mb} MB)`;
+        sel.appendChild(opt);
+      });
+      $("roomW").value = cRes.room_width_m ?? 6.0;
+      $("roomH").value = cRes.room_height_m ?? 4.0;
+      $("radiusInput").value = cRes.merge_radius_m ?? 0.65;
+      uiState.pointsA = cRes.points_a_norm || [];
+      uiState.pointsB = cRes.points_b_norm || [];
+      uiState.roiA = cRes.roi_a_norm || [];
+      uiState.roiB = cRes.roi_b_norm || [];
+      updateEditModeButtons();
+      redrawAll();
+    }
+
+    async function uploadSim(slot, fileInput) {
+      const f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      showError("");
+      const qs = new URLSearchParams({ slot, filename: f.name || "media.jpg" });
+      const resp = await fetch(`/api/upload-sim?${qs.toString()}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: f,
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        showError(data.detail || "Gagal unggah file simulasi.");
+        return;
+      }
+      if (slot === "a") $("sourceA").value = data.path;
+      else $("sourceB").value = data.path;
+    }
+
+    async function grabSnapshotPair() {
+      showError("");
+      const resp = await fetch("/api/snapshot-pair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source_a: $("sourceA").value,
+          source_b: $("sourceB").value,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        showError(data.detail || "Gagal mengambil snapshot kalibrasi.");
+        return;
+      }
+      $("imgA").onload = redrawAll;
+      $("imgB").onload = redrawAll;
+      $("imgA").src = data.cam_a_url;
+      $("imgB").src = data.cam_b_url;
+    }
+
+    async function runOneFusionFrame() {
+      if (uiState.busy) return;
+      uiState.busy = true;
+      showError("");
+      try {
+        const resp = await fetch("/api/run-frame", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source_a: $("sourceA").value,
+            source_b: $("sourceB").value,
+            model_id: $("modelSelect").value,
+            conf: parseFloat($("confInput").value) || 0.25,
+            iou: parseFloat($("iouInput").value) || 0.50,
+            calibration: currentCalibrationPayload(),
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          showError(data.detail || "Gagal menjalankan fusi frame.");
+          uiState.liveRunning = false;
+          $("btnToggleLive").textContent = "Mulai Live Fusi";
+          return;
+        }
+        $("imgA").src = data.cam_a_url;
+        $("imgB").src = data.cam_b_url;
+        $("imgBev").src = data.bev_url;
+        $("statTotal").textContent = String(data.total_count);
+        $("statMatched").textContent = String(data.matched_count);
+        $("statOnlyA").textContent = String(data.only_a_count);
+        $("statOnlyB").textContent = String(data.only_b_count);
+        $("statRaw").textContent = `${data.cam_a_count} / ${data.cam_b_count}`;
+        $("statMs").textContent = `${data.inference_ms_total} ms`;
+        $("reprojStatus").textContent = `Reproj Err A:${data.reproj_err_a_m}m B:${data.reproj_err_b_m}m`;
+      } catch (err) {
+        showError(String(err));
+        uiState.liveRunning = false;
+        $("btnToggleLive").textContent = "Mulai Live Fusi";
+      } finally {
+        uiState.busy = false;
+        if (uiState.liveRunning) {
+          setTimeout(runOneFusionFrame, 180);
+        }
+      }
+    }
+
+    $("btnModeCal").addEventListener("click", () => { uiState.editMode = "cal"; updateEditModeButtons(); });
+    $("btnModeRoi").addEventListener("click", () => { uiState.editMode = "roi"; updateEditModeButtons(); });
+    $("btnClearA").addEventListener("click", () => {
+      if (uiState.editMode === "cal") uiState.pointsA = [];
+      else uiState.roiA = [];
+      redrawAll();
+    });
+    $("btnClearB").addEventListener("click", () => {
+      if (uiState.editMode === "cal") uiState.pointsB = [];
+      else uiState.roiB = [];
+      redrawAll();
+    });
+    $("btnSaveCal").addEventListener("click", async () => {
+      showError("");
+      const resp = await fetch("/api/calibration", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(currentCalibrationPayload()),
+      });
+      if (!resp.ok) showError("Gagal menyimpan kalibrasi.");
+    });
+    $("btnSnap").addEventListener("click", grabSnapshotPair);
+    $("btnStep").addEventListener("click", runOneFusionFrame);
+    $("btnToggleLive").addEventListener("click", () => {
+      uiState.liveRunning = !uiState.liveRunning;
+      $("btnToggleLive").textContent = uiState.liveRunning ? "Hentikan Live Fusi" : "Mulai Live Fusi";
+      if (uiState.liveRunning) runOneFusionFrame();
+    });
+    $("btnRelease").addEventListener("click", async () => {
+      uiState.liveRunning = false;
+      $("btnToggleLive").textContent = "Mulai Live Fusi";
+      await fetch("/api/release-cameras", { method: "POST" });
+    });
+    $("uploadA").addEventListener("change", (e) => uploadSim("a", e.target));
+    $("uploadB").addEventListener("change", (e) => uploadSim("b", e.target));
+
+    attachCanvasClick("cvA", "a");
+    attachCanvasClick("cvB", "b");
+    window.addEventListener("resize", redrawAll);
+    loadInit();
+  </script>
+</body>
+</html>

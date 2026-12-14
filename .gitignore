@@ -54,6 +54,13 @@ runs/
 datasets/
 SCUT_HEAD*/
 model/
+experiments/yolo-lab/datasets/
+experiments/yolo-lab/runs/
+experiments/yolo-lab/models/
+experiments/yolo-lab/reports/error_gallery/
+experiments/yolo-lab/sample_media/
+experiments/yolo-lab/**/*.onnx
+experiments/yolo-lab/**/*.zip
 
 # OS & Editor files
 .DS_Store
