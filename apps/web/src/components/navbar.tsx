@@ -10,7 +10,6 @@ import {
   Home,
   LogIn,
   LogOut,
-  Wifi,
 } from "lucide-react";
 import { useSelat } from "@/context/selat-context";
 import { cn } from "@/lib/utils";
@@ -28,10 +27,10 @@ export function StudentNavbar() {
     session,
     compareIds,
     favoriteIds,
-    isRealtimeConnected,
     signOut,
-    openLoginGate,
   } = useSelat();
+
+  const isStudent = session.mode === "student";
 
   const navItems: NavItem[] = [
     {
@@ -40,23 +39,23 @@ export function StudentNavbar() {
       Icon: Home,
     },
     {
-      href: "/favorit",
+      href: isStudent ? "/favorit" : "/masuk?next=/favorit",
       label: "Favorit",
       Icon: Bookmark,
       badgeCount:
-        session.mode === "student" && favoriteIds.length > 0
-          ? favoriteIds.length
-          : undefined,
+        isStudent && favoriteIds.length > 0 ? favoriteIds.length : undefined,
     },
     {
-      href: "/bandingkan",
+      href: isStudent ? "/bandingkan" : "/masuk?next=/bandingkan",
       label: "Bandingkan",
       Icon: Columns2,
-      badgeCount: compareIds.length > 0 ? compareIds.length : undefined,
+      badgeCount:
+        isStudent && compareIds.length > 0 ? compareIds.length : undefined,
     },
   ];
 
   function isActiveRoute(href: string): boolean {
+    if (href.startsWith("/masuk")) return false;
     if (href === "/") {
       return pathname === "/" || pathname.startsWith("/ruang/");
     }
@@ -83,22 +82,9 @@ export function StudentNavbar() {
               />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-extrabold tracking-tight text-selat-navy">
-                  SELAT
-                </span>
-                <span
-                  title={
-                    isRealtimeConnected
-                      ? "Tersambung langsung ke pembaruan ruang"
-                      : "Memuat pembaruan ruang"
-                  }
-                  className="inline-flex items-center gap-1 rounded-full bg-[#E3F6EE] px-2 py-0.5 text-[11px] font-semibold text-[#146343]"
-                >
-                  <Wifi className="h-3 w-3" aria-hidden />
-                  <span>Live</span>
-                </span>
-              </div>
+              <span className="block text-base font-extrabold tracking-tight text-selat-navy">
+                SELAT
+              </span>
               <p className="text-xs font-medium text-selat-muted">
                 Universitas Indonesia
               </p>
@@ -171,19 +157,21 @@ export function StudentNavbar() {
                 </button>
               </>
             ) : (
-              <>
-                <span className="hidden rounded-full bg-[#F1F8FD] px-3 py-1 text-xs font-semibold text-selat-muted lg:inline-block">
-                  Mode Tamu
-                </span>
-                <button
-                  type="button"
-                  onClick={() => openLoginGate()}
-                  className="selat-btn-primary inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[14px] px-4 py-2 text-xs font-semibold transition-all"
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/masuk?tab=masuk"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[14px] border border-selat-border bg-[#F7FBFE] px-4 py-2 text-xs font-semibold text-selat-navy transition-colors hover:bg-[#EBF6FD]"
                 >
                   <LogIn className="h-3.5 w-3.5" aria-hidden />
                   <span>Masuk</span>
-                </button>
-              </>
+                </Link>
+                <Link
+                  href="/masuk?tab=daftar"
+                  className="selat-btn-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-[14px] px-4 py-2 text-xs font-semibold transition-all"
+                >
+                  <span>Daftar</span>
+                </Link>
+              </div>
             )}
           </div>
         </div>
@@ -225,14 +213,20 @@ export function StudentNavbar() {
             <LogOut className="h-4 w-4 shrink-0" aria-hidden />
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={() => openLoginGate()}
-            className="selat-btn-primary inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
-          >
-            <LogIn className="h-3.5 w-3.5" aria-hidden />
-            <span>Masuk</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <Link
+              href="/masuk?tab=masuk"
+              className="inline-flex min-h-[38px] items-center rounded-xl border border-selat-border bg-[#F7FBFE] px-3 py-1.5 text-xs font-semibold text-selat-navy"
+            >
+              Masuk
+            </Link>
+            <Link
+              href="/masuk?tab=daftar"
+              className="selat-btn-primary inline-flex min-h-[38px] items-center rounded-xl px-3 py-1.5 text-xs font-semibold"
+            >
+              Daftar
+            </Link>
+          </div>
         )}
       </header>
 

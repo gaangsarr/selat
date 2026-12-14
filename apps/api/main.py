@@ -12,7 +12,6 @@ from selat_api.schemas import (
     AdminCreateRoomRequest,
     AdminUpdateRoomRequest,
     AgentFacultyRoomsResponse,
-    AgentQuickCreateRoomRequest,
     CreateReportRequest,
     FacultyApiKeyCreatedOut,
     FacultyApiKeyMaskedOut,
@@ -175,21 +174,6 @@ async def agent_get_faculty_rooms(
     faculty: FacultyOut = Depends(require_edge_faculty),
 ) -> AgentFacultyRoomsResponse:
     return await store.get_agent_faculty_rooms(faculty)
-
-
-@app.post(
-    "/api/v1/agent/rooms",
-    response_model=RoomOut,
-    status_code=status.HTTP_201_CREATED,
-    tags=["Selat Edge Agent"],
-    summary="Quick Create ruangan baru langsung dari Selat Edge Agent",
-)
-async def agent_create_room(
-    payload: AgentQuickCreateRoomRequest,
-    faculty: FacultyOut = Depends(require_edge_faculty),
-    raw_key: str | None = Security(faculty_api_key_scheme),
-) -> RoomOut:
-    return await store.agent_quick_create_room(faculty, payload, raw_api_key=raw_key)
 
 
 @app.post(

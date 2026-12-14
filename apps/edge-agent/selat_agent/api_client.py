@@ -254,69 +254,6 @@ class SelatEdgeApiClient:
             "rooms": rooms_out,
         }
 
-    def quick_create_room(
-        self,
-        api_key: str,
-        *,
-        name: str,
-        building_location: str,
-        capacity: int,
-        open_time: str = "08:00",
-        close_time: str = "20:00",
-        facilities: list[str] | None = None,
-    ) -> dict[str, Any]:
-        cleaned_key = api_key.strip()
-        facs = facilities or ["Wi-Fi", "Stopkontak", "AC"]
-
-        client = self._client()
-        try:
-            resp = client.post(
-                f"{self.api_base_url}/api/v1/agent/rooms",
-                headers={"X-API-Key": cleaned_key},
-                json={
-                    "name": name,
-                    "building_location": building_location,
-                    "capacity": capacity,
-                    "open_time": open_time,
-                    "close_time": close_time,
-                    "facilities": facs,
-                    "agent_instance_id": self.agent_instance_id,
-                },
-                timeout=4.0,
-            )
-            if resp.is_success:
-                return resp.json()
-        except httpx.HTTPError:
-            pass
-
-        if not self._sb_url or not self._sb_anon_key:
-            raise ConnectionError("Server API belum aktif untuk membuat ruang.")
-
-        key_hash = sha256_hex(cleaned_key)
-        opening_hours = {
-            "mon_fri": {"open": open_time, "close": close_time},
-            "sat": {"open": open_time, "close": "16:00"},
-            "sun": None,
-        }
-
-        res = client.post(
-            f"{self._sb_url}/rest/v1/rpc/rpc_agent_quick_create_room",
-            headers=self._sb_headers(),
-            json={
-                "p_key_hash": key_hash,
-                "p_name": name,
-                "p_building_location": building_location,
-                "p_capacity": int(capacity),
-                "p_opening_hours": opening_hours,
-                "p_facilities": facs,
-                "p_agent_instance_id": self.agent_instance_id,
-            },
-            timeout=8.0,
-        )
-        res.raise_for_status()
-        data = res.json()
-        return data[0] if isinstance(data, list) else data
-
     def send_occupancy(
         self,
         api_key: str,

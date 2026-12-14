@@ -125,7 +125,7 @@ npm run test:edge
 
 1. Download and **Extract All** from `SelatEdgeAgent-Windows-x64.zip` (do not launch directly inside an unextracted archive preview).
 2. Open `SelatEdgeAgent/SelatEdgeAgent.exe` (if Windows SmartScreen prompts, click **More info -> Run anyway**).
-3. Paste the Faculty API Key from `/admin` (for Fasilkom demo testing: `selat_fk_fasilkom_demo2026_stackitb`), click **Verifikasi Kunci**, and pick an existing room or create a new room directly from the agent.
+3. Paste the Faculty API Key from `/admin` (for Fasilkom demo testing: `selat_fk_fasilkom_demo2026_stackitb`), click **Verifikasi & Simpan Kunci**, and select a registered room from the server list (create rooms exclusively from `/admin`).
 4. Choose any local webcam, USB camera, OBS Virtual Camera, or RTSP/Wi-Fi CCTV camera, then click **Simpan & Jalankan**. To force live transmissions during late-night testing outside the room's scheduled hours, uncheck **Hemat Energi & DB (Tidur di luar jam buka)** on the stream card.
 
 ## Team Kata Fadly TGNF

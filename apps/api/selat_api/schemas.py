@@ -102,19 +102,6 @@ class AgentFacultyRoomsResponse(BaseModel):
     rooms: list[RoomOut]
 
 
-class AgentQuickCreateRoomRequest(BaseModel):
-    name: str = Field(..., min_length=2, max_length=120, examples=["Lab Riset AI Lt 4"])
-    building_location: str = Field(
-        ..., min_length=2, max_length=160, examples=["Gedung Baru Fasilkom Lt 4"]
-    )
-    capacity: int = Field(..., ge=1, le=2000, examples=[35])
-    open_time: str = Field(default="08:00", pattern=r"^\d{2}:\d{2}$", examples=["08:00"])
-    close_time: str = Field(default="20:00", pattern=r"^\d{2}:\d{2}$", examples=["20:00"])
-    open_saturday: bool = Field(default=True)
-    facilities: list[str] = Field(default_factory=lambda: ["Wi-Fi", "Stopkontak", "AC"])
-    agent_instance_id: str | None = Field(default=None, examples=["PC-FASILKOM-03"])
-
-
 class OccupancyIngestRequest(BaseModel):
     room_id: str = Field(
         ...,

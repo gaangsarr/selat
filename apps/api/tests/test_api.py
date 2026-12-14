@@ -187,19 +187,17 @@ class ApiEndpointsIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(r_huge.status_code, 422)
 
-        # 6. Quick Create new room directly from Edge Agent
-        r_quick = self.client.post(
+        # 6. Strict Separation of Concerns: Edge Agent cannot create rooms (Admin Web only)
+        r_forbidden_create = self.client.post(
             "/api/v1/agent/rooms",
             headers=headers,
             json={
                 "name": "Ruang Kolaborasi AI",
                 "building_location": "Gedung Baru Fasilkom Lt 4",
                 "capacity": 25,
-                "agent_instance_id": "LAPTOP-GANGSAR",
             },
         )
-        self.assertEqual(r_quick.status_code, 201)
-        self.assertEqual(r_quick.json()["faculty_short_name"], "Fasilkom")
+        self.assertEqual(r_forbidden_create.status_code, 405)
 
     def test_admin_key_rotation_shows_once_then_masks(self) -> None:
         admin_headers = {"Authorization": "Bearer selat_admin_demo_2026"}

@@ -62,7 +62,7 @@ export function RoomCard({ room }: { room: Room }) {
                   --
                 </span>
                 <span className="text-sm font-semibold text-selat-subtle">
-                  / {room.capacity} kursi
+                  / {room.capacity} orang
                 </span>
               </>
             ) : (

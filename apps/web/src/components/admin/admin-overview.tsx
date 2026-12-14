@@ -499,11 +499,11 @@ export function AdminOverviewPanel({
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-selat-navy">
                   {rm.occupancy_count !== null
-                    ? `${rm.occupancy_count} / ${rm.capacity} kursi (${rm.occupancy_pct}%)`
+                    ? `${rm.occupancy_count} / ${rm.capacity} orang (${rm.occupancy_pct}%)`
                     : rm.connection_status === "terhubung" &&
                         typeof rm.last_occupancy_count === "number"
-                      ? `${rm.last_occupancy_count} / ${rm.capacity} kursi (sensor live)`
-                      : `-- / ${rm.capacity} kursi`}
+                      ? `${rm.last_occupancy_count} / ${rm.capacity} orang (sensor live)`
+                      : `-- / ${rm.capacity} orang`}
                 </span>
                 <span className="font-medium text-selat-muted">
                   {rm.status === "Tutup" &&

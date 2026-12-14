@@ -11,6 +11,7 @@ a = Analysis(
         ("models/yolo26n-head.onnx", "models"),
         ("models/yolo26n-coco.onnx", "models"),
         ("selat_agent/ui/index.html", "selat_agent/ui"),
+        ("selat_agent/ui/fonts", "selat_agent/ui/fonts"),
     ],
     hiddenimports=[
         "pystray._win32",

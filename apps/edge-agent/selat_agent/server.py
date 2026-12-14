@@ -8,7 +8,7 @@ from typing import AsyncIterator
 import anyio
 import anyio.to_thread
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
@@ -28,14 +28,6 @@ class VerifyKeyPayload(BaseModel):
     api_base_url: str | None = None
 
 
-class QuickCreateRoomPayload(BaseModel):
-    name: str = Field(..., min_length=2, max_length=120)
-    building_location: str = Field(..., min_length=2, max_length=160)
-    capacity: int = Field(..., ge=1, le=2000)
-    open_time: str = Field(default="08:00")
-    close_time: str = Field(default="20:00")
-
-
 class BuildCctvUrlPayload(BaseModel):
     preset_id: str
     host: str
@@ -46,7 +38,7 @@ class BuildCctvUrlPayload(BaseModel):
 
 class TestStreamPayload(BaseModel):
     camera_source: str
-    hybrid_mode: bool = False
+    hybrid_mode: bool = True
     room_id: str | None = None
     send_to_server: bool = True
 
@@ -60,7 +52,7 @@ class UpsertStreamPayload(BaseModel):
     camera_source: str
     camera_label: str = ""
     camera_kind: str = "local"
-    hybrid_mode: bool = False
+    hybrid_mode: bool = True
     interval_seconds: int = Field(default=120, ge=5, le=3600)
     auto_sleep_outside_hours: bool = True
     opening_hours: dict | None = None
@@ -116,6 +108,25 @@ def create_local_agent_app(
             headers={"Cache-Control": "no-store"},
         )
 
+    @app.get("/fonts/{filename}")
+    def serve_font(filename: str) -> FileResponse:
+        if (
+            not filename.endswith(".woff2")
+            or "/" in filename
+            or "\\" in filename
+            or ".." in filename
+        ):
+            raise HTTPException(status_code=404, detail="Font tidak ditemukan.")
+        fonts_dir = (get_ui_dir() / "fonts").resolve()
+        font_path = (fonts_dir / filename).resolve()
+        if font_path.parent != fonts_dir or not font_path.is_file():
+            raise HTTPException(status_code=404, detail="Font tidak ditemukan.")
+        return FileResponse(
+            path=font_path,
+            media_type="font/woff2",
+            headers={"Cache-Control": "public, max-age=31536000, immutable"},
+        )
+
     @app.get("/api/state")
     def get_state() -> dict:
         state = sup.get_snapshot_state()
@@ -139,19 +150,6 @@ def create_local_agent_app(
             return sup.list_faculty_rooms()
         except PermissionError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    @app.post("/api/rooms/quick-create")
-    def quick_create_room(payload: QuickCreateRoomPayload) -> dict:
-        try:
-            return sup.quick_create_room(
-                name=payload.name,
-                building_location=payload.building_location,
-                capacity=payload.capacity,
-                open_time=payload.open_time,
-                close_time=payload.close_time,
-            )
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

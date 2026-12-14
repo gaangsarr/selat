@@ -347,28 +347,6 @@ class EdgeAgentSupervisor:
             return False, label
         return (not is_open), label
 
-    def quick_create_room(
-        self,
-        *,
-        name: str,
-        building_location: str,
-        capacity: int,
-        open_time: str = "08:00",
-        close_time: str = "20:00",
-    ) -> dict[str, Any]:
-        with self._lock:
-            key = self.config.api_key.strip()
-        if not key:
-            raise ValueError("Tempel Kunci API Fakultas terlebih dahulu.")
-        return self.api_client.quick_create_room(
-            key,
-            name=name,
-            building_location=building_location,
-            capacity=capacity,
-            open_time=open_time,
-            close_time=close_time,
-        )
-
     def test_camera_and_connection(
         self,
         *,

@@ -43,11 +43,18 @@ class EdgeAgentApplicationTests(unittest.TestCase):
         content = ui_file.read_text(encoding="utf-8")
         self.assertNotIn("\u2014", content, "UI HTML must not contain em-dashes")
         self.assertIn("OBS Virtual Camera", content)
-        self.assertIn("HYBRID_MODE", content)
+        self.assertNotIn("hybridModeCheck", content)
+        self.assertNotIn("autoSleepCheck", content)
         self.assertIn("navBtnApi", content)
         self.assertIn("navBtnMonitor", content)
         self.assertIn("navBtnPair", content)
         self.assertIn("inspectorDrawer", content)
+        self.assertIn("PlusJakartaSans-Variable.woff2", content)
+        self.assertIn("JetBrainsMono-Variable.woff2", content)
+        self.assertIn("seg-meter", content)
+        self.assertIn("hero-banner", content)
+        self.assertNotIn("quick-create", content, "Room creation must live in Admin Web only")
+        self.assertNotIn("Ruang Baru", content, "Room creation UI must not exist in Edge Agent")
 
     def test_cctv_url_presets_and_password_masking(self) -> None:
         tapo_url = build_cctv_url(
@@ -114,6 +121,18 @@ class EdgeAgentApplicationTests(unittest.TestCase):
                 r_html = client.get("/")
                 self.assertEqual(r_html.status_code, 200)
                 self.assertIn("SELAT Edge Agent", r_html.text)
+
+                # Offline bundled variable fonts (.woff2) must be served cleanly & safely
+                r_f1 = client.get("/fonts/PlusJakartaSans-Variable.woff2")
+                self.assertEqual(r_f1.status_code, 200)
+                self.assertGreater(len(r_f1.content), 10000)
+
+                r_f2 = client.get("/fonts/JetBrainsMono-Variable.woff2")
+                self.assertEqual(r_f2.status_code, 200)
+                self.assertGreater(len(r_f2.content), 10000)
+
+                r_f_bad = client.get("/fonts/..%2Findex.html")
+                self.assertEqual(r_f_bad.status_code, 404)
 
                 # Add Camera 1 (USB Webcam -> Study Area)
                 r_add1 = client.post(

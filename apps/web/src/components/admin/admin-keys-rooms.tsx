@@ -313,7 +313,7 @@ export function AdminKeysAndRoomsPanel({
                     </td>
                     <td className="px-4 py-3.5">
                       <p className="font-semibold text-selat-navy">
-                        {rm.capacity} kursi
+                        {rm.capacity} orang
                       </p>
                       <p className="text-xs font-medium text-selat-muted">
                         {rm.today_hours_label || "08.00 - 20.00"}
@@ -405,7 +405,7 @@ export function AdminKeysAndRoomsPanel({
                   </p>
                 </div>
                 <span className="shrink-0 text-xs font-bold text-selat-navy">
-                  {rm.capacity} kursi
+                  {rm.capacity} orang
                 </span>
               </div>
 

@@ -118,7 +118,7 @@ export default function HomePage() {
   return (
     <div>
       {/* Sky Hero Section + Floating Search Bar */}
-      <div className="selat-hero-gradient">
+      <div className="selat-hero-gradient md:-mt-20 md:pt-20">
         <HeroSlider
           rooms={rooms}
           quietCount={summary.sepi_atau_kosong}
@@ -131,7 +131,7 @@ export default function HomePage() {
             onSubmit={handleSearchSubmit}
             role="search"
             aria-label="Cari ruang belajar"
-            className="selat-card flex items-center gap-2 rounded-2xl p-2 sm:p-2.5"
+            className="selat-card flex items-center gap-2 rounded-2xl p-2 transition-[border-color,box-shadow] focus-within:border-[#0C7BB8] focus-within:ring-2 focus-within:ring-[#0C7BB8]/25 sm:p-2.5"
           >
             <div className="relative flex flex-1 items-center">
               <Search
@@ -147,7 +147,7 @@ export default function HomePage() {
                 }}
                 placeholder="Cari ruang, gedung, atau lantai"
                 aria-label="Cari ruang, gedung, atau lantai"
-                className="min-h-[44px] w-full bg-transparent px-3 text-base font-medium text-selat-navy placeholder:text-selat-subtle/80 focus:outline-none"
+                className="min-h-[44px] w-full bg-transparent px-3 text-base font-medium text-selat-navy placeholder:text-selat-subtle/80 focus:outline-none focus-visible:!outline-none"
               />
               {searchInput && (
                 <button
@@ -185,9 +185,10 @@ export default function HomePage() {
               }
               aria-pressed={selectedStatus === "quiet"}
               className={cn(
-                "selat-card flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all",
-                selectedStatus === "quiet" &&
-                  "border-[#1F8A5C] bg-[#F1FBF6] ring-1 ring-[#1F8A5C]"
+                "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all",
+                selectedStatus === "quiet"
+                  ? "border-[#146343] bg-[#E3F6EE] shadow-[0_6px_18px_-8px_rgba(20,99,67,0.32)] ring-2 ring-[#146343]/25"
+                  : "border-selat-border/85 bg-white/92 shadow-[0_6px_22px_-8px_rgba(30,43,79,0.07)] hover:border-[#8CC9EE] hover:bg-white"
               )}
             >
               <span
@@ -209,9 +210,10 @@ export default function HomePage() {
               }
               aria-pressed={selectedStatus === "busy"}
               className={cn(
-                "selat-card flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all",
-                selectedStatus === "busy" &&
-                  "border-[#D98600] bg-[#FFFBF0] ring-1 ring-[#D98600]"
+                "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all",
+                selectedStatus === "busy"
+                  ? "border-[#B46900] bg-[#FFF4D6] shadow-[0_6px_18px_-8px_rgba(180,105,0,0.28)] ring-2 ring-[#D98600]/25"
+                  : "border-selat-border/85 bg-white/92 shadow-[0_6px_22px_-8px_rgba(30,43,79,0.07)] hover:border-[#8CC9EE] hover:bg-white"
               )}
             >
               <span
@@ -235,9 +237,10 @@ export default function HomePage() {
               }
               aria-pressed={selectedStatus === "inactive"}
               className={cn(
-                "selat-card flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all",
-                selectedStatus === "inactive" &&
-                  "border-[#64748B] bg-[#F8FAFC] ring-1 ring-[#64748B]"
+                "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all",
+                selectedStatus === "inactive"
+                  ? "border-[#3D4A6A] bg-[#EDF1F5] shadow-[0_6px_18px_-8px_rgba(61,74,106,0.25)] ring-2 ring-[#3D4A6A]/20"
+                  : "border-selat-border/85 bg-white/92 shadow-[0_6px_22px_-8px_rgba(30,43,79,0.07)] hover:border-[#8CC9EE] hover:bg-white"
               )}
             >
               <span
@@ -262,9 +265,10 @@ export default function HomePage() {
         aria-labelledby="heading-daftar-ruang"
         className="mx-auto max-w-[1320px] scroll-mt-20 px-4 pt-3 sm:px-6"
       >
-        {/* Filter Bar: Faculty Dropdown + Status Legend Chips */}
-        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
+        {/* Filter Bar: Fixed 2-Row Layout (Zero Layout Shift) */}
+        <div className="flex flex-col gap-3">
+          {/* Row 1: Title + Faculty Selector & Reset */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2
               id="heading-daftar-ruang"
               className="text-lg font-extrabold tracking-tight text-selat-navy sm:text-xl"
@@ -274,39 +278,41 @@ export default function HomePage() {
                 : "Daftar ruang belajar"}
             </h2>
 
-            <div className="relative flex items-center">
-              <Building2
-                className="pointer-events-none absolute left-3.5 h-4 w-4 text-selat-muted"
-                aria-hidden="true"
-              />
-              <select
-                aria-label="Filter berdasarkan fakultas"
-                value={selectedFaculty}
-                onChange={(e) => setSelectedFaculty(e.target.value)}
-                className="min-h-[44px] cursor-pointer rounded-xl border border-selat-border bg-white pr-9 pl-9 text-sm font-semibold text-selat-navy shadow-2xs hover:border-selat-border-strong"
-              >
-                <option value="all">Semua fakultas</option>
-                {faculties.map((fac) => (
-                  <option key={fac.id} value={fac.slug}>
-                    {fac.short_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-selat-border/80 bg-white px-3.5 text-xs font-semibold text-selat-link transition-colors hover:border-selat-border-strong hover:bg-[#EBF6FD]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                  <span>Reset filter</span>
+                </button>
+              )}
 
-            {hasActiveFilter && (
-              <button
-                type="button"
-                onClick={resetAllFilters}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-selat-link underline underline-offset-4 hover:bg-[#EBF6FD]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-                <span>Reset filter</span>
-              </button>
-            )}
+              <div className="relative flex shrink-0 items-center">
+                <Building2
+                  className="pointer-events-none absolute left-3.5 h-4 w-4 text-selat-muted"
+                  aria-hidden="true"
+                />
+                <select
+                  aria-label="Filter berdasarkan fakultas"
+                  value={selectedFaculty}
+                  onChange={(e) => setSelectedFaculty(e.target.value)}
+                  className="min-h-[44px] cursor-pointer rounded-xl border border-selat-border bg-white pr-9 pl-9 text-sm font-semibold text-selat-navy shadow-2xs hover:border-selat-border-strong"
+                >
+                  <option value="all">Semua fakultas</option>
+                  {faculties.map((fac) => (
+                    <option key={fac.id} value={fac.slug}>
+                      {fac.short_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
 
-          {/* Interactive Status Legend Chips */}
+          {/* Row 2: Interactive Status Legend Chips (Single Clean Row on Desktop) */}
           <div
             className="flex flex-wrap items-center gap-1.5"
             aria-label="Keterangan dan filter status ruang"

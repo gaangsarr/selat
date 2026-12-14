@@ -1,0 +1,853 @@
+"use client";
+
+import React, { Suspense, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Mail,
+} from "lucide-react";
+import { toast } from "sonner";
+import { isAllowedCampusEmail, useSelat } from "@/context/selat-context";
+import { evaluatePasswordStrength } from "@/lib/password-strength";
+import { cn } from "@/lib/utils";
+
+function sanitizeNextPath(raw: string | null): string {
+  if (!raw) return "/";
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/masuk")) {
+    return "/";
+  }
+  return raw;
+}
+
+function MasukPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const {
+    isHydrated,
+    session,
+    loginModalReason,
+    signInWithEmailPassword,
+    registerWithEmailPassword,
+    verifyRegisterOtp,
+    resendRegisterOtp,
+    sendPasswordResetEmail,
+  } = useSelat();
+
+  const tabParam = searchParams.get("tab");
+  const initialTab = tabParam === "daftar" ? "daftar" : "masuk";
+  const nextPath = useMemo(
+    () => sanitizeNextPath(searchParams.get("next")),
+    [searchParams]
+  );
+  const reason = useMemo(() => {
+    if (loginModalReason) return loginModalReason;
+    if (nextPath.startsWith("/favorit")) {
+      return "Masuk dengan akun kampus untuk melihat dan menyimpan ruang favorit.";
+    }
+    if (nextPath.startsWith("/bandingkan")) {
+      return "Masuk dengan akun kampus untuk membandingkan ruang belajar.";
+    }
+    return null;
+  }, [loginModalReason, nextPath]);
+
+  const [activeTab, setActiveTab] = useState<"masuk" | "daftar">(initialTab);
+  const [forgotMode, setForgotMode] = useState(tabParam === "lupa");
+  const [resetSent, setResetSent] = useState(false);
+  const [registerStep, setRegisterStep] = useState<"form" | "otp">("form");
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+
+  const [formError, setFormError] = useState<string | null>(null);
+  const [infoNotice, setInfoNotice] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+
+  const passwordStrength = useMemo(
+    () => evaluatePasswordStrength(password),
+    [password]
+  );
+
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    if (t === "lupa") {
+      setActiveTab("masuk");
+      setForgotMode(true);
+    } else {
+      setActiveTab(t === "daftar" ? "daftar" : "masuk");
+      setForgotMode(false);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (isHydrated && session.mode === "student") {
+      router.replace(nextPath);
+    }
+  }, [isHydrated, nextPath, router, session.mode]);
+
+  function switchTab(nextTab: "masuk" | "daftar") {
+    setActiveTab(nextTab);
+    setForgotMode(false);
+    setResetSent(false);
+    setRegisterStep("form");
+    setFormError(null);
+    setInfoNotice(null);
+  }
+
+  async function handleForgotSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    setInfoNotice(null);
+
+    const cleanedEmail = email.trim().toLowerCase();
+    if (!cleanedEmail) {
+      setFormError("Masukkan alamat email kampus Anda terlebih dahulu.");
+      return;
+    }
+    if (!isAllowedCampusEmail(cleanedEmail)) {
+      setFormError(
+        "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+      );
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await sendPasswordResetEmail(cleanedEmail);
+      setResetSent(true);
+      setInfoNotice(
+        `Link atur ulang kata sandi telah dikirim ke ${cleanedEmail}. Periksa kotak masuk atau folder Spam Anda.`
+      );
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : "Gagal mengirim link atur ulang kata sandi."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleLoginSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    setInfoNotice(null);
+
+    const cleanedEmail = email.trim().toLowerCase();
+    if (!cleanedEmail) {
+      setFormError("Masukkan alamat email kampus Anda terlebih dahulu.");
+      return;
+    }
+    if (!isAllowedCampusEmail(cleanedEmail)) {
+      setFormError(
+        "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+      );
+      return;
+    }
+    if (password.length < 6) {
+      setFormError("Kata sandi minimal 6 karakter.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await signInWithEmailPassword(cleanedEmail, password);
+      toast.success("Berhasil masuk ke SELAT.");
+      router.replace(nextPath);
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Gagal masuk ke akun Anda."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleRegisterSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    setInfoNotice(null);
+
+    const cleanedEmail = email.trim().toLowerCase();
+    if (!cleanedEmail) {
+      setFormError("Masukkan alamat email kampus Anda terlebih dahulu.");
+      return;
+    }
+    if (!isAllowedCampusEmail(cleanedEmail)) {
+      setFormError(
+        "Pendaftaran hanya menerima email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+      );
+      return;
+    }
+    if (password.length < 6) {
+      setFormError("Kata sandi minimal 6 karakter.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setFormError("Konfirmasi kata sandi tidak sama.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await registerWithEmailPassword(cleanedEmail, password);
+      if (!res.needsOtp) {
+        toast.success("Akun berhasil dibuat.");
+        router.replace(nextPath);
+        return;
+      }
+      setRegisterStep("otp");
+      setInfoNotice(
+        `Kode OTP 6 digit telah dikirim ke ${cleanedEmail}. Verifikasi ini hanya dilakukan sekali saat pendaftaran.`
+      );
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Gagal mendaftarkan akun kampus."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleVerifyOtpSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+
+    if (otpCode.trim().length < 6) {
+      setFormError("Masukkan kode verifikasi 6 digit dari email kampus Anda.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await verifyRegisterOtp(email, otpCode);
+      toast.success("Email kampus terverifikasi. Selamat datang di SELAT!");
+      router.replace(nextPath);
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Kode OTP tidak valid."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleResendOtp() {
+    setFormError(null);
+    setIsResending(true);
+    try {
+      await resendRegisterOtp(email);
+      setInfoNotice(
+        `Kode OTP baru telah dikirim ulang ke ${email.trim().toLowerCase()}.`
+      );
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Gagal mengirim ulang kode OTP."
+      );
+    } finally {
+      setIsResending(false);
+    }
+  }
+
+  return (
+    <div className="selat-hero-gradient relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-8 sm:px-6">
+      {/* Campus Building Silhouette Background */}
+      <div
+        className="pointer-events-none absolute right-0 bottom-0 left-0 z-0 select-none"
+        aria-hidden="true"
+      >
+        <Image
+          src="/brand/siluet-gedung.svg"
+          alt=""
+          width={1440}
+          height={170}
+          priority
+          className="h-auto min-h-[110px] w-full object-cover object-bottom opacity-95"
+        />
+      </div>
+
+      <div className="relative z-10 w-full max-w-[640px]">
+        {/* Back to Home Link */}
+        <div className="mb-4 flex items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-2.5 text-sm font-semibold text-selat-navy transition-colors hover:bg-white/70"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Kembali ke Beranda</span>
+          </Link>
+        </div>
+
+        {/* Main Auth Card */}
+        <div className="selat-card rounded-3xl p-6 sm:px-10 sm:py-9">
+          {/* Brand Header */}
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EBF6FD]">
+                <Image
+                  src="/brand/selat-logo-mark.svg"
+                  alt="Logo SELAT"
+                  width={30}
+                  height={18}
+                  priority
+                />
+              </div>
+              <div>
+                <h1 className="text-xl font-extrabold tracking-tight text-selat-navy">
+                  {forgotMode
+                    ? "Atur Ulang Kata Sandi"
+                    : activeTab === "masuk"
+                      ? "Masuk ke SELAT"
+                      : "Daftar Akun Kampus"}
+                </h1>
+                <p className="text-xs font-medium text-selat-muted">
+                  Portal Okupansi Ruang Belajar
+                </p>
+              </div>
+            </div>
+            <Image
+              src="/brand/sely-senyum.svg"
+              alt="Maskot Sely"
+              width={52}
+              height={57}
+              priority
+              className="h-14 w-auto shrink-0 object-contain"
+            />
+          </div>
+
+          {/* Redirect Reason Callout */}
+          {reason && (
+            <div className="mb-5 rounded-xl border border-[#B4E1FA] bg-[#EBF7FE] px-3.5 py-2.5 text-xs font-semibold text-[#0A699E]">
+              {reason}
+            </div>
+          )}
+
+          {/* Mode Tabs (Masuk vs Daftar) */}
+          <div
+            className="mb-6 grid grid-cols-2 gap-1.5 rounded-2xl bg-[#EDF5FB] p-1"
+            role="tablist"
+            aria-label="Pilih mode autentikasi"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "masuk"}
+              onClick={() => switchTab("masuk")}
+              className={cn(
+                "min-h-[44px] cursor-pointer rounded-xl text-sm font-bold transition-all",
+                activeTab === "masuk"
+                  ? "bg-white text-selat-navy shadow-xs"
+                  : "text-selat-muted hover:text-selat-navy"
+              )}
+            >
+              Masuk
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "daftar"}
+              onClick={() => switchTab("daftar")}
+              className={cn(
+                "min-h-[44px] cursor-pointer rounded-xl text-sm font-bold transition-all",
+                activeTab === "daftar"
+                  ? "bg-white text-selat-navy shadow-xs"
+                  : "text-selat-muted hover:text-selat-navy"
+              )}
+            >
+              Daftar
+            </button>
+          </div>
+
+          {forgotMode ? (
+            <form onSubmit={handleForgotSubmit} className="space-y-4" noValidate>
+              {infoNotice && (
+                <div className="rounded-xl border border-[#B8E8D4] bg-[#E3F6EE] px-3.5 py-2.5 text-xs font-medium text-[#146343]">
+                  {infoNotice}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="forgot-email"
+                  className="mb-1.5 block text-sm font-semibold text-selat-navy"
+                >
+                  Email kampus terdaftar
+                </label>
+                <div className="relative">
+                  <Mail
+                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-selat-subtle"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="forgot-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    placeholder="nama.mahasiswa@ui.ac.id"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    className="min-h-[46px] w-full rounded-xl border border-selat-border bg-selat-input pr-4 pl-10 text-base font-medium text-selat-navy placeholder:text-selat-subtle/75 focus:border-selat-action focus:bg-white"
+                  />
+                </div>
+                <p className="mt-1.5 text-xs font-medium text-selat-muted">
+                  Kami akan mengirimkan link atur ulang kata sandi ke email kampus Anda.
+                </p>
+              </div>
+
+              {formError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#F8C6CA] bg-[#FDECEC] px-3.5 py-2.5 text-xs font-semibold text-[#B4232E]"
+                >
+                  {formError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="selat-btn-primary inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <span>
+                  {isSubmitting
+                    ? "Mengirim link reset..."
+                    : resetSent
+                      ? "Kirim Ulang Link Reset"
+                      : "Kirim Link Atur Ulang"}
+                </span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              <p className="pt-1 text-center text-xs font-medium text-selat-muted">
+                Ingat kata sandi Anda?{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotMode(false);
+                    setResetSent(false);
+                    setFormError(null);
+                    setInfoNotice(null);
+                  }}
+                  className="cursor-pointer font-bold text-selat-link underline underline-offset-4 hover:text-selat-action-hover"
+                >
+                  Kembali ke Masuk
+                </button>
+              </p>
+            </form>
+          ) : activeTab === "masuk" ? (
+            <form onSubmit={handleLoginSubmit} className="space-y-4" noValidate>
+              <div>
+                <label
+                  htmlFor="login-email"
+                  className="mb-1.5 block text-sm font-semibold text-selat-navy"
+                >
+                  Email kampus
+                </label>
+                <div className="relative">
+                  <Mail
+                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-selat-subtle"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="login-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    placeholder="nama.mahasiswa@ui.ac.id"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    className="min-h-[46px] w-full rounded-xl border border-selat-border bg-selat-input pr-4 pl-10 text-base font-medium text-selat-navy placeholder:text-selat-subtle/75 focus:border-selat-action focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="login-password"
+                    className="block text-sm font-semibold text-selat-navy"
+                  >
+                    Kata sandi
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotMode(true);
+                      setResetSent(false);
+                      setFormError(null);
+                      setInfoNotice(null);
+                    }}
+                    className="cursor-pointer text-xs font-bold text-selat-link hover:text-selat-action-hover hover:underline"
+                  >
+                    Lupa kata sandi?
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock
+                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-selat-subtle"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    placeholder="Masukkan kata sandi"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    className="min-h-[46px] w-full rounded-xl border border-selat-border bg-selat-input pr-12 pl-10 text-base font-medium text-selat-navy placeholder:text-selat-subtle/75 focus:border-selat-action focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={
+                      showPassword
+                        ? "Sembunyikan kata sandi"
+                        : "Tampilkan kata sandi"
+                    }
+                    className="absolute top-1/2 right-1.5 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-selat-subtle hover:bg-white/70 hover:text-selat-navy"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                <p className="mt-1.5 text-xs font-medium text-selat-muted">
+                  Akun terdaftar langsung masuk tanpa perlu kode OTP lagi.
+                </p>
+              </div>
+
+              {formError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#F8C6CA] bg-[#FDECEC] px-3.5 py-2.5 text-xs font-semibold text-[#B4232E]"
+                >
+                  {formError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="selat-btn-primary inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <span>{isSubmitting ? "Memeriksa akun..." : "Masuk"}</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              <p className="pt-1 text-center text-xs font-medium text-selat-muted">
+                Belum punya akun SELAT?{" "}
+                <button
+                  type="button"
+                  onClick={() => switchTab("daftar")}
+                  className="cursor-pointer font-bold text-selat-link underline underline-offset-4 hover:text-selat-action-hover"
+                >
+                  Daftar dengan email kampus
+                </button>
+              </p>
+            </form>
+          ) : registerStep === "form" ? (
+            <form
+              onSubmit={handleRegisterSubmit}
+              className="space-y-4"
+              noValidate
+            >
+              <div>
+                <label
+                  htmlFor="reg-email"
+                  className="mb-1.5 block text-sm font-semibold text-selat-navy"
+                >
+                  Email kampus
+                </label>
+                <div className="relative">
+                  <Mail
+                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-selat-subtle"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="reg-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    placeholder="nama.mahasiswa@ui.ac.id"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    className="min-h-[46px] w-full rounded-xl border border-selat-border bg-selat-input pr-4 pl-10 text-base font-medium text-selat-navy placeholder:text-selat-subtle/75 focus:border-selat-action focus:bg-white"
+                  />
+                </div>
+                <p className="mt-1.5 text-xs font-medium text-selat-muted">
+                  Mendukung domain akademik resmi{" "}
+                  <span className="font-semibold text-selat-navy">.ac.id</span>.
+                  Kode OTP 6 digit hanya dikirim sekali saat pendaftaran.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="reg-password"
+                    className="mb-1.5 block text-sm font-semibold text-selat-navy"
+                  >
+                    Buat kata sandi
+                  </label>
+                  <div className="relative">
+                    <Lock
+                      className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-selat-subtle"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="reg-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="Minimal 6 karakter"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (formError) setFormError(null);
+                      }}
+                      className="min-h-[46px] w-full rounded-xl border border-selat-border bg-selat-input pr-11 pl-10 text-base font-medium text-selat-navy placeholder:text-selat-subtle/75 focus:border-selat-action focus:bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={
+                        showPassword
+                          ? "Sembunyikan kata sandi"
+                          : "Tampilkan kata sandi"
+                      }
+                      className="absolute top-1/2 right-1 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-selat-subtle hover:bg-white/70 hover:text-selat-navy"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="reg-confirm-password"
+                    className="mb-1.5 block text-sm font-semibold text-selat-navy"
+                  >
+                    Konfirmasi kata sandi
+                  </label>
+                  <div className="relative">
+                    <Lock
+                      className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-selat-subtle"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="reg-confirm-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="Ulangi kata sandi"
+                      value={confirmPassword}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        if (formError) setFormError(null);
+                      }}
+                      className="min-h-[46px] w-full rounded-xl border border-selat-border bg-selat-input pr-4 pl-10 text-base font-medium text-selat-navy placeholder:text-selat-subtle/75 focus:border-selat-action focus:bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Live 4-Bar Password Strength Meter */}
+              <div className="space-y-1.5" aria-live="polite">
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[1, 2, 3, 4].map((barIdx) => (
+                    <span
+                      key={barIdx}
+                      className="h-1.5 rounded-full transition-colors duration-200"
+                      style={{
+                        backgroundColor:
+                          barIdx <= passwordStrength.level
+                            ? passwordStrength.barColor
+                            : "#DCEAF5",
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                  {passwordStrength.level > 0 ? (
+                    <span className="font-medium text-selat-muted">
+                      Keamanan:{" "}
+                      <strong className={cn("font-bold", passwordStrength.textColor)}>
+                        {passwordStrength.label}
+                      </strong>
+                    </span>
+                  ) : (
+                    <span className="font-medium text-selat-muted">
+                      Tingkat keamanan kata sandi
+                    </span>
+                  )}
+                  <span className="font-medium text-selat-subtle">
+                    {passwordStrength.hint}
+                  </span>
+                </div>
+              </div>
+
+              {formError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#F8C6CA] bg-[#FDECEC] px-3.5 py-2.5 text-xs font-semibold text-[#B4232E]"
+                >
+                  {formError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="selat-btn-primary inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <span>
+                  {isSubmitting
+                    ? "Mengirim kode OTP..."
+                    : "Daftar & Kirim Kode OTP"}
+                </span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              <p className="pt-1 text-center text-xs font-medium text-selat-muted">
+                Sudah punya akun?{" "}
+                <button
+                  type="button"
+                  onClick={() => switchTab("masuk")}
+                  className="cursor-pointer font-bold text-selat-link underline underline-offset-4 hover:text-selat-action-hover"
+                >
+                  Langsung masuk di sini
+                </button>
+              </p>
+            </form>
+          ) : (
+            <form
+              onSubmit={handleVerifyOtpSubmit}
+              className="space-y-4"
+              noValidate
+            >
+              {infoNotice && (
+                <div className="rounded-xl border border-[#B8E8D4] bg-[#E3F6EE] px-3.5 py-2.5 text-xs font-medium text-[#146343]">
+                  {infoNotice}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="reg-otp"
+                  className="mb-1.5 block text-sm font-semibold text-selat-navy"
+                >
+                  Kode verifikasi (OTP)
+                </label>
+                <div className="relative">
+                  <KeyRound
+                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-selat-subtle"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="reg-otp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="Masukkan 6 digit kode OTP"
+                    value={otpCode}
+                    onChange={(e) => {
+                      setOtpCode(e.target.value.replace(/\s+/g, ""));
+                      if (formError) setFormError(null);
+                    }}
+                    className="min-h-[46px] w-full rounded-xl border border-selat-border bg-selat-input pr-4 pl-10 font-mono text-base font-semibold tracking-widest text-selat-navy placeholder:font-sans placeholder:tracking-normal placeholder:text-selat-subtle/75 focus:border-selat-action focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              {formError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#F8C6CA] bg-[#FDECEC] px-3.5 py-2.5 text-xs font-semibold text-[#B4232E]"
+                >
+                  {formError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="selat-btn-primary inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {isSubmitting
+                    ? "Memverifikasi OTP..."
+                    : "Verifikasi & Selesaikan Daftar"}
+                </span>
+              </button>
+
+              <div className="flex items-center justify-between pt-1 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRegisterStep("form");
+                    setOtpCode("");
+                    setFormError(null);
+                  }}
+                  className="min-h-[40px] cursor-pointer text-selat-muted hover:text-selat-navy"
+                >
+                  Ubah email
+                </button>
+                <button
+                  type="button"
+                  disabled={isResending}
+                  onClick={() => void handleResendOtp()}
+                  className="min-h-[40px] cursor-pointer text-selat-link hover:text-selat-action-hover disabled:opacity-50"
+                >
+                  {isResending ? "Mengirim ulang..." : "Kirim ulang OTP"}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function MasukPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="selat-hero-gradient flex min-h-screen items-center justify-center px-6">
+          <div className="h-9 w-9 animate-spin rounded-full border-3 border-[#BFE6FA] border-t-[#0C7BB8]" />
+        </div>
+      }
+    >
+      <MasukPageContent />
+    </Suspense>
+  );
+}

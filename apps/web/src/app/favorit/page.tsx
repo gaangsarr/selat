@@ -1,22 +1,37 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { LogIn } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { RoomCard } from "@/components/room-card";
 import { useSelat } from "@/context/selat-context";
 
 export default function FavoritesPage() {
-  const { rooms, session, favoriteIds, openLoginGate } = useSelat();
+  const router = useRouter();
+  const { rooms, isHydrated, session, favoriteIds } = useSelat();
+
+  useEffect(() => {
+    if (isHydrated && session.mode !== "student") {
+      router.replace("/masuk?next=/favorit");
+    }
+  }, [isHydrated, router, session.mode]);
+
+  if (!isHydrated || session.mode !== "student") {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center px-6">
+        <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#BFE6FA] border-t-[#0C7BB8]" />
+      </div>
+    );
+  }
 
   const favoriteRooms = favoriteIds
     .map((id) => rooms.find((r) => r.id === id))
     .filter((r): r is NonNullable<typeof r> => Boolean(r));
 
   return (
-    <div className="mx-auto max-w-[1320px] px-4 pt-6 sm:px-6 sm:pt-8">
-      {/* Header verbatim from Figma DT-05 (#443:4917 / #443:4918) */}
+    <div className="selat-hero-gradient min-h-[420px] md:-mt-20 md:pt-20">
+      <div className="mx-auto max-w-[1320px] px-4 pt-6 sm:px-6 sm:pt-8">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]">
           Ruang favorit
@@ -26,35 +41,7 @@ export default function FavoritesPage() {
         </p>
       </div>
 
-      {session.mode !== "student" ? (
-        <section className="selat-card mx-auto mt-8 flex max-w-lg flex-col items-center rounded-3xl p-8 text-center">
-          <Image
-            src="/brand/sely-senyum.svg"
-            alt="Maskot Sely mengajak masuk akun kampus"
-            width={116}
-            height={127}
-          />
-          <h2 className="mt-3 text-lg font-extrabold text-selat-navy">
-            Simpan ruang andalanmu dengan akun kampus
-          </h2>
-          <p className="mt-1.5 text-sm font-medium text-selat-muted">
-            Masuk menggunakan email kampus agar daftar ruang favoritmu tersimpan
-            dan langsung terlihat setiap membuka SELAT.
-          </p>
-          <button
-            type="button"
-            onClick={() =>
-              openLoginGate(
-                "Masuk dengan email kampus untuk mengakses dan menyimpan ruang favorit."
-              )
-            }
-            className="selat-btn-primary mt-5 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
-          >
-            <LogIn className="h-4 w-4" aria-hidden />
-            <span>Masuk dengan Email Kampus</span>
-          </button>
-        </section>
-      ) : favoriteRooms.length === 0 ? (
+      {favoriteRooms.length === 0 ? (
         <section className="selat-card mx-auto mt-8 flex max-w-lg flex-col items-center rounded-3xl p-8 text-center">
           <Image
             src="/brand/sely-diam.svg"
@@ -102,6 +89,7 @@ export default function FavoritesPage() {
           </Link>
         </div>
       )}
+      </div>
     </div>
   );
 }

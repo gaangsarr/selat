@@ -26,7 +26,6 @@ from .schemas import (
     AdminCreateRoomRequest,
     AdminUpdateRoomRequest,
     AgentFacultyRoomsResponse,
-    AgentQuickCreateRoomRequest,
     CreateReportRequest,
     FacultyApiKeyCreatedOut,
     FacultyApiKeyMaskedOut,
@@ -616,73 +615,6 @@ class SelatStore:
             disconnected_count=sum(1 for r in rooms if r.connection_status == "terputus"),
             rooms=rooms,
         )
-
-    async def agent_quick_create_room(
-        self,
-        faculty: FacultyOut,
-        payload: AgentQuickCreateRoomRequest,
-        raw_api_key: str | None = None,
-    ) -> RoomOut:
-        opening_hours = {
-            "mon_fri": {"open": payload.open_time, "close": payload.close_time},
-            "sat": {"open": payload.open_time, "close": payload.close_time}
-            if payload.open_saturday
-            else None,
-            "sun": None,
-        }
-        fac_map = await self._faculty_map()
-        if self.settings.has_supabase and raw_api_key:
-            created_room = await self._sb_request(
-                "POST",
-                "rpc/rpc_agent_quick_create_room",
-                json_body={
-                    "p_key_hash": sha256_hex(raw_api_key),
-                    "p_name": payload.name.strip(),
-                    "p_building_location": payload.building_location.strip(),
-                    "p_capacity": payload.capacity,
-                    "p_opening_hours": opening_hours,
-                    "p_facilities": payload.facilities,
-                    "p_agent_instance_id": payload.agent_instance_id,
-                },
-            )
-            return self._hydrate_room(created_room, fac_map)
-
-        new_room_data = {
-            "campus_id": UI_CAMPUS_ID,
-            "faculty_id": faculty.id,
-            "name": payload.name.strip(),
-            "building_location": payload.building_location.strip(),
-            "capacity": payload.capacity,
-            "opening_hours": opening_hours,
-            "is_temporarily_closed": False,
-            "allowed_roles": [f"Mahasiswa {faculty.short_name}", "Mahasiswa UI"],
-            "access_method": "Tap KTM di gerbang pintu masuk",
-            "access_note": "Ruangan didaftarkan melalui Selat Edge Agent.",
-            "facilities": payload.facilities,
-            "is_paired": bool(payload.agent_instance_id),
-            "agent_instance_id": payload.agent_instance_id,
-            "camera_health": "unknown",
-            "created_via": "edge_agent",
-        }
-        if self.settings.has_supabase:
-            created = await self._sb_request(
-                "POST",
-                "rooms",
-                json_body=new_room_data,
-                prefer="return=representation",
-            )
-            return self._hydrate_room(created[0], fac_map)
-
-        mem_row = {
-            "id": str(uuid.uuid4()),
-            **new_room_data,
-            "agent_version": None,
-            "last_occupancy_count": None,
-            "last_captured_at": None,
-            "smoothing_enabled": False,
-        }
-        self._mem["rooms"].append(mem_row)
-        return self._hydrate_room(mem_row, fac_map)
 
     # -------------------------------------------------------------------------
     # OCCUPANCY INGEST (POST /api/v1/occupancy)

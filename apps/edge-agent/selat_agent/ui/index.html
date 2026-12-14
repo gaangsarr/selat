@@ -3,12 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Selat Edge Agent 1.1.0</title>
+  <title>Selat Edge Agent 1.1.1</title>
   <style>
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      font-style: normal;
+      font-weight: 400 800;
+      font-display: swap;
+      src: url("/fonts/PlusJakartaSans-Variable.woff2") format("woff2");
+    }
+
+    @font-face {
+      font-family: "JetBrains Mono";
+      font-style: normal;
+      font-weight: 400 600;
+      font-display: swap;
+      src: url("/fonts/JetBrainsMono-Variable.woff2") format("woff2");
+    }
+
     :root {
-      --bg-canvas: #F7FBFE;
+      --bg-canvas: #F5FAFD;
       --bg-sky: #DDF3FD;
       --bg-surface: #FFFFFF;
+      --card-bg: rgba(255, 255, 255, 0.92);
+      --card-border: rgba(191, 230, 250, 0.88);
+      --card-shadow: 0 12px 30px -18px rgba(30, 43, 79, 0.14);
       --bg-input: #F1F8FD;
       --border-soft: #BFE6FA;
       --border-control: #8CC3E8;
@@ -17,7 +36,7 @@
       --subtle: #506082;
       --brand: #159FEA;
       --action: #0C7BB8;
-      --action-hover: #096396;
+      --action-hover: #0A689C;
       --action-text: #0A699E;
       --green-bg: #E3F6EE;
       --green-fg: #146343;
@@ -31,6 +50,8 @@
       --blue-bg: #EBF6FD;
       --blue-fg: #0A699E;
       --blue-border: #B4E1FA;
+      --closed-bg: #EDF1F5;
+      --closed-fg: #3E5468;
       --font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
       --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
     }
@@ -41,11 +62,32 @@
 
     body {
       margin: 0;
-      background: var(--bg-canvas);
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(circle at 20% 0%, rgba(221, 243, 253, 0.65) 0%, rgba(245, 250, 253, 0) 48%);
       color: var(--navy);
       font-family: var(--font-sans);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ic {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .ic-sm {
+      width: 15px;
+      height: 15px;
     }
 
     button, input, select {
@@ -143,10 +185,11 @@
     }
 
     .nav-item {
+      position: relative;
       min-height: 44px;
       width: 100%;
       padding: 10px 12px;
-      border-radius: 12px;
+      border-radius: 14px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--muted);
@@ -158,7 +201,7 @@
       justify-content: space-between;
       gap: 8px;
       text-align: left;
-      transition: background 0.14s ease, color 0.14s ease;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
 
     .nav-item:hover {
@@ -167,9 +210,10 @@
     }
 
     .nav-item.active {
-      background: var(--bg-sky);
+      background: var(--blue-bg);
       color: var(--action-text);
       border-color: var(--border-soft);
+      box-shadow: inset 3px 0 0 var(--action);
     }
 
     .nav-item-left {
@@ -179,23 +223,22 @@
       min-width: 0;
     }
 
-    .nav-step-dot {
-      width: 22px;
-      height: 22px;
-      border-radius: 7px;
-      background: #EEF4FA;
+    .nav-icon-wrap {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: #EEF6FC;
       color: var(--muted);
-      font-size: 11.5px;
-      font-weight: 800;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      transition: background 0.14s ease, color 0.14s ease;
     }
 
-    .nav-item.active .nav-step-dot {
-      background: var(--action);
-      color: #FFFFFF;
+    .nav-item.active .nav-icon-wrap {
+      background: var(--bg-sky);
+      color: var(--action-text);
     }
 
     .nav-badge {
@@ -272,18 +315,42 @@
       flex-wrap: wrap;
     }
 
-    .card {
-      background: var(--bg-surface);
+    /* Sky Greeting / Hero Header Banner matching Web /admin */
+    .hero-banner {
+      background: var(--bg-sky);
       border: 1px solid var(--border-soft);
-      border-radius: 18px;
+      border-radius: 24px;
+      padding: 20px 24px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .hero-kicker {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--action-text);
+      margin: 0 0 3px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
       padding: 20px;
-      box-shadow: 0 4px 16px rgba(12, 74, 110, 0.04);
+      box-shadow: var(--card-shadow);
     }
 
     .btn {
       min-height: 44px;
       padding: 9px 16px;
-      border-radius: 12px;
+      border-radius: 13px;
       border: 1px solid transparent;
       font-size: 13px;
       font-weight: 700;
@@ -292,15 +359,15 @@
       align-items: center;
       justify-content: center;
       gap: 7px;
-      transition: background 0.14s ease, border-color 0.14s ease;
+      transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
       white-space: nowrap;
     }
 
     .btn-sm {
-      min-height: 38px;
+      min-height: 40px;
       padding: 6px 12px;
       font-size: 12.5px;
-      border-radius: 10px;
+      border-radius: 11px;
     }
 
     .btn:disabled {
@@ -309,22 +376,27 @@
     }
 
     .btn-primary {
-      background: var(--action);
+      background: linear-gradient(180deg, #0D7AB6 0%, #09699E 100%);
       color: #FFFFFF;
+      box-shadow: 0 8px 18px -6px rgba(12, 123, 184, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.32);
     }
 
     .btn-primary:hover:not(:disabled) {
-      background: var(--action-hover);
+      background: linear-gradient(180deg, #0B6FA6 0%, #085B89 100%);
+      box-shadow: 0 10px 20px -6px rgba(12, 123, 184, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+      transform: translateY(-0.5px);
     }
 
     .btn-outline {
       background: var(--bg-surface);
-      border-color: var(--border-control);
+      border-color: var(--border-soft);
       color: var(--navy);
+      box-shadow: 0 2px 6px -4px rgba(30, 43, 79, 0.12);
     }
 
     .btn-outline:hover:not(:disabled) {
       background: var(--bg-input);
+      border-color: var(--border-control);
     }
 
     .btn-soft {
@@ -451,10 +523,11 @@
     }
 
     .kpi-tile {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-soft);
-      border-radius: 15px;
-      padding: 13px 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 15px 18px;
+      box-shadow: var(--card-shadow);
     }
 
     .kpi-tile .k {
@@ -464,19 +537,22 @@
     }
 
     .kpi-tile .v {
-      font-size: 20px;
+      font-size: 24px;
       font-weight: 800;
-      margin-top: 2px;
+      margin-top: 3px;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
       color: var(--navy);
     }
 
     /* Monitoring Toolbar (Search + Filter Chips + View Toggle) */
     .toolbar-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-soft);
-      border-radius: 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
       padding: 12px 14px;
       margin-bottom: 16px;
+      box-shadow: var(--card-shadow);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -555,20 +631,22 @@
     }
 
     .stream-tile {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-soft);
-      border-radius: 16px;
-      padding: 15px 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 16px 18px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 12px;
-      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+      box-shadow: var(--card-shadow);
+      transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
     }
 
     .stream-tile:hover {
       border-color: var(--action);
-      box-shadow: 0 6px 18px rgba(12, 123, 184, 0.08);
+      box-shadow: 0 14px 32px -16px rgba(12, 123, 184, 0.22);
+      transform: translateY(-1px);
     }
 
     .tile-room-title {
@@ -606,33 +684,34 @@
     }
 
     .tile-big-count {
-      font-size: 22px;
+      font-size: 23px;
       font-weight: 800;
       letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
       color: var(--navy);
     }
 
-    .cap-track {
-      width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: #E2ECF5;
-      overflow: hidden;
-      margin: 7px 0 6px;
+    /* 4-Segment Occupancy Meter matching DESIGN.md Section 4.4 & Student Portal */
+    .seg-meter {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin: 8px 0 7px;
     }
 
-    .cap-fill {
-      height: 100%;
+    .seg-bar {
+      height: 6px;
       border-radius: 999px;
-      background: var(--action);
-      transition: width 0.25s ease;
+      background: #DCEAF5;
+      transition: background 0.2s ease;
     }
 
     /* Dense Operational Table Mode */
     .table-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-soft);
-      border-radius: 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      box-shadow: var(--card-shadow);
       overflow: hidden;
     }
 
@@ -911,7 +990,7 @@
           <div style="min-width:0;">
             <p class="brand-title">
               <span>SELAT Edge Agent</span>
-              <span id="appVersionBadge" style="font-size:11.5px;font-weight:700;color:var(--muted);">v1.1.0</span>
+              <span id="appVersionBadge" style="font-size:11.5px;font-weight:700;color:var(--muted);">v1.1.1</span>
             </p>
             <p class="brand-sub" id="facultyHeaderLabel">Agen Kamera Lokal</p>
           </div>
@@ -921,7 +1000,9 @@
         <nav class="side-nav" aria-label="Menu konsol kamera">
           <button type="button" id="navBtnApi" class="nav-item active" onclick="switchMainView('api')">
             <span class="nav-item-left">
-              <span class="nav-step-dot">1</span>
+              <span class="nav-icon-wrap" aria-hidden="true">
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>
+              </span>
               <span>Kunci API Fakultas</span>
             </span>
             <span id="navApiBadge" class="nav-badge pill-amber">Wajib</span>
@@ -929,16 +1010,20 @@
 
           <button type="button" id="navBtnMonitor" class="nav-item" onclick="switchMainView('monitor')">
             <span class="nav-item-left">
-              <span class="nav-step-dot">2</span>
+              <span class="nav-icon-wrap" aria-hidden="true">
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="m10 8 4 2.5-4 2.5z"/></svg>
+              </span>
               <span>Pemantauan Kamera</span>
             </span>
-            <span id="streamCountBadge" class="nav-badge pill-blue">0</span>
+            <span id="streamCountBadge" class="nav-badge pill-blue tabular">0</span>
           </button>
 
           <button type="button" id="navBtnPair" class="nav-item" onclick="openNewStreamWizard()">
             <span class="nav-item-left">
-              <span class="nav-step-dot">3</span>
-              <span>Pasang Kamera & Ruang</span>
+              <span class="nav-icon-wrap" aria-hidden="true">
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
+              </span>
+              <span>Pasang Kamera</span>
             </span>
             <span id="navPairBadge" class="nav-badge pill-amber hidden">Edit</span>
           </button>
@@ -973,13 +1058,21 @@
       <!-- VIEW 1: KUNCI API FAKULTAS (First Onboarding Step)                  -->
       <!-- =================================================================== -->
       <section id="viewApi" aria-label="Pengaturan Kunci API Fakultas">
-        <div class="page-header">
+        <div class="hero-banner">
           <div>
+            <p class="hero-kicker">
+              <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+              <span>Identitas Perangkat CCTV Lokal</span>
+            </p>
             <h1 class="page-title">Kunci API & Identitas Fakultas</h1>
             <p class="page-sub">
               Masukkan satu Kunci API Fakultas dari dashboard Admin Web untuk mengikat komputer CCTV ini ke daftar ruangan resmi unit atau fakultas Anda.
             </p>
           </div>
+          <span class="pill pill-green" style="background:rgba(255,255,255,0.85);">
+            <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+            <span>0 frame disimpan di disk</span>
+          </span>
         </div>
 
         <!-- Shown when API Key is already verified & active -->
@@ -995,7 +1088,7 @@
                 Lihat Pemantauan
               </button>
               <button type="button" class="btn btn-primary" onclick="openNewStreamWizard()">
-                + Pasang Kamera & Ruang
+                + Pasang Kamera
               </button>
             </div>
           </div>
@@ -1067,19 +1160,25 @@
       <!-- VIEW 2: PEMANTAUAN KAMERA (Grid 2-3 Cols + Dense Table + Drawer)    -->
       <!-- =================================================================== -->
       <section id="viewMonitor" class="hidden" aria-label="Pemantauan seluruh saluran kamera">
-        <div class="page-header">
+        <div class="hero-banner">
           <div>
-            <h1 class="page-title">Pemantauan Kamera</h1>
+            <p class="hero-kicker" id="monHeroKicker">
+              <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+              <span>Konsol Kamera Lokal</span>
+            </p>
+            <h1 class="page-title" id="monHeroGreeting">Pemantauan Kamera</h1>
             <p class="page-sub" id="monSubtitle">
               Pantau seluruh pasangan kamera dan ruangan yang aktif di komputer ini secara real-time.
             </p>
           </div>
           <div class="row">
             <button type="button" id="triggerAllBtn" class="btn btn-outline" onclick="triggerAllStreamsNow()">
-              Kirim Semua Sekarang
+              <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg>
+              <span>Kirim Semua Sekarang</span>
             </button>
             <button type="button" class="btn btn-primary" onclick="openNewStreamWizard()">
-              + Pasang Kamera Baru
+              <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              <span>Pasang Kamera Baru</span>
             </button>
           </div>
         </div>
@@ -1145,14 +1244,18 @@
       </section>
 
       <!-- =================================================================== -->
-      <!-- VIEW 3: PASANG KAMERA & RUANG (Split 2-Column Workspace)            -->
+      <!-- VIEW 3: PASANG KAMERA (Split 2-Column Workspace, Read-Only Rooms)   -->
       <!-- =================================================================== -->
-      <section id="viewPair" class="hidden" aria-label="Pasang atau edit pasangan kamera dan ruang">
-        <div class="page-header">
+      <section id="viewPair" class="hidden" aria-label="Pasang atau edit pasangan kamera">
+        <div class="hero-banner">
           <div>
-            <h1 class="page-title" id="pairPageTitle">Pasang Kamera & Ruang</h1>
+            <p class="hero-kicker">
+              <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
+              <span>Hubungkan Ruang Server ke Kamera Lokal / CCTV</span>
+            </p>
+            <h1 class="page-title" id="pairPageTitle">Pasang Kamera</h1>
             <p class="page-sub">
-              Pilih ruangan tujuan di panel kiri dan sumber kamera (Webcam, OBS Virtual Camera, USB, atau CCTV Wi-Fi/NVR) di panel kanan.
+              Pilih ruangan terdaftar dari server di panel kiri, lalu hubungkan ke sumber kamera (Webcam, OBS Virtual Camera, USB, atau CCTV Wi-Fi/NVR) di panel kanan.
             </p>
           </div>
           <button type="button" id="cancelEditBtn" class="btn btn-outline hidden" onclick="cancelEditMode()">
@@ -1163,7 +1266,7 @@
         <div id="pairNoKeyBanner" class="card hidden" style="margin-bottom:16px;background:var(--amber-bg);border-color:var(--amber-border);">
           <div class="row" style="justify-content:space-between;">
             <div style="font-size:13.5px;font-weight:700;color:var(--amber-fg);">
-              Verifikasi Kunci API Fakultas terlebih dahulu pada Menu 1 sebelum memasangkan ruangan.
+              Verifikasi Kunci API Fakultas terlebih dahulu pada Menu 1 sebelum memasangkan kamera.
             </div>
             <button type="button" class="btn btn-primary btn-sm" onclick="switchMainView('api')">
               Buka Menu 1: Kunci API
@@ -1175,21 +1278,15 @@
 
         <!-- SPLIT 2-COLUMN WORKSPACE -->
         <div class="pair-split-grid">
-          <!-- LEFT COLUMN: ROOM SELECTION & QUICK CREATE -->
+          <!-- LEFT COLUMN: SERVER ROOM SELECTION (READ-ONLY) -->
           <div class="card">
             <div class="row" style="justify-content:space-between;margin-bottom:12px;">
-              <h2 style="font-size:16px;font-weight:800;margin:0;">1. Ruangan Tujuan</h2>
-              <div class="segmented">
-                <button type="button" id="roomModePickBtn" class="seg-btn active" onclick="setRoomMode('pick')">
-                  Pilih Ruang
-                </button>
-                <button type="button" id="roomModeCreateBtn" class="seg-btn" onclick="setRoomMode('create')">
-                  + Ruang Baru
-                </button>
-              </div>
+              <h2 style="font-size:16px;font-weight:800;margin:0;">1. Daftar Ruangan Server</h2>
+              <button type="button" class="btn btn-outline btn-sm" onclick="refreshRoomsList()" title="Muat ulang daftar ruang dari server">
+                Segarkan
+              </button>
             </div>
 
-            <!-- Subpane: Pick Registered Room (with Search + Filter + 2-Col Grid) -->
             <div id="roomPickPane">
               <div class="row" style="margin-bottom:8px;">
                 <input
@@ -1201,9 +1298,6 @@
                   aria-label="Cari ruangan fakultas"
                   oninput="renderRoomsPicker()"
                 />
-                <button type="button" class="btn btn-outline btn-sm" onclick="refreshRoomsList()" title="Muat ulang daftar ruang dari server">
-                  Segarkan
-                </button>
               </div>
 
               <div class="chip-group">
@@ -1213,39 +1307,6 @@
               </div>
 
               <div id="roomsChoiceList" class="scroll-grid-rooms" role="listbox" aria-label="Daftar ruangan fakultas"></div>
-            </div>
-
-            <!-- Subpane: Quick Create New Room -->
-            <div id="roomCreatePane" class="hidden" style="background:var(--bg-input);padding:15px;border-radius:14px;border:1px solid #DCEEFB;">
-              <div class="grid-2">
-                <div style="grid-column: 1 / -1;">
-                  <label class="field-label" for="newRoomName">Nama ruang belajar baru</label>
-                  <input id="newRoomName" type="text" class="input" placeholder="Contoh: Ruang Diskusi Gedung Lama" />
-                </div>
-                <div style="grid-column: 1 / -1;">
-                  <label class="field-label" for="newRoomLoc">Gedung & lantai</label>
-                  <input id="newRoomLoc" type="text" class="input" placeholder="Contoh: Gedung A Fasilkom Lt 2" />
-                </div>
-                <div>
-                  <label class="field-label" for="newRoomCap">Kapasitas kursi</label>
-                  <input id="newRoomCap" type="number" min="1" max="2000" value="35" class="input" />
-                </div>
-                <div class="row" style="align-items:flex-end;flex-wrap:nowrap;">
-                  <div style="flex:1;">
-                    <label class="field-label" for="newRoomOpen">Buka</label>
-                    <input id="newRoomOpen" type="time" value="07:30" class="input" />
-                  </div>
-                  <div style="flex:1;">
-                    <label class="field-label" for="newRoomClose">Tutup</label>
-                    <input id="newRoomClose" type="time" value="21:00" class="input" />
-                  </div>
-                </div>
-              </div>
-              <div style="margin-top:14px;display:flex;justify-content:flex-end;">
-                <button type="button" id="createRoomBtn" class="btn btn-primary" onclick="submitQuickCreateRoom()">
-                  Simpan Ruang Baru & Pilih
-                </button>
-              </div>
             </div>
           </div>
 
@@ -1358,29 +1419,9 @@
                 </select>
               </div>
 
-              <label class="switch-compact" for="hybridModeCheck">
-                <input id="hybridModeCheck" type="checkbox" />
-                <div>
-                  <div style="font-size:12.5px;font-weight:800;color:var(--navy);">
-                    Aktifkan HYBRID_MODE (Dual-Cue Head + Body + Chair Filter)
-                  </div>
-                  <div style="font-size:11.5px;font-weight:500;color:var(--muted);">
-                    Matikan untuk CCTV sudut tinggi (1 model ringan). Nyalakan untuk Webcam / OBS jarak dekat.
-                  </div>
-                </div>
-              </label>
-
-              <label class="switch-compact" for="autoSleepCheck">
-                <input id="autoSleepCheck" type="checkbox" checked />
-                <div>
-                  <div style="font-size:12.5px;font-weight:800;color:var(--navy);">
-                    Tidur Otomatis di Luar Jam Buka Ruang (Hemat Energi & DB)
-                  </div>
-                  <div style="font-size:11.5px;font-weight:500;color:var(--muted);">
-                    Otomatis melepas kamera, CPU, dan model dari RAM saat ruangan tutup.
-                  </div>
-                </div>
-              </label>
+              <div style="font-size:12px;font-weight:600;color:var(--muted);background:var(--bg-input);border:1px solid #DCEEFB;border-radius:11px;padding:9px 12px;">
+                Mode deteksi <strong>Dual-Cue (Head + Body + Chair)</strong> dan <strong>Tidur Otomatis</strong> di luar jam buka ruangan selalu aktif otomatis.
+              </div>
             </div>
           </div>
         </div>
@@ -1484,15 +1525,9 @@
           </select>
         </div>
 
-        <label style="font-size:12.5px;font-weight:700;color:var(--navy);cursor:pointer;display:flex;align-items:center;gap:8px;">
-          <input id="drHybridCheck" type="checkbox" style="width:17px;height:17px;accent-color:var(--action);" onchange="onDrawerHybridChange(this.checked)" />
-          <span>HYBRID_MODE (Head + Body + Chair Filter)</span>
-        </label>
-
-        <label style="font-size:12.5px;font-weight:700;color:var(--navy);cursor:pointer;display:flex;align-items:center;gap:8px;">
-          <input id="drAutoSleepCheck" type="checkbox" style="width:17px;height:17px;accent-color:var(--action);" onchange="onDrawerAutoSleepChange(this.checked)" />
-          <span>Hemat Energi & DB (Tidur di luar jam buka)</span>
-        </label>
+        <div style="font-size:11.5px;font-weight:600;color:var(--muted);">
+          Deteksi Dual-Cue (Head + Body + Chair) &amp; Tidur Otomatis di luar jam buka aktif otomatis.
+        </div>
       </div>
 
       <!-- Stream Quick Actions -->
@@ -1626,7 +1661,7 @@
 
     function openNewStreamWizard() {
       editingStreamId = null;
-      document.getElementById("pairPageTitle").textContent = "Pasang Kamera & Ruang";
+      document.getElementById("pairPageTitle").textContent = "Pasang Kamera";
       document.getElementById("cancelEditBtn").classList.add("hidden");
       document.getElementById("editModeBanner").classList.add("hidden");
       document.getElementById("navPairBadge").classList.add("hidden");
@@ -1636,7 +1671,7 @@
 
     function cancelEditMode() {
       editingStreamId = null;
-      document.getElementById("pairPageTitle").textContent = "Pasang Kamera & Ruang";
+      document.getElementById("pairPageTitle").textContent = "Pasang Kamera";
       document.getElementById("cancelEditBtn").classList.add("hidden");
       document.getElementById("editModeBanner").classList.add("hidden");
       document.getElementById("navPairBadge").classList.add("hidden");
@@ -1716,27 +1751,8 @@
     }
 
     // -------------------------------------------------------------------------
-    // MENU 3: SPLIT 2-COLUMN ROOM & CAMERA PAIRING
+    // MENU 3: SPLIT 2-COLUMN ROOM & CAMERA PAIRING (READ-ONLY SERVER ROOMS)
     // -------------------------------------------------------------------------
-    function setRoomMode(mode) {
-      const pickBtn = document.getElementById("roomModePickBtn");
-      const createBtn = document.getElementById("roomModeCreateBtn");
-      const pickPane = document.getElementById("roomPickPane");
-      const createPane = document.getElementById("roomCreatePane");
-
-      if (mode === "create") {
-        createBtn.classList.add("active");
-        pickBtn.classList.remove("active");
-        createPane.classList.remove("hidden");
-        pickPane.classList.add("hidden");
-      } else {
-        pickBtn.classList.add("active");
-        createBtn.classList.remove("active");
-        pickPane.classList.remove("hidden");
-        createPane.classList.add("hidden");
-      }
-    }
-
     function setRoomPickerFilter(flt) {
       roomPickerFilter = flt;
       ["all", "unpaired", "paired"].forEach((k) => {
@@ -1758,7 +1774,7 @@
       document.getElementById("rflt-paired").textContent = `Sudah Terhubung (${pairCount})`;
 
       if (!facultyRooms.length) {
-        container.innerHTML = `<div style="grid-column:1/-1;font-size:13px;color:var(--muted);padding:14px;">Belum ada daftar ruang dimuat. Pastikan Kunci API Fakultas di Menu 1 sudah diverifikasi, atau klik "+ Ruang Baru".</div>`;
+        container.innerHTML = `<div style="grid-column:1/-1;font-size:13px;color:var(--muted);padding:14px;">Belum ada daftar ruangan dari server. Pastikan Kunci API Fakultas sudah terverifikasi lalu klik tombol Segarkan.</div>`;
         updateStickyPairSummary();
         return;
       }
@@ -1811,7 +1827,7 @@
               <div>
                 <div style="font-size:13.5px;font-weight:800;color:var(--navy);line-height:1.3;">${escapeHtml(rm.name)}</div>
                 <div style="font-size:11.5px;font-weight:600;color:var(--muted);margin-top:2px;">
-                  ${escapeHtml(rm.building_location)} · ${rm.capacity} kursi
+                  ${escapeHtml(rm.building_location)} · ${rm.capacity} orang
                 </div>
               </div>
               <div class="row" style="gap:5px;">
@@ -1829,46 +1845,6 @@
     function selectRoom(id) {
       selectedRoomId = id;
       renderRoomsPicker();
-    }
-
-    async function submitQuickCreateRoom() {
-      const name = document.getElementById("newRoomName").value.trim();
-      const loc = document.getElementById("newRoomLoc").value.trim();
-      const cap = Number(document.getElementById("newRoomCap").value || 35);
-      const openT = document.getElementById("newRoomOpen").value || "08:00";
-      const closeT = document.getElementById("newRoomClose").value || "20:00";
-      const btn = document.getElementById("createRoomBtn");
-
-      if (name.length < 2 || loc.length < 2) {
-        alert("Isi nama ruang dan lokasi gedung terlebih dahulu.");
-        return;
-      }
-
-      btn.disabled = true;
-      btn.textContent = "Menyimpan...";
-      try {
-        const created = await apiCall("/api/rooms/quick-create", {
-          method: "POST",
-          body: JSON.stringify({
-            name,
-            building_location: loc,
-            capacity: cap,
-            open_time: openT,
-            close_time: closeT,
-          }),
-        });
-        await refreshRoomsList();
-        selectedRoomId = created.id;
-        setRoomMode("pick");
-        renderRoomsPicker();
-        document.getElementById("newRoomName").value = "";
-        document.getElementById("newRoomLoc").value = "";
-      } catch (err) {
-        alert(err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Simpan Ruang Baru & Pilih";
-      }
     }
 
     function setCamTab(tab) {
@@ -1979,10 +1955,6 @@
         requires_credentials: Boolean(cam.requires_credentials),
       };
 
-      if (!editingStreamId) {
-        document.getElementById("hybridModeCheck").checked = cam.kind !== "network";
-      }
-
       const credsBox = document.getElementById("autoNetCredsBox");
       if (cam.requires_credentials) {
         credsBox.classList.remove("hidden");
@@ -2073,7 +2045,7 @@
       const el = document.getElementById("stickyPairSummary");
       if (!el) return;
       const rm = facultyRooms.find((r) => r.id === selectedRoomId);
-      const roomTxt = rm ? `${rm.name} (${rm.capacity} kursi)` : "Belum pilih ruang";
+      const roomTxt = rm ? `${rm.name} (${rm.capacity} orang)` : "Belum pilih ruang";
       const camTxt = selectedCamera?.source
         ? `${selectedCamera.label}`
         : "Belum pilih kamera";
@@ -2086,7 +2058,7 @@
 
       const area = document.getElementById("testResultArea");
       const btn = document.getElementById("testConnBtn");
-      const hybrid = document.getElementById("hybridModeCheck").checked;
+      const hybrid = true;
 
       if (!selectedCamera.source) {
         area.className = "card alert-red";
@@ -2155,7 +2127,7 @@
         return;
       }
       if (!selectedRoomId) {
-        alert("Pilih atau buat ruangan tujuan terlebih dahulu pada panel kiri.");
+        alert("Pilih ruangan tujuan terlebih dahulu pada panel kiri.");
         return;
       }
       if (!selectedCamera.source) {
@@ -2185,8 +2157,8 @@
             camera_source: selectedCamera.source,
             camera_label: selectedCamera.label,
             camera_kind: selectedCamera.kind,
-            hybrid_mode: document.getElementById("hybridModeCheck").checked,
-            auto_sleep_outside_hours: document.getElementById("autoSleepCheck").checked,
+            hybrid_mode: true,
+            auto_sleep_outside_hours: true,
             opening_hours: roomObj.opening_hours || {},
             is_temporarily_closed: Boolean(roomObj.is_temporarily_closed),
             interval_seconds: Number(document.getElementById("intervalSelect").value || 120),
@@ -2258,11 +2230,24 @@
       const cap = Math.max(1, Number(st.capacity || 30));
       const pct = hasCount ? Math.min(100, Math.round((st.last_count / cap) * 100)) : 0;
       let barColor = "#159FEA";
-      if (pct >= 85) barColor = "#D9383A";
-      else if (pct >= 50) barColor = "#E59400";
-      else if (pct >= 1) barColor = "#239B68";
+      let filledSegments = 0;
+      if (hasCount) {
+        if (pct >= 85) {
+          barColor = "#D9383A";
+          filledSegments = 4;
+        } else if (pct >= 50) {
+          barColor = "#D98200";
+          filledSegments = 3;
+        } else if (st.last_count > 0) {
+          barColor = "#16A36E";
+          filledSegments = 2;
+        } else {
+          barColor = "#159FEA";
+          filledSegments = 0;
+        }
+      }
 
-      const capLabel = hasCount ? `${st.last_count} / ${cap} kursi (${pct}%)` : `Kapasitas ${cap} kursi`;
+      const capLabel = hasCount ? `${st.last_count} / ${cap} orang (${pct}%)` : `Kapasitas ${cap} orang`;
 
       const countdownText =
         !st.enabled || appState?.global_paused
@@ -2291,6 +2276,7 @@
         countDisplay,
         pct,
         barColor,
+        filledSegments,
         capLabel,
         countdownText,
         historyHtml,
@@ -2479,8 +2465,13 @@
                         ${escapeHtml(st.last_sent_wib ? `Kirim ${st.last_sent_wib}` : "Belum terkirim")}
                       </span>
                     </div>
-                    <div class="cap-track">
-                      <div id="st-bar-${escapeHtml(st.stream_id)}" class="cap-fill" style="width:${meta.pct}%;background:${meta.barColor};"></div>
+                    <div id="st-seg-${escapeHtml(st.stream_id)}" class="seg-meter" aria-label="Indikator okupansi 4 segmen">
+                      ${[0, 1, 2, 3]
+                        .map(
+                          (idx) =>
+                            `<span class="seg-bar" style="background:${idx < meta.filledSegments ? meta.barColor : "#DCEAF5"};"></span>`
+                        )
+                        .join("")}
                     </div>
                     <div class="row" style="justify-content:space-between;font-size:11.5px;color:var(--muted);">
                       <span id="st-cap-${escapeHtml(st.stream_id)}" style="font-weight:700;">${escapeHtml(meta.capLabel)}</span>
@@ -2525,10 +2516,12 @@
         const capEl = document.getElementById(`st-cap-${st.stream_id}`);
         if (capEl) capEl.textContent = meta.capLabel;
 
-        const barEl = document.getElementById(`st-bar-${st.stream_id}`);
-        if (barEl) {
-          barEl.style.width = `${meta.pct}%`;
-          barEl.style.background = meta.barColor;
+        const segEl = document.getElementById(`st-seg-${st.stream_id}`);
+        if (segEl) {
+          const bars = segEl.querySelectorAll(".seg-bar");
+          bars.forEach((bar, idx) => {
+            bar.style.background = idx < meta.filledSegments ? meta.barColor : "#DCEAF5";
+          });
         }
 
         const sentEl = document.getElementById(`st-sent-${st.stream_id}`);
@@ -2602,7 +2595,7 @@
 
       document.getElementById("drCamBadge").textContent = st.camera_label;
       document.getElementById("drTitle").textContent = st.room_name;
-      document.getElementById("drSub").textContent = `${st.building_location} · Kapasitas ${st.capacity} kursi · ${st.camera_source_masked}`;
+      document.getElementById("drSub").textContent = `${st.building_location} · Kapasitas ${st.capacity} orang · ${st.camera_source_masked}`;
       document.getElementById("drSent").textContent = `Kiriman terakhir · ${st.last_sent_wib || "Belum terkirim"}`;
       document.getElementById("drCount").textContent = meta.countDisplay;
       document.getElementById("drPerf").textContent =
@@ -2623,8 +2616,6 @@
         const sel = document.getElementById("drIntervalSelect");
         sel.value = String(st.interval_seconds || 120);
       }
-      document.getElementById("drHybridCheck").checked = Boolean(st.hybrid_mode);
-      document.getElementById("drAutoSleepCheck").checked = st.auto_sleep_outside_hours !== false;
 
       const pBtn = document.getElementById("drPauseBtn");
       pBtn.textContent = meta.isRunning ? "Jeda" : "Lanjutkan";
@@ -2685,24 +2676,6 @@
       applyState(res.state);
     }
 
-    async function onDrawerHybridChange(checked) {
-      if (!drawerStreamId) return;
-      const res = await apiCall(`/api/streams/${drawerStreamId}`, {
-        method: "PATCH",
-        body: JSON.stringify({ hybrid_mode: Boolean(checked) }),
-      });
-      applyState(res.state);
-    }
-
-    async function onDrawerAutoSleepChange(checked) {
-      if (!drawerStreamId) return;
-      const res = await apiCall(`/api/streams/${drawerStreamId}`, {
-        method: "PATCH",
-        body: JSON.stringify({ auto_sleep_outside_hours: Boolean(checked) }),
-      });
-      applyState(res.state);
-    }
-
     async function drawerTriggerNow() {
       if (!drawerStreamId) return;
       await triggerStreamNow(drawerStreamId);
@@ -2740,8 +2713,6 @@
       banner.textContent = `Mode Edit Aktif untuk ${st.room_name} (Kamera saat ini: ${st.camera_label} · ${st.camera_source_masked}). Pilih kamera atau ruang pengganti lalu klik Simpan.`;
       banner.classList.remove("hidden");
 
-      document.getElementById("hybridModeCheck").checked = Boolean(st.hybrid_mode);
-      document.getElementById("autoSleepCheck").checked = st.auto_sleep_outside_hours !== false;
       document.getElementById("intervalSelect").value = String(st.interval_seconds || 120);
 
       if (!String(st.camera_source).match(/^\d+$/)) {
@@ -2830,12 +2801,23 @@
       document.getElementById("instanceHostLabel").textContent = cfg.agent_instance_id || "-";
 
       const apiBadge = document.getElementById("navApiBadge");
+      const hourWib = new Date().getHours();
+      const greeting =
+        hourWib < 11 ? "Selamat pagi" : hourWib < 15 ? "Selamat siang" : hourWib < 19 ? "Selamat sore" : "Selamat malam";
+      const monGreetEl = document.getElementById("monHeroGreeting");
+      if (monGreetEl) {
+        monGreetEl.textContent = `${greeting}, Operator PC`;
+      }
       if (cfg.has_api_key) {
         apiBadge.className = "nav-badge pill-green";
         apiBadge.textContent = cfg.faculty_short_name || "Aktif";
         document.getElementById("facultyHeaderLabel").textContent = `${cfg.faculty_short_name || "Fakultas"} · UI`;
+        const kickerEl = document.getElementById("monHeroKicker");
+        if (kickerEl) {
+          kickerEl.innerHTML = `<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg><span>${escapeHtml(cfg.faculty_name || "Fakultas")} · Perangkat ${escapeHtml(cfg.agent_instance_id || "-")}</span>`;
+        }
         document.getElementById("monSubtitle").textContent =
-          `${cfg.faculty_name} (${cfg.faculty_short_name}) · ${streams.length} saluran kamera terdaftar di perangkat ${cfg.agent_instance_id}.`;
+          `${streams.length} saluran kamera terdaftar di perangkat ini · 0 frame gambar disimpan ke disk.`;
 
         document.getElementById("activeFacultyCard").classList.remove("hidden");
         document.getElementById("apiActiveFacultyTitle").textContent = `${cfg.faculty_name} (${cfg.faculty_short_name}) · Universitas Indonesia`;

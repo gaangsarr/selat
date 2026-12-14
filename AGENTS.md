@@ -10,7 +10,7 @@ description: Invarian arsitektur, kontrak Supabase RPC, Status Engine, dan Edge 
 
 ## Kontrak Supabase Cloud & Autentikasi
 - Proyek Cloud aktif: `dmnxmgapcxssbhkeowoc` (`ap-southeast-1`).
-- Fungsi `public.rpc_agent_ingest_occupancy` dan `public.rpc_agent_quick_create_room` menerima `p_key_hash` (SHA-256 hex 64 karakter dari Kunci API Fakultas) dan `p_source`, bukan plaintext `p_raw_key`.
+- Fungsi `public.rpc_agent_ingest_occupancy` menerima `p_key_hash` (SHA-256 hex 64 karakter dari Kunci API Fakultas) dan `p_source`, bukan plaintext `p_raw_key`. Pembuatan/pengelolaan ruang hanya dilakukan melalui Admin Web (`/admin`); Edge Agent bersifat *read-only* terhadap daftar ruang (*Principle of Least Privilege*).
 - OTP Mahasiswa menggunakan Supabase Auth (`signInWithOtp` + fallback `verifyOtp` untuk `type: "email"` lalu `type: "signup"`) dengan filter domain akademik resmi `*.ac.id` dan template HTML `{{ .Token }}` pada tab *Confirm signup* serta *Magic Link*.
 
 ## Status Engine & Schedule-Aware Auto-Sleep

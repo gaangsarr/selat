@@ -1,15 +1,32 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, Plus, Trash2, X } from "lucide-react";
 import { OccupancyBar, StatusBadge } from "@/components/status-badge";
 import { useSelat } from "@/context/selat-context";
 import { formatRoomFreshness } from "@/lib/status-engine";
 
 export default function ComparePage() {
-  const { rooms, compareIds, toggleCompare, clearCompare } = useSelat();
+  const router = useRouter();
+  const { rooms, isHydrated, session, compareIds, toggleCompare, clearCompare } =
+    useSelat();
+
+  useEffect(() => {
+    if (isHydrated && session.mode !== "student") {
+      router.replace("/masuk?next=/bandingkan");
+    }
+  }, [isHydrated, router, session.mode]);
+
+  if (!isHydrated || session.mode !== "student") {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center px-6">
+        <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#BFE6FA] border-t-[#0C7BB8]" />
+      </div>
+    );
+  }
 
   const selectedRooms = compareIds
     .map((id) => rooms.find((r) => r.id === id))
@@ -20,7 +37,8 @@ export default function ComparePage() {
     .slice(0, 6);
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 pt-5 sm:px-6 sm:pt-7">
+    <div className="selat-hero-gradient min-h-[420px] md:-mt-20 md:pt-20">
+      <div className="mx-auto max-w-[1280px] px-4 pt-5 sm:px-6 sm:pt-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link
@@ -207,8 +225,8 @@ export default function ComparePage() {
                     {room.status === "Tutup"
                       ? "Tutup"
                       : room.occupancy_count !== null
-                        ? `${room.occupancy_count} / ${room.capacity} kursi (${room.occupancy_pct}%)`
-                        : `-- / ${room.capacity} kursi`}
+                        ? `${room.occupancy_count} / ${room.capacity} orang (${room.occupancy_pct}%)`
+                        : `-- / ${room.capacity} orang`}
                   </p>
                   <OccupancyBar
                     status={room.status}
@@ -356,8 +374,8 @@ export default function ComparePage() {
                     {room.status === "Tutup"
                       ? "Tutup"
                       : room.occupancy_count !== null
-                        ? `${room.occupancy_count} / ${room.capacity} kursi (${room.occupancy_pct}%)`
-                        : `-- / ${room.capacity} kursi`}
+                        ? `${room.occupancy_count} / ${room.capacity} orang (${room.occupancy_pct}%)`
+                        : `-- / ${room.capacity} orang`}
                   </p>
                   <OccupancyBar
                     status={room.status}
@@ -406,6 +424,7 @@ export default function ComparePage() {
           </p>
         </>
       )}
+      </div>
     </div>
   );
 }

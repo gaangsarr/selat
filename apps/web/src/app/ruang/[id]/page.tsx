@@ -12,7 +12,6 @@ import {
   Columns2,
   DoorOpen,
   Flag,
-  Info,
   MapPin,
   ShieldCheck,
   Sparkles,
@@ -216,16 +215,6 @@ export default function RoomDetailPage() {
                   </dd>
                 </div>
               </dl>
-            </div>
-
-            {/* Per-person detection note (DT-03) */}
-            <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-[#BFE6FA] bg-[#EBF7FE] px-4 py-3 text-xs font-medium text-[#0A699E] sm:text-[13px]">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              <p>
-                <strong className="font-bold">Dihitung per orang:</strong> Tas
-                atau barang di kursi tidak ikut dihitung oleh model deteksi
-                kepala lokal.
-              </p>
             </div>
 
             {/* Primary Actions: Favorite & Compare */}

@@ -3,7 +3,6 @@
 import React from "react";
 import { usePathname } from "next/navigation";
 import { CompareTray } from "@/components/compare-tray";
-import { LoginGateScreen, LoginPromptDialog } from "@/components/login-gate";
 import { StudentNavbar } from "@/components/navbar";
 import { SelyWelcomeOverlay } from "@/components/sely-welcome";
 import { useSelat } from "@/context/selat-context";
@@ -13,7 +12,11 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { isHydrated, session, compareIds } = useSelat();
 
-  if (pathname?.startsWith("/admin")) {
+  if (
+    pathname?.startsWith("/admin") ||
+    pathname?.startsWith("/masuk") ||
+    pathname?.startsWith("/reset-password")
+  ) {
     return <>{children}</>;
   }
 
@@ -33,11 +36,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (session.mode === "unauthenticated") {
-    return <LoginGateScreen />;
-  }
-
-  const hasCompareBar = compareIds.length > 0;
+  const hasCompareBar = session.mode === "student" && compareIds.length > 0;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -50,9 +49,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       >
         {children}
       </main>
-      <CompareTray />
+      {session.mode === "student" && <CompareTray />}
       <SelyWelcomeOverlay />
-      <LoginPromptDialog />
     </div>
   );
 }

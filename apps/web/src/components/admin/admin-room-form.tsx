@@ -137,7 +137,7 @@ export function AdminRoomForm({
       parsedCap > 2000
     ) {
       setCapacityError(
-        "Masukkan angka kapasitas bulat antara 1 sampai 2.000 kursi."
+        "Masukkan angka kapasitas bulat antara 1 sampai 2.000 orang."
       );
       return;
     }

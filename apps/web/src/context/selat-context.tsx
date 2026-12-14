@@ -9,7 +9,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   type RawSupabaseRoomRow,
@@ -90,8 +90,22 @@ interface SelatContextValue {
   enterGuestMode: () => void;
   sendCampusOtp: (email: string) => Promise<{ usedFallbackDemo?: boolean }>;
   verifyCampusOtp: (email: string, code: string) => Promise<void>;
+  signInWithEmailPassword: (email: string, password: string) => Promise<void>;
+  registerWithEmailPassword: (
+    email: string,
+    password: string
+  ) => Promise<{ needsOtp: boolean }>;
+  verifyRegisterOtp: (email: string, code: string) => Promise<void>;
+  resendRegisterOtp: (email: string) => Promise<void>;
+  sendPasswordResetEmail: (email: string) => Promise<void>;
+  updateStudentPassword: (newPassword: string) => Promise<void>;
   signInDemoStudent: (customEmail?: string) => void;
   signOut: () => Promise<void>;
+  redirectToLogin: (
+    nextPath?: string,
+    reason?: string,
+    tab?: "masuk" | "daftar"
+  ) => void;
   openLoginGate: (reason?: string) => void;
   closeLoginModal: () => void;
   dismissWelcome: () => void;
@@ -112,6 +126,7 @@ const EMPTY_SUMMARY: RoomsSummary = {
 
 export function SelatProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const isAdminRoute = Boolean(pathname?.startsWith("/admin"));
 
   const [faculties, setFaculties] = useState<Faculty[]>([]);
@@ -126,7 +141,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
 
   const [session, setSession] = useState<StudentSession>({
-    mode: "unauthenticated",
+    mode: "guest",
     email: null,
     displayName: null,
     userId: null,
@@ -247,20 +262,6 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
     let isMounted = true;
 
     async function bootstrap() {
-      try {
-        const storedCompare = window.localStorage.getItem(
-          LOCAL_STORAGE_COMPARE_KEY
-        );
-        if (storedCompare) {
-          const parsed = JSON.parse(storedCompare);
-          if (Array.isArray(parsed)) {
-            setCompareIds(parsed.slice(0, 3));
-          }
-        }
-      } catch {
-        // Ignore malformed storage
-      }
-
       const supabase = createClient();
       let resolvedAuth = false;
 
@@ -286,11 +287,9 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
         const savedDemoEmail = window.localStorage.getItem(
           LOCAL_STORAGE_DEMO_USER_KEY
         );
-        const savedMode = window.sessionStorage.getItem(
-          SESSION_STORAGE_MODE_KEY
-        );
 
         if (savedDemoEmail) {
+          resolvedAuth = true;
           setSession({
             mode: "student",
             email: savedDemoEmail,
@@ -299,7 +298,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
             isDemoAccount: true,
           });
           setFavoriteIds(loadLocalFavorites(savedDemoEmail));
-        } else if (savedMode === "guest") {
+        } else {
           setSession({
             mode: "guest",
             email: null,
@@ -307,6 +306,22 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
             userId: null,
             isDemoAccount: false,
           });
+        }
+      }
+
+      if (resolvedAuth && isMounted) {
+        try {
+          const storedCompare = window.localStorage.getItem(
+            LOCAL_STORAGE_COMPARE_KEY
+          );
+          if (storedCompare) {
+            const parsed = JSON.parse(storedCompare);
+            if (Array.isArray(parsed)) {
+              setCompareIds(parsed.slice(0, 3));
+            }
+          }
+        } catch {
+          // Ignore malformed storage
         }
       }
 
@@ -543,6 +558,281 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
     [syncSupabaseFavorites, triggerWelcomeOnce]
   );
 
+  const signInWithEmailPassword = useCallback(
+    async (rawEmail: string, password: string): Promise<void> => {
+      const email = rawEmail.trim().toLowerCase();
+      if (!isAllowedCampusEmail(email)) {
+        throw new Error(
+          "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+        );
+      }
+      if (!password || password.length < 6) {
+        throw new Error("Kata sandi minimal 6 karakter.");
+      }
+
+      const supabase = createClient();
+      if (!supabase) {
+        throw new Error("Layanan autentikasi belum terhubung.");
+      }
+
+      const { data, error: signInErr } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (signInErr || !data.user) {
+        const msg = (signInErr?.message || "").toLowerCase();
+        if (msg.includes("email not confirmed")) {
+          throw new Error(
+            "Email kampus Anda belum diverifikasi OTP. Silakan selesaikan verifikasi di tab Daftar."
+          );
+        }
+        if (msg.includes("invalid login credentials")) {
+          throw new Error(
+            "Email atau kata sandi salah. Jika belum memiliki akun, silakan daftar terlebih dahulu."
+          );
+        }
+        throw new Error(
+          signInErr?.message || "Gagal masuk. Periksa kembali email dan kata sandi Anda."
+        );
+      }
+
+      window.sessionStorage.setItem(SESSION_STORAGE_MODE_KEY, "student");
+      setSession({
+        mode: "student",
+        email,
+        displayName: deriveDisplayName(email),
+        userId: data.user.id,
+        isDemoAccount: false,
+      });
+      setLoginModalReason(null);
+      await syncSupabaseFavorites(data.user.id, email);
+      triggerWelcomeOnce();
+    },
+    [syncSupabaseFavorites, triggerWelcomeOnce]
+  );
+
+  const registerWithEmailPassword = useCallback(
+    async (
+      rawEmail: string,
+      password: string
+    ): Promise<{ needsOtp: boolean }> => {
+      const email = rawEmail.trim().toLowerCase();
+      if (!isAllowedCampusEmail(email)) {
+        throw new Error(
+          "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+        );
+      }
+      if (!password || password.length < 6) {
+        throw new Error("Kata sandi minimal 6 karakter.");
+      }
+
+      const supabase = createClient();
+      if (!supabase) {
+        throw new Error("Layanan autentikasi belum terhubung.");
+      }
+
+      const { data, error: signUpErr } = await supabase.auth.signUp({
+        email,
+        password,
+      });
+
+      if (signUpErr) {
+        const msg = signUpErr.message.toLowerCase();
+        if (msg.includes("already registered") || msg.includes("already exists")) {
+          throw new Error(
+            "Email kampus ini sudah terdaftar. Silakan langsung masuk di tab Masuk tanpa OTP."
+          );
+        }
+        if (
+          msg.includes("rate limit") ||
+          msg.includes("security purposes") ||
+          msg.includes("over_email_send_rate_limit")
+        ) {
+          throw new Error(
+            "Batas kirim email OTP tercapai sementara. Tunggu beberapa saat lalu coba lagi."
+          );
+        }
+        throw new Error(`Gagal mendaftar: ${signUpErr.message}`);
+      }
+
+      if (
+        data.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
+      ) {
+        throw new Error(
+          "Email kampus ini sudah terdaftar. Silakan langsung masuk di tab Masuk tanpa OTP."
+        );
+      }
+
+      if (data.session && data.user) {
+        window.sessionStorage.setItem(SESSION_STORAGE_MODE_KEY, "student");
+        setSession({
+          mode: "student",
+          email,
+          displayName: deriveDisplayName(email),
+          userId: data.user.id,
+          isDemoAccount: false,
+        });
+        setLoginModalReason(null);
+        await syncSupabaseFavorites(data.user.id, email);
+        triggerWelcomeOnce();
+        return { needsOtp: false };
+      }
+
+      return { needsOtp: true };
+    },
+    [syncSupabaseFavorites, triggerWelcomeOnce]
+  );
+
+  const verifyRegisterOtp = useCallback(
+    async (rawEmail: string, rawCode: string): Promise<void> => {
+      const email = rawEmail.trim().toLowerCase();
+      const token = rawCode.trim();
+      if (token.length < 6) {
+        throw new Error("Masukkan kode verifikasi 6 digit dari email kampus.");
+      }
+
+      const supabase = createClient();
+      if (!supabase) {
+        throw new Error("Layanan autentikasi belum terhubung.");
+      }
+
+      let { data, error: verifyErr } = await supabase.auth.verifyOtp({
+        email,
+        token,
+        type: "signup",
+      });
+
+      if (verifyErr || !data.user) {
+        const retryEmail = await supabase.auth.verifyOtp({
+          email,
+          token,
+          type: "email",
+        });
+        if (!retryEmail.error && retryEmail.data.user) {
+          data = retryEmail.data;
+          verifyErr = null;
+        }
+      }
+
+      if (verifyErr || !data.user) {
+        throw new Error(
+          "Kode OTP tidak sesuai atau sudah kedaluwarsa. Periksa kembali kode terbaru di email Anda."
+        );
+      }
+
+      window.sessionStorage.setItem(SESSION_STORAGE_MODE_KEY, "student");
+      setSession({
+        mode: "student",
+        email,
+        displayName: deriveDisplayName(email),
+        userId: data.user.id,
+        isDemoAccount: false,
+      });
+      setLoginModalReason(null);
+      await syncSupabaseFavorites(data.user.id, email);
+      triggerWelcomeOnce();
+    },
+    [syncSupabaseFavorites, triggerWelcomeOnce]
+  );
+
+  const resendRegisterOtp = useCallback(async (rawEmail: string): Promise<void> => {
+    const email = rawEmail.trim().toLowerCase();
+    const supabase = createClient();
+    if (!supabase) {
+      throw new Error("Layanan autentikasi belum terhubung.");
+    }
+    const { error: resendErr } = await supabase.auth.resend({
+      type: "signup",
+      email,
+    });
+    if (resendErr) {
+      throw new Error(`Gagal mengirim ulang kode OTP: ${resendErr.message}`);
+    }
+  }, []);
+
+  const sendPasswordResetEmail = useCallback(
+    async (rawEmail: string): Promise<void> => {
+      const email = rawEmail.trim().toLowerCase();
+      if (!isAllowedCampusEmail(email)) {
+        throw new Error(
+          "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+        );
+      }
+
+      const supabase = createClient();
+      if (!supabase) {
+        throw new Error("Layanan autentikasi belum terhubung.");
+      }
+
+      const redirectTo =
+        typeof window !== "undefined"
+          ? `${window.location.origin}/reset-password`
+          : undefined;
+
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
+        email,
+        redirectTo ? { redirectTo } : undefined
+      );
+
+      if (resetErr) {
+        const msg = resetErr.message.toLowerCase();
+        if (
+          msg.includes("rate limit") ||
+          msg.includes("security purposes") ||
+          msg.includes("over_email_send_rate_limit")
+        ) {
+          throw new Error(
+            "Batas kirim email reset tercapai sementara. Tunggu sekitar 1 menit lalu coba lagi."
+          );
+        }
+        throw new Error(`Gagal mengirim link reset: ${resetErr.message}`);
+      }
+    },
+    []
+  );
+
+  const updateStudentPassword = useCallback(
+    async (newPassword: string): Promise<void> => {
+      if (!newPassword || newPassword.length < 6) {
+        throw new Error("Kata sandi baru minimal 6 karakter.");
+      }
+
+      const supabase = createClient();
+      if (!supabase) {
+        throw new Error("Layanan autentikasi belum terhubung.");
+      }
+
+      const { data, error: updateErr } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (updateErr || !data.user) {
+        throw new Error(
+          updateErr?.message ||
+            "Gagal memperbarui kata sandi. Tautan reset mungkin sudah kedaluwarsa."
+        );
+      }
+
+      const email = (data.user.email || "").toLowerCase();
+      if (email) {
+        window.sessionStorage.setItem(SESSION_STORAGE_MODE_KEY, "student");
+        setSession({
+          mode: "student",
+          email,
+          displayName: deriveDisplayName(email),
+          userId: data.user.id,
+          isDemoAccount: false,
+        });
+        setLoginModalReason(null);
+        await syncSupabaseFavorites(data.user.id, email);
+      }
+    },
+    [syncSupabaseFavorites]
+  );
+
   const signInDemoStudent = useCallback(
     (customEmail?: string) => {
       const cleanCustom = customEmail?.trim().toLowerCase();
@@ -572,6 +862,21 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
     [loadLocalFavorites, triggerWelcomeOnce]
   );
 
+  const redirectToLogin = useCallback(
+    (nextPath?: string, reason?: string, tab: "masuk" | "daftar" = "masuk") => {
+      setLoginModalReason(reason || null);
+      const params = new URLSearchParams();
+      if (tab === "daftar") params.set("tab", "daftar");
+      const targetNext = nextPath ?? pathname ?? "/";
+      if (targetNext && targetNext !== "/" && !targetNext.startsWith("/masuk")) {
+        params.set("next", targetNext);
+      }
+      const qs = params.toString();
+      router.push(qs ? `/masuk?${qs}` : "/masuk");
+    },
+    [pathname, router]
+  );
+
   const signOut = useCallback(async () => {
     const supabase = createClient();
     if (supabase) {
@@ -579,64 +884,69 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
     }
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(LOCAL_STORAGE_DEMO_USER_KEY);
+      window.localStorage.removeItem(LOCAL_STORAGE_COMPARE_KEY);
       window.sessionStorage.removeItem(SESSION_STORAGE_MODE_KEY);
       window.sessionStorage.removeItem(SESSION_STORAGE_WELCOME_KEY);
     }
     setSession({
-      mode: "unauthenticated",
+      mode: "guest",
       email: null,
       displayName: null,
       userId: null,
       isDemoAccount: false,
     });
     setFavoriteIds([]);
+    setCompareIds([]);
     setShowWelcome(false);
-  }, []);
-
-  const openLoginGate = useCallback((reason?: string) => {
-    if (reason) {
-      setLoginModalReason(reason);
-    } else {
-      // Returning straight to full-screen Login gate when clicking "Masuk"
-      if (typeof window !== "undefined") {
-        window.sessionStorage.removeItem(SESSION_STORAGE_MODE_KEY);
-      }
-      setSession({
-        mode: "unauthenticated",
-        email: null,
-        displayName: null,
-        userId: null,
-        isDemoAccount: false,
-      });
+    if (pathname?.startsWith("/favorit") || pathname?.startsWith("/bandingkan")) {
+      router.push("/");
     }
-  }, []);
+  }, [pathname, router]);
+
+  const openLoginGate = useCallback(
+    (reason?: string) => {
+      redirectToLogin(pathname || "/", reason, "masuk");
+    },
+    [pathname, redirectToLogin]
+  );
 
   const closeLoginModal = useCallback(() => {
     setLoginModalReason(null);
   }, []);
 
-  const toggleCompare = useCallback((roomId: string) => {
-    setCompareIds((prev) => {
-      let next: string[];
-      if (prev.includes(roomId)) {
-        next = prev.filter((id) => id !== roomId);
-      } else {
-        if (prev.length >= 3) {
-          toast.info("Maksimal 3 ruang dapat dibandingkan sekaligus.");
-          return prev;
-        }
-        next = [...prev, roomId];
+  const toggleCompare = useCallback(
+    (roomId: string) => {
+      if (session.mode !== "student") {
+        redirectToLogin(
+          pathname || "/bandingkan",
+          "Masuk dengan akun kampus untuk membandingkan ruang belajar."
+        );
+        return;
       }
 
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(
-          LOCAL_STORAGE_COMPARE_KEY,
-          JSON.stringify(next)
-        );
-      }
-      return next;
-    });
-  }, []);
+      setCompareIds((prev) => {
+        let next: string[];
+        if (prev.includes(roomId)) {
+          next = prev.filter((id) => id !== roomId);
+        } else {
+          if (prev.length >= 3) {
+            toast.info("Maksimal 3 ruang dapat dibandingkan sekaligus.");
+            return prev;
+          }
+          next = [...prev, roomId];
+        }
+
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem(
+            LOCAL_STORAGE_COMPARE_KEY,
+            JSON.stringify(next)
+          );
+        }
+        return next;
+      });
+    },
+    [pathname, redirectToLogin, session.mode]
+  );
 
   const clearCompare = useCallback(() => {
     setCompareIds([]);
@@ -680,8 +990,9 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
   const toggleFavorite = useCallback(
     async (room: Room) => {
       if (session.mode !== "student" || !session.email) {
-        setLoginModalReason(
-          "Masuk dengan email kampus untuk menyimpan ruang favorit."
+        redirectToLogin(
+          pathname || "/favorit",
+          "Masuk dengan akun kampus untuk menyimpan ruang favorit."
         );
         return;
       }
@@ -725,6 +1036,8 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
     },
     [
       favoriteIds,
+      pathname,
+      redirectToLogin,
       restoreFavorite,
       saveLocalFavorites,
       session.email,
@@ -752,8 +1065,15 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       enterGuestMode,
       sendCampusOtp,
       verifyCampusOtp,
+      signInWithEmailPassword,
+      registerWithEmailPassword,
+      verifyRegisterOtp,
+      resendRegisterOtp,
+      sendPasswordResetEmail,
+      updateStudentPassword,
       signInDemoStudent,
       signOut,
+      redirectToLogin,
       openLoginGate,
       closeLoginModal,
       dismissWelcome,
@@ -780,17 +1100,24 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       isRealtimeConnected,
       loginModalReason,
       openLoginGate,
+      redirectToLogin,
       refreshRooms,
+      registerWithEmailPassword,
+      resendRegisterOtp,
       rooms,
       sendCampusOtp,
+      sendPasswordResetEmail,
       session,
       showWelcome,
       signInDemoStudent,
+      signInWithEmailPassword,
       signOut,
       summary,
       toggleCompare,
       toggleFavorite,
+      updateStudentPassword,
       verifyCampusOtp,
+      verifyRegisterOtp,
     ]
   );
 

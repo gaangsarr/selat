@@ -94,17 +94,22 @@ body {
   overflow-x: clip;
 }
 
-/* Tactile iOS luminous primary button (DESIGN.md Section 1.2 + AA 4.62:1) */
+/* Tactile iOS luminous primary button (DESIGN.md Section 1.2 + AA >= 4.69:1) */
 .selat-btn-primary {
-  background: linear-gradient(180deg, #1388C8 0%, #0C7BB8 100%);
+  background: linear-gradient(180deg, #0D7AB6 0%, #09699E 100%);
   color: #FFFFFF;
   box-shadow:
-    0 8px 18px -6px rgba(12, 123, 184, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    0 4px 12px -3px rgba(12, 123, 184, 0.28),
+    0 1px 2px 0 rgba(12, 123, 184, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .selat-btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #0E79B4 0%, #0A699E 100%);
+  background: linear-gradient(180deg, #0B6FA6 0%, #085B89 100%);
+  box-shadow:
+    0 6px 14px -3px rgba(12, 123, 184, 0.34),
+    0 1px 2px 0 rgba(12, 123, 184, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 /* Milky frosted card surface (DESIGN.md Section 1.1) */
