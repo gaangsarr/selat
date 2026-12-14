@@ -4,7 +4,7 @@ import React, { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import { OccupancyBar, StatusBadge } from "@/components/status-badge";
 import { useSelat } from "@/context/selat-context";
 import { formatRoomFreshness } from "@/lib/status-engine";
@@ -38,19 +38,12 @@ export default function ComparePage() {
 
   return (
     <div className="selat-hero-gradient min-h-[420px] md:-mt-20 md:pt-20">
-      <div className="mx-auto max-w-[1280px] px-4 pt-5 sm:px-6 sm:pt-7">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link
-            href="/"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-2 text-sm font-semibold text-selat-link hover:bg-[#EBF6FD]"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            <span>Kembali ke Beranda</span>
-          </Link>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]">
-            Bandingkan ruang belajar
-          </h1>
+      <div className="mx-auto max-w-[1280px] px-4 pt-6 sm:px-6 sm:pt-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]">
+              Bandingkan ruang belajar
+            </h1>
           <p className="mt-1 text-sm font-medium text-selat-muted">
             Bandingkan sampai 3 ruang secara berdampingan sebelum berangkat.
           </p>

@@ -21,6 +21,46 @@ interface NavItem {
   badgeCount?: number;
 }
 
+function detectCampusFromEmail(
+  email: string | null
+): { fullName: string; shortName: string } | null {
+  if (!email) return null;
+  const domain = email.trim().toLowerCase().split("@")[1] || "";
+  if (!domain) return null;
+
+  if (domain === "ui.ac.id" || domain.endsWith(".ui.ac.id")) {
+    return { fullName: "Universitas Indonesia", shortName: "UI" };
+  }
+  if (domain === "itpln.ac.id" || domain.endsWith(".itpln.ac.id")) {
+    return { fullName: "Institut Teknologi PLN", shortName: "ITPLN" };
+  }
+  if (domain === "ipb.ac.id" || domain.endsWith(".ipb.ac.id")) {
+    return { fullName: "IPB University", shortName: "IPB" };
+  }
+  if (
+    domain === "itb.ac.id" ||
+    domain.endsWith(".itb.ac.id") ||
+    domain === "sbm-itb.id"
+  ) {
+    return { fullName: "Institut Teknologi Bandung", shortName: "ITB" };
+  }
+  if (domain === "ugm.ac.id" || domain.endsWith(".ugm.ac.id")) {
+    return { fullName: "Universitas Gadjah Mada", shortName: "UGM" };
+  }
+  if (domain === "its.ac.id" || domain.endsWith(".its.ac.id")) {
+    return { fullName: "Institut Teknologi Sepuluh Nopember", shortName: "ITS" };
+  }
+  if (domain.endsWith(".ac.id")) {
+    const parts = domain.replace(/\.ac\.id$/, "").split(".");
+    const root = parts[parts.length - 1] || "";
+    if (root) {
+      const upper = root.toUpperCase();
+      return { fullName: `Kampus ${upper}`, shortName: upper };
+    }
+  }
+  return null;
+}
+
 export function StudentNavbar() {
   const pathname = usePathname();
   const {
@@ -31,6 +71,7 @@ export function StudentNavbar() {
   } = useSelat();
 
   const isStudent = session.mode === "student";
+  const campusInfo = isStudent ? detectCampusFromEmail(session.email) : null;
 
   const navItems: NavItem[] = [
     {
@@ -85,9 +126,11 @@ export function StudentNavbar() {
               <span className="block text-base font-extrabold tracking-tight text-selat-navy">
                 SELAT
               </span>
-              <p className="text-xs font-medium text-selat-muted">
-                Universitas Indonesia
-              </p>
+              {campusInfo && (
+                <p className="text-xs font-medium text-selat-muted">
+                  {campusInfo.fullName}
+                </p>
+              )}
             </div>
           </Link>
 
@@ -194,9 +237,11 @@ export function StudentNavbar() {
               <span className="text-sm font-extrabold tracking-tight text-selat-navy">
                 SELAT
               </span>
-              <span className="rounded-full bg-[#E3F6EE] px-1.5 py-0.5 text-[10px] font-bold text-[#146343]">
-                UI
-              </span>
+              {campusInfo && (
+                <span className="rounded-full bg-[#E3F6EE] px-1.5 py-0.5 text-[10px] font-bold text-[#146343]">
+                  {campusInfo.shortName}
+                </span>
+              )}
             </div>
           </div>
         </Link>
