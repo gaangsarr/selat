@@ -116,8 +116,10 @@ interface SelatContextValue {
   toggleCompare: (roomId: string) => void;
   clearCompare: () => void;
   isInCompare: (roomId: string) => boolean;
+  canCompareRoom: (room: Room) => boolean;
   toggleFavorite: (room: Room) => Promise<void>;
   isFavorite: (roomId: string) => boolean;
+  canFavoriteRoom: (room: Room) => boolean;
 }
 
 const SelatContext = createContext<SelatContextValue | null>(null);
@@ -946,6 +948,27 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
     setLoginModalReason(null);
   }, []);
 
+  const isRoomInUserCampus = useCallback(
+    (room: Room) => {
+      if (session.mode !== "student" || !session.email) return false;
+      const roomCampus = campuses.find((c) => c.id === room.campus_id);
+      if (roomCampus) {
+        return doesEmailMatchCampusDomain(
+          session.email,
+          roomCampus.email_domain
+        );
+      }
+      if (userCampus) {
+        return room.campus_id === userCampus.id;
+      }
+      return false;
+    },
+    [campuses, session.email, session.mode, userCampus]
+  );
+
+  const canCompareRoom = isRoomInUserCampus;
+  const canFavoriteRoom = isRoomInUserCampus;
+
   const toggleCompare = useCallback(
     (roomId: string) => {
       if (session.mode !== "student") {
@@ -956,17 +979,31 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      setCompareIds((prev) => {
-        let next: string[];
-        if (prev.includes(roomId)) {
-          next = prev.filter((id) => id !== roomId);
-        } else {
-          if (prev.length >= 3) {
-            toast.info("Maksimal 3 ruang dapat dibandingkan sekaligus.");
-            return prev;
-          }
-          next = [...prev, roomId];
+      const alreadySelected = compareIds.includes(roomId);
+      if (!alreadySelected) {
+        const targetRoom = rooms.find((r) => r.id === roomId);
+        if (!targetRoom || !canCompareRoom(targetRoom)) {
+          toast.info(
+            userCampus
+              ? `Fitur bandingkan hanya tersedia untuk ruang di ${userCampus.name}.`
+              : "Kamu hanya bisa membandingkan ruang dari kampusmu sendiri."
+          );
+          return;
         }
+        const ownCampusSelectedCount = compareIds.filter((id) => {
+          const r = rooms.find((item) => item.id === id);
+          return r !== undefined && canCompareRoom(r);
+        }).length;
+        if (ownCampusSelectedCount >= 3) {
+          toast.info("Maksimal 3 ruang dapat dibandingkan sekaligus.");
+          return;
+        }
+      }
+
+      setCompareIds((prev) => {
+        const next = prev.includes(roomId)
+          ? prev.filter((id) => id !== roomId)
+          : [...prev, roomId];
 
         if (typeof window !== "undefined") {
           window.localStorage.setItem(
@@ -977,7 +1014,15 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
     },
-    [pathname, redirectToLogin, session.mode]
+    [
+      canCompareRoom,
+      compareIds,
+      pathname,
+      redirectToLogin,
+      rooms,
+      session.mode,
+      userCampus,
+    ]
   );
 
   const clearCompare = useCallback(() => {
@@ -1000,6 +1045,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
   const restoreFavorite = useCallback(
     async (room: Room) => {
       if (session.mode !== "student" || !session.email) return;
+      if (!canFavoriteRoom(room)) return;
 
       setFavoriteIds((prev) => {
         if (prev.includes(room.id)) return prev;
@@ -1016,7 +1062,13 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
         });
       }
     },
-    [saveLocalFavorites, session.email, session.mode, session.userId]
+    [
+      canFavoriteRoom,
+      saveLocalFavorites,
+      session.email,
+      session.mode,
+      session.userId,
+    ]
   );
 
   const toggleFavorite = useCallback(
@@ -1030,6 +1082,15 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       }
 
       const currentlySaved = favoriteIds.includes(room.id);
+      if (!currentlySaved && !canFavoriteRoom(room)) {
+        toast.info(
+          userCampus
+            ? `Fitur favorit hanya tersedia untuk ruang di ${userCampus.name}.`
+            : "Kamu hanya bisa memfavoritkan ruang dari kampusmu sendiri."
+        );
+        return;
+      }
+
       const nextIds = currentlySaved
         ? favoriteIds.filter((id) => id !== room.id)
         : [room.id, ...favoriteIds];
@@ -1046,10 +1107,20 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
             .eq("user_id", session.userId)
             .eq("room_id", room.id);
         } else {
-          await supabase.from("student_favorites").upsert({
-            user_id: session.userId,
-            room_id: room.id,
-          });
+          const { error: upsertErr } = await supabase
+            .from("student_favorites")
+            .upsert({
+              user_id: session.userId,
+              room_id: room.id,
+            });
+          if (upsertErr) {
+            setFavoriteIds(favoriteIds);
+            saveLocalFavorites(session.email, favoriteIds);
+            toast.error(
+              "Gagal menyimpan favorit. Pastikan ruang berasal dari kampusmu."
+            );
+            return;
+          }
         }
       }
 
@@ -1067,6 +1138,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [
+      canFavoriteRoom,
       favoriteIds,
       pathname,
       redirectToLogin,
@@ -1075,6 +1147,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       session.email,
       session.mode,
       session.userId,
+      userCampus,
     ]
   );
 
@@ -1114,11 +1187,15 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       toggleCompare,
       clearCompare,
       isInCompare,
+      canCompareRoom,
       toggleFavorite,
       isFavorite,
+      canFavoriteRoom,
     }),
     [
       campuses,
+      canCompareRoom,
+      canFavoriteRoom,
       clearCompare,
       closeLoginModal,
       compareIds,

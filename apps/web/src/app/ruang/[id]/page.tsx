@@ -15,9 +15,9 @@ import {
   Lock,
   LogIn,
   MapPin,
-  ShieldCheck,
   Sparkles,
   Users,
+  Wifi,
 } from "lucide-react";
 import { ReportConditionDialog } from "@/components/report-dialog";
 import {
@@ -46,8 +46,10 @@ export default function RoomDetailPage() {
     session,
     isFavorite,
     toggleFavorite,
+    canFavoriteRoom,
     isInCompare,
     toggleCompare,
+    canCompareRoom,
     openLoginGate,
     signOut,
   } = useSelat();
@@ -82,11 +84,11 @@ export default function RoomDetailPage() {
 
   if (isLoading || isCheckingGate) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 pt-6 sm:px-6">
+      <div className="mx-auto max-w-[1320px] px-4 pt-3 sm:px-6">
         <div className="h-5 w-44 animate-pulse rounded-lg bg-[#E4F0FA]" />
-        <div className="mt-5 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="selat-card h-[440px] animate-pulse rounded-3xl p-6" />
-          <div className="selat-card h-[440px] animate-pulse rounded-3xl p-6" />
+        <div className="mt-3 grid gap-4 lg:grid-cols-12">
+          <div className="selat-card h-[460px] animate-pulse rounded-3xl p-6 lg:col-span-6" />
+          <div className="selat-card h-[460px] animate-pulse rounded-3xl p-6 lg:col-span-6" />
         </div>
       </div>
     );
@@ -198,9 +200,14 @@ export default function RoomDetailPage() {
 
   const savedFav = isFavorite(room.id);
   const inCompare = isInCompare(room.id);
+  const isOtherCampusFavoriteLocked =
+    session.mode === "student" && !canFavoriteRoom(room) && !savedFav;
+  const isOtherCampusCompareLocked =
+    session.mode === "student" && !canCompareRoom(room) && !inCompare;
   const isClosed = room.status === "Tutup";
   const isStale = room.status === "Tidak Ada Data Terkini";
   const scheduleRows = formatScheduleBreakdown(room.opening_hours);
+  const otherScheduleRows = scheduleRows.filter((row) => !row.isTodayGroup);
 
   function handleOpenReport() {
     if (session.mode !== "student") {
@@ -213,7 +220,7 @@ export default function RoomDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 pt-5 sm:px-6 sm:pt-7">
+    <div className="mx-auto max-w-[1320px] px-4 pt-2 sm:px-6 sm:pt-3">
       {/* Breadcrumb Back Navigation */}
       <Link
         href={`/kampus/${room.campus_slug || "ui"}`}
@@ -223,116 +230,129 @@ export default function RoomDetailPage() {
         <span>Kembali ke daftar ruang {room.campus_name}</span>
       </Link>
 
-      <div className="mt-3 grid items-start gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+      <div className="mt-2.5 grid gap-4 lg:grid-cols-12 lg:items-stretch">
         {/* Left Column: Live Occupancy Card + Honest Forecasting Card */}
-        <div className="space-y-5">
+        <div className="flex flex-col gap-4 lg:col-span-6">
           <section
             aria-labelledby="detail-room-title"
-            className="selat-card rounded-3xl p-5 sm:p-7"
+            className="selat-card flex flex-1 flex-col justify-between rounded-3xl p-5 sm:p-6"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <span className="inline-block rounded-lg bg-[#EBF6FD] px-2.5 py-1 text-xs font-bold text-[#0A699E]">
-                  {room.faculty_name}
-                </span>
-                <h1
-                  id="detail-room-title"
-                  className="mt-2 text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]"
-                >
-                  {room.name}
-                </h1>
-                <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-selat-muted">
-                  <MapPin className="h-4 w-4 shrink-0 text-selat-subtle" aria-hidden />
-                  <span>{room.building_location}</span>
-                </p>
+            <div>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="inline-block rounded-lg bg-[#EBF6FD] px-2.5 py-1 text-xs font-bold text-[#0A699E]">
+                    {room.faculty_name}
+                  </span>
+                  <h1
+                    id="detail-room-title"
+                    className="mt-2 text-2xl leading-tight font-extrabold tracking-tight text-selat-navy sm:text-[26px]"
+                  >
+                    {room.name}
+                  </h1>
+                  <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-selat-muted">
+                    <MapPin
+                      className="h-4 w-4 shrink-0 text-selat-subtle"
+                      aria-hidden
+                    />
+                    <span>{room.building_location}</span>
+                  </p>
+                </div>
+
+                <StatusBadge status={room.status} />
               </div>
 
-              <StatusBadge status={room.status} />
-            </div>
+              {/* Big Occupancy Reading */}
+              <div className="mt-4 rounded-2xl border border-[#DCEEFB] bg-[#F7FBFE] p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    {isClosed ? (
+                      <p className="text-2xl font-extrabold text-selat-muted sm:text-[28px]">
+                        Sedang tutup
+                      </p>
+                    ) : isStale || room.occupancy_count === null ? (
+                      <p className="text-2xl font-extrabold text-selat-muted sm:text-[28px]">
+                        --{" "}
+                        <span className="text-sm font-semibold text-selat-subtle sm:text-base">
+                          dari {room.capacity} kapasitas
+                        </span>
+                      </p>
+                    ) : (
+                      <p className="text-3xl font-extrabold tracking-tight text-selat-navy sm:text-[34px]">
+                        {room.occupancy_count} orang{" "}
+                        <span className="text-base font-semibold text-selat-muted">
+                          dari {room.capacity}
+                        </span>
+                      </p>
+                    )}
+                  </div>
 
-            {/* Big Occupancy Reading */}
-            <div className="mt-6 rounded-2xl border border-[#DCEEFB] bg-[#F7FBFE] p-4 sm:p-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  {isClosed ? (
-                    <p className="text-2xl font-extrabold text-selat-muted sm:text-3xl">
-                      Sedang tutup
-                    </p>
-                  ) : isStale || room.occupancy_count === null ? (
-                    <p className="text-2xl font-extrabold text-selat-muted sm:text-3xl">
-                      --{" "}
-                      <span className="text-base font-semibold text-selat-subtle">
-                        dari {room.capacity} kapasitas
-                      </span>
-                    </p>
-                  ) : (
-                    <p className="text-3xl font-extrabold tracking-tight text-selat-navy sm:text-4xl">
-                      {room.occupancy_count} orang{" "}
-                      <span className="text-base font-semibold text-selat-muted sm:text-lg">
-                        dari {room.capacity}
-                      </span>
-                    </p>
-                  )}
+                  <span className="text-xs font-semibold text-selat-subtle">
+                    {formatRoomFreshness(room)}
+                  </span>
                 </div>
 
-                <span className="text-xs font-semibold text-selat-subtle">
-                  {formatRoomFreshness(room)}
-                </span>
+                <OccupancyBar
+                  status={room.status}
+                  occupancyPct={room.occupancy_pct}
+                  className="mt-3 h-2.5"
+                />
+
+                <SegmentedOccupancyMeter
+                  status={room.status}
+                  className="mt-2"
+                />
+
+                {/* 3 Stat Tiles */}
+                <dl className="mt-3.5 grid grid-cols-3 gap-2.5 border-t border-[#E1F0FC] pt-3">
+                  <div>
+                    <dt className="text-xs font-medium text-selat-subtle">
+                      Terisi
+                    </dt>
+                    <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
+                      {room.occupancy_pct !== null
+                        ? `${room.occupancy_pct}%`
+                        : "--"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium text-selat-subtle">
+                      Diperbarui
+                    </dt>
+                    <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
+                      {formatWibTime(room.last_captured_at)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium text-selat-subtle">
+                      Sumber
+                    </dt>
+                    <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
+                      Edge Agent
+                    </dd>
+                  </div>
+                </dl>
               </div>
-
-              <OccupancyBar
-                status={room.status}
-                occupancyPct={room.occupancy_pct}
-                className="mt-3.5 h-2.5"
-              />
-
-              <SegmentedOccupancyMeter
-                status={room.status}
-                className="mt-2"
-              />
-
-              {/* 3 Stat Tiles matching DT-03 */}
-              <dl className="mt-4 grid grid-cols-3 gap-2.5 border-t border-[#E1F0FC] pt-4">
-                <div>
-                  <dt className="text-xs font-medium text-selat-subtle">
-                    Terisi
-                  </dt>
-                  <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
-                    {room.occupancy_pct !== null
-                      ? `${room.occupancy_pct}%`
-                      : "--"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-medium text-selat-subtle">
-                    Diperbarui
-                  </dt>
-                  <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
-                    {formatWibTime(room.last_captured_at)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-medium text-selat-subtle">
-                    Sumber
-                  </dt>
-                  <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
-                    Edge Agent
-                  </dd>
-                </div>
-              </dl>
             </div>
 
             {/* Primary Actions: Favorite & Compare */}
-            <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
                 type="button"
+                disabled={isOtherCampusFavoriteLocked}
                 onClick={() => void toggleFavorite(room)}
                 aria-pressed={savedFav}
+                title={
+                  isOtherCampusFavoriteLocked
+                    ? "Kamu hanya bisa memfavoritkan ruang dari kampusmu sendiri."
+                    : undefined
+                }
                 className={cn(
-                  "inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors",
-                  savedFav
-                    ? "border-[#0C7BB8] bg-[#DDF3FD] text-[#0A699E]"
-                    : "border-selat-border bg-white text-selat-navy hover:bg-[#F1F8FD]"
+                  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors",
+                  isOtherCampusFavoriteLocked
+                    ? "cursor-not-allowed border-selat-border/70 bg-[#F7FBFE] text-selat-subtle"
+                    : savedFav
+                      ? "cursor-pointer border-[#0C7BB8] bg-[#DDF3FD] text-[#0A699E]"
+                      : "cursor-pointer border-selat-border bg-white text-selat-navy hover:bg-[#F1F8FD]"
                 )}
               >
                 <Bookmark
@@ -340,19 +360,31 @@ export default function RoomDetailPage() {
                   aria-hidden
                 />
                 <span>
-                  {savedFav ? "Tersimpan di Favorit" : "Simpan ke Favorit"}
+                  {isOtherCampusFavoriteLocked
+                    ? "Favorit khusus kampus ini"
+                    : savedFav
+                      ? "Tersimpan di Favorit"
+                      : "Simpan ke Favorit"}
                 </span>
               </button>
 
               <button
                 type="button"
+                disabled={isOtherCampusCompareLocked}
                 onClick={() => toggleCompare(room.id)}
                 aria-pressed={inCompare}
+                title={
+                  isOtherCampusCompareLocked
+                    ? "Kamu hanya bisa membandingkan ruang dari kampusmu sendiri."
+                    : undefined
+                }
                 className={cn(
-                  "inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all",
-                  inCompare
-                    ? "border-[#0C7BB8] bg-[#0C7BB8] text-white"
-                    : "selat-btn-primary border-transparent"
+                  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all",
+                  isOtherCampusCompareLocked
+                    ? "cursor-not-allowed border-selat-border/70 bg-[#F7FBFE] text-selat-subtle"
+                    : inCompare
+                      ? "cursor-pointer border-[#0C7BB8] bg-[#0C7BB8] text-white"
+                      : "selat-btn-primary cursor-pointer border-transparent"
                 )}
               >
                 {inCompare ? (
@@ -361,150 +393,163 @@ export default function RoomDetailPage() {
                   <Columns2 className="h-4 w-4" aria-hidden />
                 )}
                 <span>
-                  {inCompare
-                    ? "Sudah di Bandingkan"
-                    : "Tambahkan ke Bandingkan"}
+                  {isOtherCampusCompareLocked
+                    ? "Bandingkan khusus kampus ini"
+                    : inCompare
+                      ? "Sudah di Bandingkan"
+                      : "Tambahkan ke Bandingkan"}
                 </span>
               </button>
             </div>
           </section>
 
-          {/* Honest Future Scope Card: Perkiraan jam sepi (Verbatim Figma DT-03) */}
+          {/* Honest Future Scope Card: Perkiraan jam sepi */}
           <section
             aria-label="Perkiraan jam sepi"
-            className="rounded-3xl border border-dashed border-[#9BCBEB] bg-white/75 p-5 sm:p-6"
+            className="rounded-3xl border border-dashed border-[#9BCBEB] bg-white/75 px-5 py-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[#0C7BB8]" aria-hidden />
-                <h2 className="text-base font-extrabold text-selat-navy">
+                <h2 className="text-sm font-extrabold text-selat-navy sm:text-base">
                   Perkiraan jam sepi
                 </h2>
               </div>
-              <span className="rounded-full border border-[#F7DC9C] bg-[#FFF4D6] px-3 py-0.5 text-xs font-bold text-[#7A4E00]">
-                Pengembangan lanjutan
+              <span className="rounded-full border border-[#F7DC9C] bg-[#FFF4D6] px-2.5 py-0.5 text-[11px] font-bold text-[#7A4E00]">
+                Fitur Premium
               </span>
             </div>
-            <p className="mt-2 text-sm leading-relaxed font-medium text-selat-muted">
+            <p className="mt-1.5 text-xs leading-relaxed font-medium text-selat-muted sm:text-[13px]">
               Akan tersedia setelah data okupansi ruang ini cukup terkumpul.
-              Untuk sekarang Selat hanya menampilkan kondisi terkini.
+              Untuk sekarang SELAT hanya menampilkan kondisi terkini.
             </p>
           </section>
         </div>
 
-        {/* Right Column: Schedule, Access Rules, Facilities, Privacy & Report */}
-        <div className="selat-card space-y-6 rounded-3xl p-5 sm:p-7">
-          {/* Jam Buka */}
+        {/* Right Column: Schedule, Access Rules, Facilities & Report */}
+        <div className="selat-card flex flex-col justify-between gap-4 rounded-3xl p-5 sm:p-6 lg:col-span-6">
           <div>
-            <div className="flex items-center gap-2 text-sm font-extrabold text-selat-navy">
-              <Clock className="h-4 w-4 text-[#0C7BB8]" aria-hidden />
-              <h2>Jam buka hari ini</h2>
-            </div>
-            <p className="mt-1 text-lg font-extrabold text-selat-navy">
-              {room.today_hours_label || "08.00 - 20.00"}
-            </p>
+            {/* Jam Buka */}
+            <div className="flex items-start gap-3.5 pb-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E2F4FD] text-[#0C7BB8]">
+                <Clock className="h-5 w-5" aria-hidden />
+              </div>
 
-            <div className="mt-3 space-y-1.5 rounded-2xl bg-[#F7FBFE] p-3.5">
-              {scheduleRows.map((row) => (
-                <div
-                  key={row.dayLabel}
-                  className={cn(
-                    "flex items-center justify-between rounded-lg px-2 py-1 text-xs",
-                    row.isTodayGroup
-                      ? "bg-[#EBF6FD] font-bold text-[#0A699E]"
-                      : "font-medium text-selat-muted"
-                  )}
-                >
-                  <span>{row.dayLabel}</span>
-                  <span>{row.hoursLabel}</span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-xs font-medium text-selat-subtle">
+                  Jam buka hari ini
+                </h2>
+                <p className="mt-0.5 text-xl font-extrabold tracking-tight text-selat-navy">
+                  {room.today_hours_label || "08.00 - 20.00"}
+                </p>
+
+                <div className="mt-2.5 space-y-1.5">
+                  {otherScheduleRows.map((row) => (
+                    <div
+                      key={row.dayLabel}
+                      className="flex items-center justify-between gap-4 text-xs"
+                    >
+                      <span className="font-medium text-selat-muted">
+                        {row.dayLabel === "Minggu"
+                          ? "Minggu dan libur"
+                          : row.dayLabel}
+                      </span>
+                      <span className="shrink-0 font-semibold text-selat-navy">
+                        {row.hoursLabel}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
+            </div>
+
+            {/* Siapa yang boleh masuk */}
+            <div className="flex items-start gap-3.5 border-t border-[#DDF0FC] py-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E2F4FD] text-[#0C7BB8]">
+                <Users className="h-5 w-5" aria-hidden />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <h2 className="text-xs font-medium text-selat-subtle">
+                  Siapa yang boleh masuk
+                </h2>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {room.allowed_roles.map((role) => (
+                    <span
+                      key={role}
+                      className="rounded-full border border-[#BFE6FA] bg-white px-3 py-1 text-xs font-semibold text-selat-navy"
+                    >
+                      {role}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Cara masuk */}
+            <div className="flex items-start gap-3.5 border-t border-[#DDF0FC] py-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E2F4FD] text-[#0C7BB8]">
+                <DoorOpen className="h-5 w-5" aria-hidden />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <h2 className="text-xs font-medium text-selat-subtle">
+                  Cara masuk
+                </h2>
+                <p className="mt-1 text-sm font-bold text-selat-navy">
+                  {room.access_method}
+                </p>
+                {room.access_note && (
+                  <p className="mt-0.5 text-xs leading-relaxed font-medium text-selat-muted">
+                    {room.access_note}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Fasilitas */}
+            <div className="flex items-start gap-3.5 border-t border-[#DDF0FC] pt-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E2F4FD] text-[#0C7BB8]">
+                <Wifi className="h-5 w-5" aria-hidden />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <h2 className="text-xs font-medium text-selat-subtle">
+                  Fasilitas
+                </h2>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {room.facilities.length > 0 ? (
+                    room.facilities.map((fac) => (
+                      <span
+                        key={fac}
+                        className="rounded-full border border-[#BFE6FA] bg-white px-3 py-1 text-xs font-semibold text-selat-navy"
+                      >
+                        {fac}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-xs font-medium text-selat-muted">
+                      Belum ada daftar fasilitas tercatat.
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Siapa yang boleh masuk */}
-          <div className="border-t border-[#EBF3FA] pt-5">
-            <div className="flex items-center gap-2 text-sm font-extrabold text-selat-navy">
-              <Users className="h-4 w-4 text-[#0C7BB8]" aria-hidden />
-              <h2>Siapa yang boleh masuk</h2>
-            </div>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {room.allowed_roles.map((role) => (
-                <span
-                  key={role}
-                  className="rounded-xl border border-[#BFE6FA] bg-[#F1F8FD] px-3 py-1 text-xs font-bold text-selat-navy"
-                >
-                  {role}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* Cara masuk */}
-          <div className="border-t border-[#EBF3FA] pt-5">
-            <div className="flex items-center gap-2 text-sm font-extrabold text-selat-navy">
-              <DoorOpen className="h-4 w-4 text-[#0C7BB8]" aria-hidden />
-              <h2>Cara masuk</h2>
-            </div>
-            <p className="mt-1.5 text-sm font-bold text-selat-navy">
-              {room.access_method}
-            </p>
-            {room.access_note && (
-              <p className="mt-1 text-xs font-medium text-selat-muted">
-                {room.access_note}
-              </p>
-            )}
-          </div>
-
-          {/* Fasilitas */}
-          <div className="border-t border-[#EBF3FA] pt-5">
-            <h2 className="text-sm font-extrabold text-selat-navy">
-              Fasilitas ruang
-            </h2>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {room.facilities.length > 0 ? (
-                room.facilities.map((fac) => (
-                  <span
-                    key={fac}
-                    className="rounded-xl bg-[#F1F8FD] px-3 py-1.5 text-xs font-semibold text-selat-navy"
-                  >
-                    {fac}
-                  </span>
-                ))
-              ) : (
-                <span className="text-xs font-medium text-selat-muted">
-                  Belum ada daftar fasilitas tercatat.
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Privacy Guarantee + Report Action */}
-          <div className="border-t border-[#EBF3FA] pt-5">
-            <div className="flex items-start gap-2.5 rounded-2xl bg-[#F1F8FD] p-3.5 text-xs font-medium text-selat-muted">
-              <ShieldCheck
-                className="mt-0.5 h-4 w-4 shrink-0 text-[#146343]"
-                aria-hidden
-              />
-              <p>
-                Kamera hanya menghitung orang di perangkat lokal kampus. Gambar
-                langsung dihapus dan tidak pernah dikirim ke server.
-              </p>
-            </div>
-
-            <div className="mt-4 flex items-center justify-between">
-              <span className="text-xs font-medium text-selat-subtle">
-                Kondisi di lapangan berbeda?
-              </span>
-              <button
-                type="button"
-                onClick={handleOpenReport}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-selat-link underline underline-offset-4 transition-colors hover:bg-[#EBF6FD] hover:text-selat-action-hover"
-              >
-                <Flag className="h-3.5 w-3.5" aria-hidden />
-                <span>Laporkan kondisi ruang</span>
-              </button>
-            </div>
+          {/* Report Action */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DDF0FC] pt-3">
+            <span className="text-xs font-medium text-selat-subtle">
+              Kondisi di lapangan berbeda?
+            </span>
+            <button
+              type="button"
+              onClick={handleOpenReport}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-selat-link underline underline-offset-4 transition-colors hover:bg-[#EBF6FD] hover:text-selat-action-hover"
+            >
+              <Flag className="h-3.5 w-3.5" aria-hidden />
+              <span>Laporkan kondisi ruang</span>
+            </button>
           </div>
         </div>
       </div>

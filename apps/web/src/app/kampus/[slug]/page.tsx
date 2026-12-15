@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -8,7 +8,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   Building2,
-  CheckCircle2,
+  Check,
+  ChevronDown,
   Lock,
   LogIn,
   RefreshCw,
@@ -18,22 +19,12 @@ import {
   X,
 } from "lucide-react";
 import { RoomCard } from "@/components/room-card";
-import { ROOM_STATUS_CONFIG } from "@/components/status-badge";
 import { useSelat } from "@/context/selat-context";
 import { computeRoomsSummary } from "@/lib/status-engine";
 import { doesEmailMatchCampusDomain, type RoomStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type StatusBucket = "all" | "quiet" | "busy" | "inactive" | RoomStatus;
-
-const LEGEND_STATUSES: RoomStatus[] = [
-  "Kosong",
-  "Sepi",
-  "Ramai",
-  "Penuh",
-  "Tidak Ada Data Terkini",
-  "Tutup",
-];
 
 function CampusPortalContent() {
   const params = useParams<{ slug: string }>();
@@ -58,8 +49,33 @@ function CampusPortalContent() {
   const [appliedQuery, setAppliedQuery] = useState<string>("");
   const [selectedFaculty, setSelectedFaculty] = useState<string>(initialFaculty);
   const [selectedStatus, setSelectedStatus] = useState<StatusBucket>("all");
+  const [facultyMenuOpen, setFacultyMenuOpen] = useState<boolean>(false);
 
   const listSectionRef = useRef<HTMLElement | null>(null);
+  const facultyDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!facultyMenuOpen) return;
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        facultyDropdownRef.current &&
+        !facultyDropdownRef.current.contains(event.target as Node)
+      ) {
+        setFacultyMenuOpen(false);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setFacultyMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [facultyMenuOpen]);
 
   const campus = useMemo(
     () => campuses.find((c) => c.slug.toLowerCase() === campusSlug) ?? null,
@@ -188,8 +204,8 @@ function CampusPortalContent() {
 
   if (isLoading && !campus) {
     return (
-      <div className="selat-hero-gradient min-h-[60vh] md:-mt-20 md:pt-20">
-        <div className="mx-auto max-w-[1320px] px-4 pt-8 sm:px-6">
+      <div className="selat-hero-gradient min-h-[60vh] pt-16 md:pt-24">
+        <div className="mx-auto max-w-[1320px] px-4 pt-6 sm:px-6">
           <div className="h-7 w-64 animate-pulse rounded-xl bg-white/80" />
           <div className="mt-4 h-14 w-full animate-pulse rounded-2xl bg-white/80" />
           <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -271,65 +287,19 @@ function CampusPortalContent() {
     <div>
       {/* Sky Header Band + Campus Context + Search Bar */}
       <div className="selat-hero-gradient pt-16 md:pt-24">
-        <div className="mx-auto max-w-[1320px] px-4 pt-4 pb-6 sm:px-6 sm:pt-5">
-          {/* Top Breadcrumb + Quick Campus Switcher */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link
-              href="/"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-selat-link transition-colors hover:bg-white/70 hover:text-selat-action-hover"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Ganti kampus</span>
-            </Link>
-
-            {campuses.length > 1 && (
-              <div
-                className="flex flex-wrap items-center gap-1.5"
-                aria-label="Pindah cepat ke kampus lain"
-              >
-                {campuses.map((c) => {
-                  const active = c.id === campus.id;
-                  return (
-                    <Link
-                      key={c.id}
-                      href={`/kampus/${c.slug}`}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "inline-flex min-h-[40px] items-center rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors",
-                        active
-                          ? "border-[#0C7BB8] bg-[#0C7BB8] text-white"
-                          : "border-selat-border bg-white/85 text-selat-navy hover:border-selat-border-strong hover:bg-white"
-                      )}
-                    >
-                      {c.name}
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Campus Title & Verification Status */}
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mx-auto max-w-[1320px] px-4 pt-5 pb-6 sm:px-6 sm:pt-6">
+          {/* Campus Title */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-3xl">
                 {campus.name}
               </h1>
               <p className="mt-1 text-sm font-medium text-selat-muted">
-                {campusFaculties.length} fakultas dan unit terdaftar · Domain
-                resmi{" "}
-                <span className="font-mono font-semibold text-selat-navy">
-                  @{campus.email_domain}
-                </span>
+                {campusFaculties.length} fakultas dan unit terdaftar
               </p>
             </div>
 
-            {isVerifiedForCampus ? (
-              <div className="inline-flex items-center gap-2 self-start rounded-xl border border-[#B8E8D4] bg-[#E3F6EE] px-3.5 py-2 text-xs font-bold text-[#146343] sm:self-auto">
-                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Terverifikasi @{campus.email_domain}</span>
-              </div>
-            ) : lockedFaculties.length > 0 ? (
+            {!isVerifiedForCampus && lockedFaculties.length > 0 && (
               <Link
                 href={loginHref}
                 className="inline-flex min-h-[44px] items-center gap-2 self-start rounded-xl border border-[#B4E1FA] bg-white px-4 py-2 text-xs font-bold text-[#0A699E] shadow-2xs transition-colors hover:bg-[#EBF6FD] sm:self-auto"
@@ -339,60 +309,15 @@ function CampusPortalContent() {
                   {lockedFaculties.length} unit privat · Masuk @{campus.email_domain}
                 </span>
               </Link>
-            ) : null}
+            )}
           </div>
 
-          {/* Floating Search Pill & 3-Column Summary Strip (shown when there are visible rooms) */}
+          {/* 3-Column Summary Strip (shown when there are visible rooms) */}
           {!allFacultiesLocked && (
-            <>
-              <form
-                onSubmit={handleSearchSubmit}
-                role="search"
-                aria-label={`Cari ruang belajar di ${campus.name}`}
-                className="selat-card mt-5 flex items-center gap-2 rounded-2xl p-2 transition-[border-color,box-shadow] focus-within:border-[#0C7BB8] focus-within:ring-2 focus-within:ring-[#0C7BB8]/25 sm:p-2.5"
-              >
-                <div className="relative flex flex-1 items-center">
-                  <Search
-                    className="pointer-events-none ml-3 h-5 w-5 shrink-0 text-selat-subtle"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    value={searchInput}
-                    onChange={(e) => {
-                      setSearchInput(e.target.value);
-                      if (!e.target.value.trim()) setAppliedQuery("");
-                    }}
-                    placeholder={`Cari ruang, gedung, atau fasilitas di ${campus.name}`}
-                    aria-label={`Cari ruang, gedung, atau fasilitas di ${campus.name}`}
-                    className="min-h-[44px] w-full bg-transparent px-3 text-base font-medium text-selat-navy placeholder:text-selat-subtle/80 focus:outline-none focus-visible:!outline-none"
-                  />
-                  {searchInput && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchInput("");
-                        setAppliedQuery("");
-                      }}
-                      aria-label="Bersihkan kata pencarian"
-                      className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-selat-subtle hover:bg-selat-input hover:text-selat-navy"
-                    >
-                      <X className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-                <button
-                  type="submit"
-                  className="selat-btn-primary inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold"
-                >
-                  Cari
-                </button>
-              </form>
-
-              <div
-                className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3"
-                aria-label={`Ringkasan ketersediaan ruang ${campus.name}`}
-              >
+            <div
+              className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+              aria-label={`Ringkasan ketersediaan ruang ${campus.name}`}
+            >
                 <button
                   type="button"
                   onClick={() =>
@@ -412,11 +337,11 @@ function CampusPortalContent() {
                     className="h-3 w-3 shrink-0 rounded-full bg-[#1F8A5C]"
                     aria-hidden="true"
                   />
-                  <span className="text-sm font-semibold text-selat-navy">
-                    <strong className="font-extrabold">
+                  <span className="flex items-baseline gap-2 text-sm font-semibold text-selat-navy">
+                    <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
                       {campusSummary.sepi_atau_kosong}
-                    </strong>{" "}
-                    ruang sepi atau kosong
+                    </strong>
+                    <span>ruang sepi atau kosong</span>
                   </span>
                 </button>
 
@@ -439,11 +364,11 @@ function CampusPortalContent() {
                     className="h-3 w-3 shrink-0 rounded-full bg-[#D98600]"
                     aria-hidden="true"
                   />
-                  <span className="text-sm font-semibold text-selat-navy">
-                    <strong className="font-extrabold">
+                  <span className="flex items-baseline gap-2 text-sm font-semibold text-selat-navy">
+                    <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
                       {campusSummary.ramai_atau_penuh}
-                    </strong>{" "}
-                    ruang ramai atau penuh
+                    </strong>
+                    <span>ruang ramai atau penuh</span>
                   </span>
                 </button>
 
@@ -466,15 +391,14 @@ function CampusPortalContent() {
                     className="h-3 w-3 shrink-0 rounded-full bg-[#64748B]"
                     aria-hidden="true"
                   />
-                  <span className="text-sm font-semibold text-selat-navy">
-                    <strong className="font-extrabold">
+                  <span className="flex items-baseline gap-2 text-sm font-semibold text-selat-navy">
+                    <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
                       {campusSummary.tutup_atau_tanpa_data}
-                    </strong>{" "}
-                    tutup atau tanpa data terkini
+                    </strong>
+                    <span>tutup atau tanpa data terkini</span>
                   </span>
                 </button>
-              </div>
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -607,9 +531,9 @@ function CampusPortalContent() {
               </div>
             )}
 
-            {/* Filter Bar: Title + Faculty Selector + Status Chips */}
+            {/* Filter Bar: Title + Compact Search + Faculty Selector */}
             <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <h2
                   id="heading-daftar-ruang"
                   className="text-lg font-extrabold tracking-tight text-selat-navy sm:text-xl"
@@ -631,68 +555,158 @@ function CampusPortalContent() {
                     </button>
                   )}
 
-                  <div className="relative flex shrink-0 items-center">
-                    <Building2
-                      className="pointer-events-none absolute left-3.5 h-4 w-4 text-selat-muted"
+                  <form
+                    onSubmit={handleSearchSubmit}
+                    role="search"
+                    aria-label={`Cari ruang belajar di ${campus.name}`}
+                    className="flex min-h-[44px] w-full flex-1 items-center rounded-xl border border-selat-border bg-white shadow-2xs transition-[border-color,box-shadow] focus-within:border-[#0C7BB8] focus-within:ring-2 focus-within:ring-[#0C7BB8]/20 hover:border-[#8CC9EE] sm:w-[250px] sm:flex-none lg:w-[270px]"
+                  >
+                    <Search
+                      className="pointer-events-none ml-3 h-4 w-4 shrink-0 text-selat-muted"
                       aria-hidden="true"
                     />
-                    <select
-                      aria-label="Filter berdasarkan fakultas atau unit"
-                      value={selectedFaculty}
-                      onChange={(e) => setSelectedFaculty(e.target.value)}
-                      className="min-h-[44px] max-w-[260px] cursor-pointer rounded-xl border border-selat-border bg-white pr-9 pl-9 text-sm font-semibold text-selat-navy shadow-2xs hover:border-selat-border-strong"
-                    >
-                      <option value="all">
-                        Semua fakultas ({campusFaculties.length})
-                      </option>
-                      {campusFaculties.map((fac) => {
-                        const isLocked = lockedFacultySlugSet.has(fac.slug);
-                        return (
-                          <option key={fac.id} value={fac.slug}>
-                            {fac.short_name}
-                            {isLocked ? " (Privat)" : ""}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-                </div>
-              </div>
+                    <input
+                      type="search"
+                      value={searchInput}
+                      onChange={(e) => {
+                        setSearchInput(e.target.value);
+                        if (!e.target.value.trim()) setAppliedQuery("");
+                      }}
+                      placeholder="Cari ruang atau gedung..."
+                      aria-label={`Cari ruang, gedung, atau fasilitas di ${campus.name}`}
+                      className="min-h-[42px] w-full bg-transparent px-2.5 text-sm font-medium text-selat-navy placeholder:text-selat-subtle/80 focus:outline-none focus-visible:!outline-none"
+                    />
+                    {searchInput && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchInput("");
+                          setAppliedQuery("");
+                        }}
+                        aria-label="Bersihkan kata pencarian"
+                        className="mr-1 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-selat-subtle hover:bg-[#EEF7FD] hover:text-selat-navy"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </form>
 
-              <div
-                className="flex flex-wrap items-center gap-1.5"
-                aria-label="Keterangan dan filter status ruang"
-              >
-                {LEGEND_STATUSES.map((st) => {
-                  const cfg = ROOM_STATUS_CONFIG[st];
-                  const active = selectedStatus === st;
-                  return (
+                  <div
+                    ref={facultyDropdownRef}
+                    className="relative w-full shrink-0 sm:w-auto"
+                  >
                     <button
-                      key={st}
                       type="button"
-                      onClick={() =>
-                        setSelectedStatus((prev) => (prev === st ? "all" : st))
-                      }
-                      aria-pressed={active}
+                      aria-label="Filter berdasarkan fakultas atau unit"
+                      aria-haspopup="listbox"
+                      aria-expanded={facultyMenuOpen}
+                      onClick={() => setFacultyMenuOpen((prev) => !prev)}
                       className={cn(
-                        "inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all",
-                        active
-                          ? `${cfg.bgClass} ${cfg.fgClass} ${cfg.borderClass} ring-1 ring-current`
-                          : "border-selat-border/80 bg-white text-selat-muted hover:border-selat-border-strong hover:text-selat-navy"
+                        "inline-flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border bg-white px-3.5 text-sm font-semibold text-selat-navy shadow-2xs transition-all sm:w-auto sm:min-w-[205px] sm:max-w-[260px]",
+                        facultyMenuOpen
+                          ? "border-[#0C7BB8] ring-2 ring-[#0C7BB8]/20"
+                          : "border-selat-border hover:border-[#8CC9EE]"
                       )}
                     >
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: cfg.dotColor }}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Building2
+                          className="h-4 w-4 shrink-0 text-selat-muted"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">
+                          {selectedFaculty === "all"
+                            ? `Semua fakultas (${campusFaculties.length})`
+                            : campusFaculties.find(
+                                (f) => f.slug === selectedFaculty
+                              )?.short_name || selectedFaculty}
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "h-4 w-4 shrink-0 text-selat-muted transition-transform duration-200",
+                          facultyMenuOpen && "rotate-180 text-[#0A699E]"
+                        )}
                         aria-hidden="true"
                       />
-                      <span>{cfg.label}</span>
-                      <span className="text-[11px] opacity-80">
-                        {cfg.shortLegend}
-                      </span>
                     </button>
-                  );
-                })}
+
+                    {facultyMenuOpen && (
+                      <div
+                        role="listbox"
+                        aria-label="Pilih fakultas atau unit"
+                        className="absolute left-0 z-30 mt-2 max-h-72 w-full min-w-[240px] overflow-y-auto rounded-2xl border border-[#CBE4F8] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(10,105,158,0.22),0_4px_12px_rgba(30,43,79,0.06)] sm:right-0 sm:left-auto"
+                      >
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={selectedFaculty === "all"}
+                          onClick={() => {
+                            setSelectedFaculty("all");
+                            setFacultyMenuOpen(false);
+                          }}
+                          className={cn(
+                            "flex min-h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors",
+                            selectedFaculty === "all"
+                              ? "bg-[#DDF3FD] text-[#0A699E]"
+                              : "text-selat-navy hover:bg-[#EEF7FD]"
+                          )}
+                        >
+                          <span className="truncate">
+                            Semua fakultas ({campusFaculties.length})
+                          </span>
+                          {selectedFaculty === "all" && (
+                            <Check
+                              className="h-4 w-4 shrink-0 text-[#0A699E]"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+
+                        {campusFaculties.map((fac) => {
+                          const isSelected = selectedFaculty === fac.slug;
+                          const isLocked = lockedFacultySlugSet.has(fac.slug);
+                          return (
+                            <button
+                              key={fac.id}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => {
+                                setSelectedFaculty(fac.slug);
+                                setFacultyMenuOpen(false);
+                              }}
+                              className={cn(
+                                "flex min-h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors",
+                                isSelected
+                                  ? "bg-[#DDF3FD] text-[#0A699E]"
+                                  : "text-selat-navy hover:bg-[#EEF7FD]"
+                              )}
+                            >
+                              <span className="truncate">{fac.short_name}</span>
+                              <span className="flex shrink-0 items-center gap-1.5">
+                                {isLocked && (
+                                  <span className="inline-flex items-center gap-1 rounded-md bg-[#EEF7FD] px-1.5 py-0.5 text-[11px] font-semibold text-[#0A699E]">
+                                    <Lock
+                                      className="h-3 w-3"
+                                      aria-hidden="true"
+                                    />
+                                    Privat
+                                  </span>
+                                )}
+                                {isSelected && (
+                                  <Check
+                                    className="h-4 w-4 text-[#0A699E]"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -748,7 +762,7 @@ function CampusPortalContent() {
                   )}
                 </div>
               ) : filteredRooms.length === 0 ? (
-                <div className="selat-card mx-auto flex max-w-lg flex-col items-center rounded-3xl p-8 text-center">
+                <div className="selat-card mx-auto mt-12 flex max-w-lg flex-col items-center rounded-3xl p-8 text-center sm:mt-16">
                   <Image
                     src="/brand/sely-kedip.svg"
                     alt="Maskot Sely mencari ruang"
@@ -790,8 +804,8 @@ export default function CampusPortalPage() {
   return (
     <Suspense
       fallback={
-        <div className="selat-hero-gradient min-h-[60vh] md:-mt-20 md:pt-20">
-          <div className="mx-auto max-w-[1320px] px-4 pt-8 sm:px-6">
+        <div className="selat-hero-gradient min-h-[60vh] pt-16 md:pt-24">
+          <div className="mx-auto max-w-[1320px] px-4 pt-6 sm:px-6">
             <div className="h-7 w-64 animate-pulse rounded-xl bg-white/80" />
             <div className="mt-4 h-14 w-full animate-pulse rounded-2xl bg-white/80" />
           </div>

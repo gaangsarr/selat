@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { isHydrated, session, compareIds } = useSelat();
+  const { isHydrated, session, rooms, compareIds, canCompareRoom } = useSelat();
 
   if (
     pathname?.startsWith("/admin") ||
@@ -37,8 +37,14 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   }
 
   const isStudent = session.mode === "student";
-  const hasCompareBar = isStudent && compareIds.length > 0;
+  const hasCompareBar =
+    isStudent &&
+    compareIds.some((id) => {
+      const found = rooms.find((r) => r.id === id);
+      return found !== undefined && canCompareRoom(found);
+    });
   const isLanding = pathname === "/";
+  const isRoomDetail = Boolean(pathname?.startsWith("/ruang/"));
   const isFullBleedTop =
     isLanding ||
     Boolean(pathname?.startsWith("/kampus/")) ||
@@ -53,14 +59,18 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           "flex-1",
           !isFullBleedTop && "pt-16 md:pt-20",
           hasCompareBar
-            ? "pb-44 md:pb-28"
+            ? "pb-44 md:pb-24"
             : isLanding
               ? isStudent
                 ? "pb-20 md:pb-0"
                 : "pb-0"
-              : isStudent
-                ? "pb-24 md:pb-16"
-                : "pb-12 md:pb-16"
+              : isRoomDetail
+                ? isStudent
+                  ? "pb-24 md:pb-6"
+                  : "pb-10 md:pb-6"
+                : isStudent
+                  ? "pb-24 md:pb-16"
+                  : "pb-12 md:pb-16"
         )}
       >
         {children}

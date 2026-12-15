@@ -75,7 +75,8 @@ html {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse,
-  .animate-bounce {
+  .animate-bounce,
+  .selat-sely-float {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
@@ -231,4 +232,19 @@ textarea:focus-visible,
 
 .selat-marquee-group:hover .selat-marquee-track {
   animation-play-state: paused;
+}
+
+@keyframes selat-sely-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0) rotate(-1deg);
+  }
+}
+
+.selat-sely-float {
+  animation: selat-sely-float 3.8s ease-in-out infinite;
+  will-change: transform;
 }

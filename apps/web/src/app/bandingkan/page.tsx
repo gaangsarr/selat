@@ -11,8 +11,16 @@ import { formatRoomFreshness } from "@/lib/status-engine";
 
 export default function ComparePage() {
   const router = useRouter();
-  const { rooms, userCampus, isHydrated, session, compareIds, toggleCompare, clearCompare } =
-    useSelat();
+  const {
+    rooms,
+    userCampus,
+    isHydrated,
+    session,
+    compareIds,
+    toggleCompare,
+    clearCompare,
+    canCompareRoom,
+  } = useSelat();
   const campusPortalHref = `/kampus/${userCampus?.slug || "ui"}`;
 
   useEffect(() => {
@@ -31,10 +39,12 @@ export default function ComparePage() {
 
   const selectedRooms = compareIds
     .map((id) => rooms.find((r) => r.id === id))
-    .filter((r): r is NonNullable<typeof r> => Boolean(r));
+    .filter(
+      (r): r is NonNullable<typeof r> => r !== undefined && canCompareRoom(r)
+    );
 
   const candidateRooms = rooms
-    .filter((r) => !compareIds.includes(r.id))
+    .filter((r) => canCompareRoom(r) && !compareIds.includes(r.id))
     .slice(0, 6);
 
   return (

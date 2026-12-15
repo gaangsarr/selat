@@ -8,7 +8,8 @@ import { useSelat } from "@/context/selat-context";
 
 export function CompareTray() {
   const pathname = usePathname();
-  const { rooms, compareIds, toggleCompare, clearCompare } = useSelat();
+  const { rooms, compareIds, toggleCompare, clearCompare, canCompareRoom } =
+    useSelat();
 
   if (compareIds.length === 0 || pathname.startsWith("/bandingkan")) {
     return null;
@@ -16,7 +17,13 @@ export function CompareTray() {
 
   const selectedRooms = compareIds
     .map((id) => rooms.find((r) => r.id === id))
-    .filter((r): r is NonNullable<typeof r> => Boolean(r));
+    .filter(
+      (r): r is NonNullable<typeof r> => r !== undefined && canCompareRoom(r)
+    );
+
+  if (selectedRooms.length === 0) {
+    return null;
+  }
 
   return (
     <aside
@@ -27,7 +34,7 @@ export function CompareTray() {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#BFE6FA]">
             <Columns2 className="h-4 w-4 shrink-0" aria-hidden />
-            <span>{compareIds.length} dari maks. 3 ruang dipilih</span>
+            <span>{selectedRooms.length} dari maks. 3 ruang dipilih</span>
           </div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {selectedRooms.map((room) => (

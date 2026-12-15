@@ -9,7 +9,14 @@ import { useSelat } from "@/context/selat-context";
 
 export default function FavoritesPage() {
   const router = useRouter();
-  const { rooms, userCampus, isHydrated, session, favoriteIds } = useSelat();
+  const {
+    rooms,
+    userCampus,
+    isHydrated,
+    session,
+    favoriteIds,
+    canFavoriteRoom,
+  } = useSelat();
   const campusPortalHref = `/kampus/${userCampus?.slug || "ui"}`;
 
   useEffect(() => {
@@ -28,7 +35,9 @@ export default function FavoritesPage() {
 
   const favoriteRooms = favoriteIds
     .map((id) => rooms.find((r) => r.id === id))
-    .filter((r): r is NonNullable<typeof r> => Boolean(r));
+    .filter(
+      (r): r is NonNullable<typeof r> => r !== undefined && canFavoriteRoom(r)
+    );
 
   return (
     <div className="selat-hero-gradient min-h-[420px] pt-16 md:pt-24">

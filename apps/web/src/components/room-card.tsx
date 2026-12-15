@@ -10,9 +10,21 @@ import { cn } from "@/lib/utils";
 import type { Room } from "@/lib/types";
 
 export function RoomCard({ room }: { room: Room }) {
-  const { isInCompare, toggleCompare, isFavorite, toggleFavorite } = useSelat();
+  const {
+    session,
+    isInCompare,
+    toggleCompare,
+    canCompareRoom,
+    isFavorite,
+    toggleFavorite,
+    canFavoriteRoom,
+  } = useSelat();
   const inCompare = isInCompare(room.id);
   const savedFav = isFavorite(room.id);
+  const showFavoriteButton =
+    session.mode !== "student" || canFavoriteRoom(room) || savedFav;
+  const showCompareButton =
+    session.mode !== "student" || canCompareRoom(room) || inCompare;
 
   const isClosed = room.status === "Tutup";
   const isStale = room.status === "Tidak Ada Data Terkini";
@@ -109,57 +121,61 @@ export function RoomCard({ room }: { room: Room }) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={() => void toggleFavorite(room)}
-            aria-pressed={savedFav}
-            aria-label={
-              savedFav
-                ? `Hapus ${room.name} dari favorit`
-                : `Simpan ${room.name} ke favorit`
-            }
-            title={savedFav ? "Tersimpan di Favorit" : "Simpan ke Favorit"}
-            className={cn(
-              "inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border transition-colors",
-              savedFav
-                ? "border-[#B4E1FA] bg-[#DDF3FD] text-[#0A699E]"
-                : "border-transparent bg-transparent text-selat-muted hover:bg-[#F1F8FD] hover:text-selat-navy"
-            )}
-          >
-            <Bookmark
-              className={cn("h-4 w-4", savedFav && "fill-current")}
-              aria-hidden
-            />
-          </button>
+          {showFavoriteButton && (
+            <button
+              type="button"
+              onClick={() => void toggleFavorite(room)}
+              aria-pressed={savedFav}
+              aria-label={
+                savedFav
+                  ? `Hapus ${room.name} dari favorit`
+                  : `Simpan ${room.name} ke favorit`
+              }
+              title={savedFav ? "Tersimpan di Favorit" : "Simpan ke Favorit"}
+              className={cn(
+                "inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border transition-colors",
+                savedFav
+                  ? "border-[#B4E1FA] bg-[#DDF3FD] text-[#0A699E]"
+                  : "border-transparent bg-transparent text-selat-muted hover:bg-[#F1F8FD] hover:text-selat-navy"
+              )}
+            >
+              <Bookmark
+                className={cn("h-4 w-4", savedFav && "fill-current")}
+                aria-hidden
+              />
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => toggleCompare(room.id)}
-            aria-pressed={inCompare}
-            aria-label={
-              inCompare
-                ? `Hapus ${room.name} dari perbandingan`
-                : `Tambahkan ${room.name} ke perbandingan`
-            }
-            title={
-              inCompare ? "Dipilih untuk dibandingkan" : "Bandingkan ruang"
-            }
-            className={cn(
-              "inline-flex h-11 min-w-[44px] cursor-pointer items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition-colors",
-              inCompare
-                ? "border-[#0C7BB8] bg-[#0C7BB8] text-white"
-                : "border-selat-border bg-[#F7FBFE] text-selat-navy hover:bg-[#EBF6FD]"
-            )}
-          >
-            {inCompare ? (
-              <Check className="h-4 w-4" aria-hidden />
-            ) : (
-              <Columns2 className="h-4 w-4" aria-hidden />
-            )}
-            <span className="hidden sm:inline">
-              {inCompare ? "Dipilih" : "Bandingkan"}
-            </span>
-          </button>
+          {showCompareButton && (
+            <button
+              type="button"
+              onClick={() => toggleCompare(room.id)}
+              aria-pressed={inCompare}
+              aria-label={
+                inCompare
+                  ? `Hapus ${room.name} dari perbandingan`
+                  : `Tambahkan ${room.name} ke perbandingan`
+              }
+              title={
+                inCompare ? "Dipilih untuk dibandingkan" : "Bandingkan ruang"
+              }
+              className={cn(
+                "inline-flex h-11 min-w-[44px] cursor-pointer items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition-colors",
+                inCompare
+                  ? "border-[#0C7BB8] bg-[#0C7BB8] text-white"
+                  : "border-selat-border bg-[#F7FBFE] text-selat-navy hover:bg-[#EBF6FD]"
+              )}
+            >
+              {inCompare ? (
+                <Check className="h-4 w-4" aria-hidden />
+              ) : (
+                <Columns2 className="h-4 w-4" aria-hidden />
+              )}
+              <span className="hidden sm:inline">
+                {inCompare ? "Dipilih" : "Bandingkan"}
+              </span>
+            </button>
+          )}
         </div>
       </div>
     </article>

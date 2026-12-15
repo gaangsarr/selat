@@ -8,7 +8,6 @@ import {
   Bookmark,
   Building2,
   Columns2,
-  Compass,
   LogIn,
   LogOut,
 } from "lucide-react";
@@ -20,7 +19,7 @@ interface NavItem {
   label: string;
   Icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   badgeCount?: number;
-  matchKey: "landing" | "campus" | "favorit" | "bandingkan";
+  matchKey: "campus" | "favorit" | "bandingkan";
 }
 
 function detectCampusFromEmail(
@@ -57,9 +56,52 @@ function detectCampusFromEmail(
   return null;
 }
 
+const GUEST_NAV_ITEMS = [
+  { href: "/#cari-kampus", sectionId: "cari-kampus", label: "Beranda" },
+  { href: "/#fitur-selat", sectionId: "fitur-selat", label: "Fitur" },
+  {
+    href: "/#privasi-teknologi",
+    sectionId: "privasi-teknologi",
+    label: "Privasi & ROI",
+  },
+] as const;
+
+function smoothScrollToY(targetY: number) {
+  if (typeof window === "undefined") return;
+  const startY = window.scrollY;
+  const distance = Math.max(0, targetY) - startY;
+  if (Math.abs(distance) < 4) return;
+
+  const durationMs = 520;
+  const startTime = performance.now();
+
+  const step = (now: number) => {
+    const progress = Math.min(1, (now - startTime) / durationMs);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    window.scrollTo({
+      top: startY + distance * eased,
+      behavior: "instant" as ScrollBehavior,
+    });
+    if (progress < 1) {
+      window.requestAnimationFrame(step);
+    }
+  };
+
+  window.requestAnimationFrame(step);
+}
+
 export function StudentNavbar() {
   const pathname = usePathname();
-  const { session, userCampus, compareIds, favoriteIds, signOut } = useSelat();
+  const {
+    rooms,
+    session,
+    userCampus,
+    compareIds,
+    canCompareRoom,
+    favoriteIds,
+    canFavoriteRoom,
+    signOut,
+  } = useSelat();
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
@@ -80,22 +122,32 @@ export function StudentNavbar() {
   const campusInfo = isStudent ? detectCampusFromEmail(session.email) : null;
 
   const routeCampusSlug = pathname?.startsWith("/kampus/")
-    ? pathname.split("/")[2] || "ui"
+    ? pathname.split("/")[2] || null
     : null;
-  const preferredCampusSlug = userCampus?.slug || routeCampusSlug || "ui";
+  const emailCampusSlug = campusInfo
+    ? campusInfo.shortName.toLowerCase()
+    : null;
+  const preferredCampusSlug =
+    userCampus?.slug || emailCampusSlug || routeCampusSlug || "ui";
+
+  const ownCampusFavoriteCount = isStudent
+    ? favoriteIds.filter((id) => {
+        const found = rooms.find((r) => r.id === id);
+        return found !== undefined && canFavoriteRoom(found);
+      }).length
+    : 0;
+
+  const ownCampusCompareCount = isStudent
+    ? compareIds.filter((id) => {
+        const found = rooms.find((r) => r.id === id);
+        return found !== undefined && canCompareRoom(found);
+      }).length
+    : 0;
 
   const navItems: NavItem[] = [
     {
-      href: "/",
-      label: "Cari Kampus",
-      Icon: Compass,
-      matchKey: "landing",
-    },
-    {
       href: `/kampus/${preferredCampusSlug}`,
-      label: userCampus
-        ? `Ruang ${userCampus.slug.toUpperCase()}`
-        : "Daftar Ruang",
+      label: "Ruang",
       Icon: Building2,
       matchKey: "campus",
     },
@@ -104,7 +156,7 @@ export function StudentNavbar() {
       label: "Favorit",
       Icon: Bookmark,
       badgeCount:
-        isStudent && favoriteIds.length > 0 ? favoriteIds.length : undefined,
+        ownCampusFavoriteCount > 0 ? ownCampusFavoriteCount : undefined,
       matchKey: "favorit",
     },
     {
@@ -112,13 +164,12 @@ export function StudentNavbar() {
       label: "Bandingkan",
       Icon: Columns2,
       badgeCount:
-        isStudent && compareIds.length > 0 ? compareIds.length : undefined,
+        ownCampusCompareCount > 0 ? ownCampusCompareCount : undefined,
       matchKey: "bandingkan",
     },
   ];
 
   function isActiveRoute(matchKey: NavItem["matchKey"]): boolean {
-    if (matchKey === "landing") return pathname === "/";
     if (matchKey === "campus") {
       return (
         Boolean(pathname?.startsWith("/kampus/")) ||
@@ -127,6 +178,22 @@ export function StudentNavbar() {
     }
     if (matchKey === "favorit") return Boolean(pathname?.startsWith("/favorit"));
     return Boolean(pathname?.startsWith("/bandingkan"));
+  }
+
+  function handleGuestNavClick(
+    e: React.MouseEvent<HTMLAnchorElement>,
+    sectionId: string
+  ) {
+    if (pathname !== "/") return;
+    e.preventDefault();
+    if (sectionId === "cari-kampus") {
+      smoothScrollToY(0);
+      return;
+    }
+    const target = document.getElementById(sectionId);
+    if (!target) return;
+    const top = target.getBoundingClientRect().top + window.scrollY - 72;
+    smoothScrollToY(top);
   }
 
   return (
@@ -147,7 +214,7 @@ export function StudentNavbar() {
         >
           {/* Brand Lockup */}
           <Link
-            href="/"
+            href={isStudent ? `/kampus/${preferredCampusSlug}` : "/"}
             className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-xl pr-1 transition-opacity hover:opacity-90 md:gap-3 md:px-1"
           >
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EBF6FD] md:h-10 md:w-10 md:rounded-xl">
@@ -179,8 +246,8 @@ export function StudentNavbar() {
             </div>
           </Link>
 
-          {/* Center Navigation Links (Desktop >= 768px, Only when signed in as student) */}
-          {isStudent && (
+          {/* Center Navigation Links (Desktop >= 768px) */}
+          {isStudent ? (
             <nav
               aria-label="Navigasi utama"
               className="hidden items-center gap-1 md:flex lg:gap-1.5"
@@ -216,6 +283,22 @@ export function StudentNavbar() {
                   </Link>
                 );
               })}
+            </nav>
+          ) : (
+            <nav
+              aria-label="Navigasi landing page"
+              className="hidden items-center gap-1 md:absolute md:left-1/2 md:flex md:-translate-x-1/2 lg:gap-2"
+            >
+              {GUEST_NAV_ITEMS.map(({ href, sectionId, label }) => (
+                <Link
+                  key={sectionId}
+                  href={href}
+                  onClick={(e) => handleGuestNavClick(e, sectionId)}
+                  className="inline-flex min-h-[44px] items-center rounded-[14px] px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-selat-muted transition-colors hover:bg-[#F1F8FD] hover:text-[#0A699E]"
+                >
+                  {label}
+                </Link>
+              ))}
             </nav>
           )}
 
@@ -288,15 +371,9 @@ export function StudentNavbar() {
           aria-label="Navigasi bawah seluler"
           className="fixed right-0 bottom-0 left-0 z-30 border-t border-selat-border/85 bg-white/95 px-2 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-8px_rgba(30,43,79,0.1)] backdrop-blur-md md:hidden"
         >
-          <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+          <div className="mx-auto grid max-w-md grid-cols-3 gap-1">
             {navItems.map(({ href, label, Icon, badgeCount, matchKey }) => {
               const active = isActiveRoute(matchKey);
-              const mobileLabel =
-                matchKey === "campus"
-                  ? "Ruang"
-                  : matchKey === "landing"
-                    ? "Kampus"
-                    : label;
               return (
                 <Link
                   key={matchKey}
@@ -317,7 +394,7 @@ export function StudentNavbar() {
                       </span>
                     )}
                   </div>
-                  <span className="truncate">{mobileLabel}</span>
+                  <span className="truncate">{label}</span>
                 </Link>
               );
             })}

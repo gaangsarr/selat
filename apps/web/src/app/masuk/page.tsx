@@ -17,14 +17,50 @@ import {
 import { toast } from "sonner";
 import { isAllowedCampusEmail, useSelat } from "@/context/selat-context";
 import { evaluatePasswordStrength } from "@/lib/password-strength";
+import { doesEmailMatchCampusDomain, type Campus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-function sanitizeNextPath(raw: string | null): string {
-  if (!raw) return "/";
-  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/masuk")) {
-    return "/";
+function sanitizeExplicitNextPath(raw: string | null): string | null {
+  if (!raw) return null;
+  if (
+    !raw.startsWith("/") ||
+    raw.startsWith("//") ||
+    raw.startsWith("/masuk") ||
+    raw === "/"
+  ) {
+    return null;
   }
   return raw;
+}
+
+function resolveCampusSlugFromEmail(
+  email: string | null,
+  campuses: Campus[]
+): string | null {
+  if (!email) return null;
+  const matched = campuses.find((c) =>
+    doesEmailMatchCampusDomain(email, c.email_domain)
+  );
+  if (matched) return matched.slug;
+
+  const domain = email.trim().toLowerCase().split("@")[1] || "";
+  if (domain === "ui.ac.id" || domain.endsWith(".ui.ac.id")) return "ui";
+  if (domain === "ipb.ac.id" || domain.endsWith(".ipb.ac.id")) return "ipb";
+  if (domain === "itpln.ac.id" || domain.endsWith(".itpln.ac.id")) return "itpln";
+  return null;
+}
+
+function resolvePostLoginPath(
+  explicitNext: string | null,
+  email: string | null,
+  campuses: Campus[],
+  fallbackCampusSlug?: string | null
+): string {
+  if (explicitNext) return explicitNext;
+  const matchedSlug = resolveCampusSlugFromEmail(email, campuses);
+  if (matchedSlug) return `/kampus/${matchedSlug}`;
+  if (fallbackCampusSlug) return `/kampus/${fallbackCampusSlug}`;
+  return "/";
 }
 
 function MasukPageContent() {
@@ -45,8 +81,8 @@ function MasukPageContent() {
   const tabParam = searchParams.get("tab");
   const campusParam = (searchParams.get("campus") || "").toLowerCase();
   const initialTab = tabParam === "daftar" ? "daftar" : "masuk";
-  const nextPath = useMemo(
-    () => sanitizeNextPath(searchParams.get("next")),
+  const explicitNextPath = useMemo(
+    () => sanitizeExplicitNextPath(searchParams.get("next")),
     [searchParams]
   );
 
@@ -54,14 +90,14 @@ function MasukPageContent() {
     if (campusParam) {
       return campuses.find((c) => c.slug.toLowerCase() === campusParam) ?? null;
     }
-    if (nextPath.startsWith("/kampus/")) {
-      const slug = nextPath.split("/")[2]?.toLowerCase();
+    if (explicitNextPath?.startsWith("/kampus/")) {
+      const slug = explicitNextPath.split("/")[2]?.toLowerCase();
       if (slug) {
         return campuses.find((c) => c.slug.toLowerCase() === slug) ?? null;
       }
     }
     return null;
-  }, [campusParam, campuses, nextPath]);
+  }, [campusParam, campuses, explicitNextPath]);
 
   const emailPlaceholder = targetCampus
     ? `nama.mahasiswa@${targetCampus.email_domain}`
@@ -72,14 +108,14 @@ function MasukPageContent() {
     if (targetCampus) {
       return `Masuk atau daftar dengan email resmi @${targetCampus.email_domain} untuk membuka daftar ruang privat di ${targetCampus.name}.`;
     }
-    if (nextPath.startsWith("/favorit")) {
+    if (explicitNextPath?.startsWith("/favorit")) {
       return "Masuk dengan akun kampus untuk melihat dan menyimpan ruang favorit.";
     }
-    if (nextPath.startsWith("/bandingkan")) {
+    if (explicitNextPath?.startsWith("/bandingkan")) {
       return "Masuk dengan akun kampus untuk membandingkan ruang belajar.";
     }
     return null;
-  }, [loginModalReason, nextPath, targetCampus]);
+  }, [explicitNextPath, loginModalReason, targetCampus]);
 
   const [activeTab, setActiveTab] = useState<"masuk" | "daftar">(initialTab);
   const [forgotMode, setForgotMode] = useState(tabParam === "lupa");
@@ -115,9 +151,24 @@ function MasukPageContent() {
 
   useEffect(() => {
     if (isHydrated && session.mode === "student") {
-      router.replace(nextPath);
+      router.replace(
+        resolvePostLoginPath(
+          explicitNextPath,
+          session.email,
+          campuses,
+          targetCampus?.slug
+        )
+      );
     }
-  }, [isHydrated, nextPath, router, session.mode]);
+  }, [
+    campuses,
+    explicitNextPath,
+    isHydrated,
+    router,
+    session.email,
+    session.mode,
+    targetCampus?.slug,
+  ]);
 
   function switchTab(nextTab: "masuk" | "daftar") {
     setActiveTab(nextTab);
@@ -188,7 +239,14 @@ function MasukPageContent() {
     try {
       await signInWithEmailPassword(cleanedEmail, password);
       toast.success("Berhasil masuk ke SELAT.");
-      router.replace(nextPath);
+      router.replace(
+        resolvePostLoginPath(
+          explicitNextPath,
+          cleanedEmail,
+          campuses,
+          targetCampus?.slug
+        )
+      );
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Gagal masuk ke akun Anda."
@@ -228,7 +286,14 @@ function MasukPageContent() {
       const res = await registerWithEmailPassword(cleanedEmail, password);
       if (!res.needsOtp) {
         toast.success("Akun berhasil dibuat.");
-        router.replace(nextPath);
+        router.replace(
+          resolvePostLoginPath(
+            explicitNextPath,
+            cleanedEmail,
+            campuses,
+            targetCampus?.slug
+          )
+        );
         return;
       }
       setRegisterStep("otp");
@@ -257,7 +322,14 @@ function MasukPageContent() {
     try {
       await verifyRegisterOtp(email, otpCode);
       toast.success("Email kampus terverifikasi. Selamat datang di SELAT!");
-      router.replace(nextPath);
+      router.replace(
+        resolvePostLoginPath(
+          explicitNextPath,
+          email,
+          campuses,
+          targetCampus?.slug
+        )
+      );
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Kode OTP tidak valid."

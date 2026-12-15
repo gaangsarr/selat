@@ -313,8 +313,23 @@ export function HeroCampusFinder() {
         {/* Floating Campus Search Pill + Attached Overlay Popover */}
         <div
           ref={searchBoxRef}
-          className="selat-animate-hero-delay relative mx-auto mt-9 max-w-2xl sm:mt-11"
+          className="selat-animate-hero-delay relative mx-auto mt-9 max-w-2xl sm:mt-14"
         >
+          {/* Selly mascot gently hovering above the right corner of the search pill */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-3 bottom-[calc(100%-10px)] z-10 hidden select-none sm:block md:right-4"
+          >
+            <Image
+              src="/brand/sely-terbang.svg"
+              alt=""
+              width={64}
+              height={71}
+              priority
+              className="selat-sely-float h-auto w-[58px] drop-shadow-[0_6px_12px_rgba(10,105,158,0.18)] md:w-[64px]"
+            />
+          </div>
+
           <form
             onSubmit={handleSearchSubmit}
             role="search"
@@ -401,29 +416,41 @@ export function HeroCampusFinder() {
                 </div>
               ) : searchMatches.length === 0 ? (
                 <div className="p-5 sm:p-6">
-                  <p className="text-sm font-extrabold text-selat-navy">
-                    Kampus &ldquo;{query.trim()}&rdquo; belum terdaftar di SELAT
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed font-medium text-selat-muted">
-                    Saat ini tersedia Universitas Indonesia, IPB University, dan
-                    Institut Teknologi PLN. Pengelola kampus dapat memasang Edge
-                    Agent lokal tanpa server GPU cloud.
-                  </p>
-                  <div className="mt-3.5 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={handleClear}
-                      className="selat-btn-primary inline-flex min-h-[44px] cursor-pointer items-center rounded-xl px-4 py-2 text-xs font-semibold"
-                    >
-                      Lihat daftar kampus
-                    </button>
-                    <a
-                      href="#privasi-edge"
-                      onClick={() => setIsOpen(false)}
-                      className="inline-flex min-h-[44px] items-center rounded-xl border border-selat-border bg-white px-4 py-2 text-xs font-semibold text-selat-navy hover:bg-[#F1F8FD]"
-                    >
-                      Cara pasang Edge Agent
-                    </a>
+                  <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+                    <Image
+                      src="/brand/sely-kedip.svg"
+                      alt="Maskot Selly berkedip"
+                      width={74}
+                      height={80}
+                      className="h-auto w-16 shrink-0 select-none sm:w-[74px]"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-extrabold text-selat-navy">
+                        Kampus &ldquo;{query.trim()}&rdquo; belum terdaftar di
+                        SELAT
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed font-medium text-selat-muted">
+                        Saat ini tersedia Universitas Indonesia, IPB University,
+                        dan Institut Teknologi PLN. Pengelola kampus dapat
+                        memasang Edge Agent lokal tanpa server GPU cloud.
+                      </p>
+                      <div className="mt-3.5 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={handleClear}
+                          className="selat-btn-primary inline-flex min-h-[44px] cursor-pointer items-center rounded-xl px-4 py-2 text-xs font-semibold"
+                        >
+                          Lihat daftar kampus
+                        </button>
+                        <a
+                          href="#privasi-edge"
+                          onClick={() => setIsOpen(false)}
+                          className="inline-flex min-h-[44px] items-center rounded-xl border border-selat-border bg-white px-4 py-2 text-xs font-semibold text-selat-navy hover:bg-[#F1F8FD]"
+                        >
+                          Cara pasang Edge Agent
+                        </a>
+                      </div>
+                    </div>
                   </div>
                 </div>
               ) : previewData ? (
