@@ -41,6 +41,16 @@ class FacultyOut(BaseModel):
     name: str
     short_name: str
     campus_name: str = "Universitas Indonesia"
+    require_campus_login: bool = False
+
+
+class AdminPrivacyUpdateRequest(BaseModel):
+    require_campus_login: bool
+
+
+class AdminPrivacyOut(BaseModel):
+    faculty_id: str
+    require_campus_login: bool
 
 
 class RoomOut(BaseModel):

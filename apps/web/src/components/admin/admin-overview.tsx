@@ -24,7 +24,7 @@ import type {
   RoomReport,
 } from "@/lib/types";
 
-export type AdminTabKey = "overview" | "keys" | "add-room" | "reports";
+export type AdminTabKey = "overview" | "keys" | "add-room" | "reports" | "privacy";
 
 function getWibGreeting(): { greeting: string; dateLabel: string } {
   const now = new Date();

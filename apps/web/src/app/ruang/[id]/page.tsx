@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Bookmark,
@@ -12,6 +12,8 @@ import {
   Columns2,
   DoorOpen,
   Flag,
+  Lock,
+  LogIn,
   MapPin,
   ShieldCheck,
   Sparkles,
@@ -24,15 +26,18 @@ import {
   StatusBadge,
 } from "@/components/status-badge";
 import { useSelat } from "@/context/selat-context";
+import { fetchRoomAccessGate } from "@/lib/api";
 import {
   formatRoomFreshness,
   formatScheduleBreakdown,
   formatWibTime,
 } from "@/lib/status-engine";
+import { doesEmailMatchCampusDomain, type RoomAccessGate } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export default function RoomDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const roomId = params?.id;
 
   const {
@@ -44,13 +49,38 @@ export default function RoomDetailPage() {
     isInCompare,
     toggleCompare,
     openLoginGate,
+    signOut,
   } = useSelat();
 
   const [reportOpen, setReportOpen] = useState(false);
+  const [accessGate, setAccessGate] = useState<RoomAccessGate | null>(null);
+  const [isCheckingGate, setIsCheckingGate] = useState(false);
 
   const room = rooms.find((r) => r.id === roomId);
 
-  if (isLoading) {
+  useEffect(() => {
+    let active = true;
+    if (isLoading || room || !roomId) {
+      setAccessGate(null);
+      setIsCheckingGate(false);
+      return;
+    }
+
+    setIsCheckingGate(true);
+    void fetchRoomAccessGate(roomId)
+      .then((gate) => {
+        if (active) setAccessGate(gate);
+      })
+      .finally(() => {
+        if (active) setIsCheckingGate(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isLoading, room, roomId]);
+
+  if (isLoading || isCheckingGate) {
     return (
       <div className="mx-auto max-w-[1200px] px-4 pt-6 sm:px-6">
         <div className="h-5 w-44 animate-pulse rounded-lg bg-[#E4F0FA]" />
@@ -63,6 +93,81 @@ export default function RoomDetailPage() {
   }
 
   if (!room) {
+    if (accessGate?.exists_in_db && accessGate.require_campus_login) {
+      const nextUrl = encodeURIComponent(`/ruang/${roomId}`);
+      const campusParam = encodeURIComponent(accessGate.campus_slug);
+      const isWrongCampus =
+        session.mode === "student" &&
+        !doesEmailMatchCampusDomain(session.email, accessGate.email_domain);
+
+      return (
+        <div className="mx-auto max-w-xl px-4 pt-12 text-center sm:px-6">
+          <div className="selat-card flex flex-col items-center rounded-3xl p-8">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#DDF3FD] text-[#0A699E]">
+              <Lock className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h1 className="mt-4 text-xl font-extrabold text-selat-navy">
+              Ruang {accessGate.faculty_name} khusus sivitas kampus
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed font-medium text-selat-muted">
+              Pengelola {accessGate.faculty_short_name} ({accessGate.campus_name}
+              ) membatasi akses ruang ini hanya untuk akun terverifikasi{" "}
+              <span className="font-mono font-bold text-selat-navy">
+                @{accessGate.email_domain}
+              </span>
+              .
+            </p>
+
+            {isWrongCampus ? (
+              <div className="mt-5 space-y-3">
+                <p className="rounded-xl border border-[#F7DC9C] bg-[#FFF4D6] px-3.5 py-2 text-xs font-semibold text-[#7A4E00]">
+                  Anda saat ini masuk dengan{" "}
+                  <span className="font-mono">{session.email}</span>.
+                </p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOut();
+                    router.push(
+                      `/masuk?tab=masuk&campus=${campusParam}&next=${nextUrl}`
+                    );
+                  }}
+                  className="selat-btn-primary inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  <span>Ganti ke akun @{accessGate.email_domain}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                <Link
+                  href={`/masuk?tab=masuk&campus=${campusParam}&next=${nextUrl}`}
+                  className="selat-btn-primary inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  <span>Masuk @{accessGate.email_domain}</span>
+                </Link>
+                <Link
+                  href={`/masuk?tab=daftar&campus=${campusParam}&next=${nextUrl}`}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-selat-border bg-white px-5 py-2.5 text-sm font-semibold text-selat-navy hover:bg-[#F1F8FD]"
+                >
+                  Daftar akun kampus
+                </Link>
+              </div>
+            )}
+
+            <Link
+              href={`/kampus/${accessGate.campus_slug}`}
+              className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-selat-link hover:underline"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Kembali ke halaman {accessGate.campus_name}</span>
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="mx-auto max-w-lg px-4 pt-12 text-center sm:px-6">
         <div className="selat-card flex flex-col items-center rounded-3xl p-8">
@@ -111,11 +216,11 @@ export default function RoomDetailPage() {
     <div className="mx-auto max-w-[1200px] px-4 pt-5 sm:px-6 sm:pt-7">
       {/* Breadcrumb Back Navigation */}
       <Link
-        href="/"
+        href={`/kampus/${room.campus_slug || "ui"}`}
         className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-2 text-sm font-semibold text-selat-link transition-colors hover:bg-[#EBF6FD] hover:text-selat-action-hover"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden />
-        <span>Kembali ke daftar ruang</span>
+        <span>Kembali ke daftar ruang {room.campus_name}</span>
       </Link>
 
       <div className="mt-3 grid items-start gap-6 lg:grid-cols-[1.15fr_0.85fr]">

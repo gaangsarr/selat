@@ -24,6 +24,8 @@ from fastapi import HTTPException, status
 from . import Settings
 from .schemas import (
     AdminCreateRoomRequest,
+    AdminPrivacyOut,
+    AdminPrivacyUpdateRequest,
     AdminUpdateRoomRequest,
     AgentFacultyRoomsResponse,
     CreateReportRequest,
@@ -474,6 +476,7 @@ class SelatStore:
                 slug=r["slug"],
                 name=r["name"],
                 short_name=r["short_name"],
+                require_campus_login=bool(r.get("require_campus_login", False)),
             )
             for r in rows
         ]
@@ -1222,4 +1225,39 @@ class SelatStore:
             status=row["status"],
             admin_note=row.get("admin_note"),
             created_at=parse_iso_dt(row["created_at"]) or datetime.now(timezone.utc),
+        )
+
+    async def admin_update_privacy(
+        self,
+        faculty: FacultyOut,
+        payload: AdminPrivacyUpdateRequest,
+        *,
+        bearer_jwt: str | None = None,
+    ) -> AdminPrivacyOut:
+        if self.settings.has_supabase:
+            updated = await self._sb_request(
+                "PATCH",
+                "faculties",
+                params={"id": f"eq.{faculty.id}"},
+                json_body={"require_campus_login": payload.require_campus_login},
+                prefer="return=representation",
+                bearer_jwt=bearer_jwt,
+            )
+            if not updated:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Fakultas tidak ditemukan atau tidak memiliki izin ubah privasi.",
+                )
+            return AdminPrivacyOut(
+                faculty_id=faculty.id,
+                require_campus_login=bool(updated[0].get("require_campus_login", payload.require_campus_login)),
+            )
+
+        mem_fac = next((f for f in self._mem["faculties"] if str(f["id"]) == faculty.id), None)
+        if not mem_fac:
+            raise HTTPException(status_code=404, detail="Fakultas tidak ditemukan.")
+        mem_fac["require_campus_login"] = payload.require_campus_login
+        return AdminPrivacyOut(
+            faculty_id=faculty.id,
+            require_campus_login=payload.require_campus_login,
         )

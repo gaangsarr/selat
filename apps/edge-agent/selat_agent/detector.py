@@ -2,10 +2,10 @@
 
 Supports:
   - Single-model CCTV mode (hybrid_mode=False, default): runs only yolo26n-head.onnx
-    (raw output [1, 5, 8400], 1 class 0=head, conf=0.25).
+    (auto-detects input imgsz e.g. 640 or 960, 1 class 0=head, default conf=0.35).
   - Hybrid close-up / webcam mode (hybrid_mode=True): runs yolo26n-head.onnx +
-    yolo26n-coco.onnx (raw output [1, 84, 8400], classes 0=person & 56=chair)
-    with Chair-Aware Suppression and Anti Double-Count Fusion.
+    yolo26n-coco.onnx (auto-detects COCO imgsz 640, classes 0=person, 24=backpack,
+    26=handbag, 56=chair) with Chair & Bag-Aware Suppression and Anti Double-Count Fusion.
 """
 
 from __future__ import annotations
@@ -591,14 +591,13 @@ class Yolo26OnnxDetector:
         coco_model_path: str | Path | None = None,
         *,
         hybrid_mode: bool = False,
-        imgsz: int = 640,
+        imgsz: int | None = None,
         conf_head: float = 0.35,
         conf_person_fallback: float = 0.45,
         iou_thres: float = 0.50,
     ) -> None:
         self.head_model_path = Path(head_model_path)
         self.coco_model_path = Path(coco_model_path) if coco_model_path else None
-        self.imgsz = imgsz
         self.conf_head = conf_head
         self.conf_person_fallback = conf_person_fallback
         self.iou_thres = iou_thres
@@ -640,13 +639,28 @@ class Yolo26OnnxDetector:
             sess_options=self._sess_opts,
             providers=self._providers,
         )
-        self._head_input_name = self._head_session.get_inputs()[0].name
+        head_input = self._head_session.get_inputs()[0]
+        self._head_input_name = head_input.name
+        detected_head_imgsz = self._read_model_imgsz(head_input.shape, default=640)
+        self.imgsz = int(imgsz) if imgsz is not None else detected_head_imgsz
 
         self._coco_session: Any = None
         self._coco_input_name: str | None = None
+        self._coco_imgsz: int = 640
 
         if self._hybrid_mode:
             self._ensure_coco_loaded()
+
+    @staticmethod
+    def _read_model_imgsz(shape: Any, default: int = 640) -> int:
+        if (
+            isinstance(shape, (list, tuple))
+            and len(shape) >= 4
+            and isinstance(shape[2], int)
+            and shape[2] > 0
+        ):
+            return int(shape[2])
+        return default
 
     def close(self) -> None:
         """Explicitly release C++ ONNX Runtime sessions so RAM can be reclaimed immediately."""
@@ -664,7 +678,9 @@ class Yolo26OnnxDetector:
             sess_options=self._sess_opts,
             providers=self._providers,
         )
-        self._coco_input_name = self._coco_session.get_inputs()[0].name
+        coco_input = self._coco_session.get_inputs()[0]
+        self._coco_input_name = coco_input.name
+        self._coco_imgsz = self._read_model_imgsz(coco_input.shape, default=640)
         return True
 
     @property
@@ -733,16 +749,22 @@ class Yolo26OnnxDetector:
             )
 
         assert self._coco_session is not None and self._coco_input_name is not None
+        if self._coco_imgsz == self.imgsz:
+            coco_blob, c_gain, c_pad_x, c_pad_y = blob, gain, pad_x, pad_y
+        else:
+            coco_blob, c_gain, c_pad_x, c_pad_y = letterbox_bgr(
+                frame_bgr, imgsz=self._coco_imgsz
+            )
         coco_raw = self._coco_session.run(
-            None, {self._coco_input_name: blob}
+            None, {self._coco_input_name: coco_blob}
         )[0]
         c_all_xyxy, c_all_conf, c_all_cls = decode_raw_yolo_output(
             coco_raw,
             orig_w=orig_w,
             orig_h=orig_h,
-            gain=gain,
-            pad_x=pad_x,
-            pad_y=pad_y,
+            gain=c_gain,
+            pad_x=c_pad_x,
+            pad_y=c_pad_y,
             conf_thres=0.22,
             iou_thres=self.iou_thres,
             target_classes=[0, 24, 26, 56],

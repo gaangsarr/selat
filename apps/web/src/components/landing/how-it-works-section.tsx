@@ -1,0 +1,270 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowUp } from "lucide-react";
+import { ScrollReveal } from "@/components/landing/scroll-reveal";
+import { cn } from "@/lib/utils";
+
+const STEPS = [
+  {
+    title: "Pilih kampusmu",
+    description:
+      "Cari universitasmu dan lihat daftar ruang belajar yang tersedia hari ini.",
+  },
+  {
+    title: "Temukan yang pas",
+    description:
+      "Saring dan bandingkan ruang berdasarkan kepadatan, fasilitas, dan jam buka.",
+  },
+  {
+    title: "Langsung berangkat",
+    description:
+      "Tuju ruang yang paling lega dan kembali fokus mengerjakan tugasmu.",
+  },
+] as const;
+
+const CYCLE_FILL_MS = 7200;
+const CYCLE_HOLD_MS = 700;
+const CYCLE_FADE_MS = 450;
+const CYCLE_TOTAL_MS = CYCLE_FILL_MS + CYCLE_HOLD_MS + CYCLE_FADE_MS;
+
+export function HowItWorksSection() {
+  const sectionRef = useRef<HTMLDivElement | null>(null);
+  const desktopBarRef = useRef<HTMLSpanElement | null>(null);
+  const mobileBarRef = useRef<HTMLSpanElement | null>(null);
+  const elapsedRef = useRef<number>(0);
+  const hoveredRef = useRef<boolean>(false);
+
+  const [inView, setInView] = useState(false);
+  const [activeStep, setActiveStep] = useState(0);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setInView(entries.some((entry) => entry.isIntersecting));
+      },
+      { threshold: 0.25 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!inView) return;
+
+    let rafId: number;
+    let lastTime = performance.now();
+
+    const paintBar = (progress: number, opacity: number) => {
+      if (desktopBarRef.current) {
+        desktopBarRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
+        desktopBarRef.current.style.opacity = opacity.toFixed(3);
+      }
+      if (mobileBarRef.current) {
+        mobileBarRef.current.style.transform = `scaleY(${progress.toFixed(4)})`;
+        mobileBarRef.current.style.opacity = opacity.toFixed(3);
+      }
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(50, Math.max(0, now - lastTime));
+      lastTime = now;
+
+      if (!hoveredRef.current) {
+        elapsedRef.current = (elapsedRef.current + dt) % CYCLE_TOTAL_MS;
+      }
+
+      const t = elapsedRef.current;
+      let progress = 0;
+      let opacity = 1;
+
+      if (t <= CYCLE_FILL_MS) {
+        progress = t / CYCLE_FILL_MS;
+        opacity = 1;
+      } else if (t <= CYCLE_FILL_MS + CYCLE_HOLD_MS) {
+        progress = 1;
+        opacity = 1;
+      } else {
+        const fadeT = (t - CYCLE_FILL_MS - CYCLE_HOLD_MS) / CYCLE_FADE_MS;
+        progress = 1;
+        opacity = Math.max(0, 1 - fadeT);
+      }
+
+      paintBar(progress, opacity);
+
+      const nextStep =
+        progress < 1 / 3 ? 0 : progress < 2 / 3 ? 1 : 2;
+      setActiveStep((prev) => (prev === nextStep ? prev : nextStep));
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [inView]);
+
+  function handleSelectStep(idx: number) {
+    // Jump continuous progress cleanly to the chosen step's zone
+    const targetProgress = idx === 0 ? 0.08 : idx === 1 ? 0.42 : 0.76;
+    elapsedRef.current = targetProgress * CYCLE_FILL_MS;
+    setActiveStep(idx);
+    if (desktopBarRef.current) {
+      desktopBarRef.current.style.transform = `scaleX(${targetProgress})`;
+      desktopBarRef.current.style.opacity = "1";
+    }
+    if (mobileBarRef.current) {
+      mobileBarRef.current.style.transform = `scaleY(${targetProgress})`;
+      mobileBarRef.current.style.opacity = "1";
+    }
+  }
+
+  function handleJumpToSearch() {
+    if (typeof window === "undefined") return;
+    const input = document.getElementById(
+      "hero-campus-search"
+    ) as HTMLInputElement | null;
+
+    const startY = window.scrollY;
+    const distance = -startY;
+    const durationMs = 560;
+    const startTime = performance.now();
+
+    const stepScroll = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      window.scrollTo({
+        top: startY + distance * eased,
+        behavior: "instant" as ScrollBehavior,
+      });
+
+      if (progress < 1) {
+        window.requestAnimationFrame(stepScroll);
+      } else if (input) {
+        input.focus({ preventScroll: true });
+      }
+    };
+
+    if (Math.abs(distance) < 4) {
+      input?.focus({ preventScroll: true });
+      return;
+    }
+
+    window.requestAnimationFrame(stepScroll);
+  }
+
+  return (
+    <section
+      id="cara-pakai"
+      aria-labelledby="heading-cara-pakai"
+      className="mx-auto max-w-[1280px] px-4 py-16 sm:px-6 sm:py-24 lg:py-28"
+    >
+      <div
+        ref={sectionRef}
+        className="border-t border-[#D3E7F7] pt-14 sm:pt-18"
+      >
+        <ScrollReveal className="max-w-2xl">
+          <h2
+            id="heading-cara-pakai"
+            className="text-[28px] leading-[1.16] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
+          >
+            Dari mencari sampai{" "}
+            <span className="text-[#0A699E]">mulai belajar.</span>
+          </h2>
+        </ScrollReveal>
+
+        {/* Unified Continuous 0% -> 100% Progress Rail Across All 3 Steps */}
+        <div
+          onMouseEnter={() => {
+            hoveredRef.current = true;
+          }}
+          onMouseLeave={() => {
+            hoveredRef.current = false;
+          }}
+          className="relative mt-12 md:mt-14"
+        >
+          {/* Desktop Single Continuous Horizontal Rail */}
+          <div
+            aria-hidden="true"
+            className="mb-7 hidden h-[2px] w-full overflow-hidden rounded-full bg-[#D5E9F8] md:block"
+          >
+            <span
+              ref={desktopBarRef}
+              className="block h-full w-full origin-left bg-[#0C7BB8] will-change-transform"
+              style={{ transform: "scaleX(0)" }}
+            />
+          </div>
+
+          {/* Mobile Single Continuous Vertical Rail */}
+          <div
+            aria-hidden="true"
+            className="absolute top-0 bottom-0 left-0 w-[2px] overflow-hidden rounded-full bg-[#D5E9F8] md:hidden"
+          >
+            <span
+              ref={mobileBarRef}
+              className="block h-full w-full origin-top bg-[#0C7BB8] will-change-transform"
+              style={{ transform: "scaleY(0)" }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-7 pl-5 md:grid-cols-3 md:gap-10 md:pl-0">
+            {STEPS.map((stepItem, idx) => {
+              const isActive = idx === activeStep;
+
+              return (
+                <ScrollReveal key={stepItem.title} delayMs={idx * 80}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectStep(idx)}
+                    aria-current={isActive ? "step" : undefined}
+                    className="group flex w-full cursor-pointer flex-col text-left"
+                  >
+                    <h3
+                      className={cn(
+                        "text-lg font-bold tracking-[-0.015em] transition-colors duration-300 sm:text-xl",
+                        isActive
+                          ? "text-[#0A699E]"
+                          : "text-selat-navy group-hover:text-[#0A699E]"
+                      )}
+                    >
+                      {stepItem.title}
+                    </h3>
+                    <p
+                      className={cn(
+                        "mt-2.5 text-sm leading-[1.68] font-medium transition-colors duration-300 sm:text-[15px]",
+                        isActive ? "text-selat-navy/85" : "text-selat-muted"
+                      )}
+                    >
+                      {stepItem.description}
+                    </p>
+                  </button>
+                </ScrollReveal>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Honest Bottom Note + Functional Jump-to-Search CTA */}
+        <ScrollReveal
+          delayMs={120}
+          className="mt-12 flex flex-col gap-5 rounded-3xl border border-[#DCEBF7] bg-white/85 px-5 py-5 sm:mt-16 sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6"
+        >
+          <p className="max-w-2xl text-sm leading-relaxed font-medium text-selat-muted sm:text-[15px]">
+            Tanpa instal aplikasi. Langsung buka dari browser, dan cukup
+            verifikasi email kampus bila fakultas mengaktifkan mode privat.
+          </p>
+
+          <button
+            type="button"
+            onClick={handleJumpToSearch}
+            className="selat-btn-primary inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 self-start rounded-xl px-5 py-2.5 text-sm font-semibold transition-transform active:scale-[0.98] sm:self-auto"
+          >
+            <span>Cari kampus sekarang</span>
+            <ArrowUp className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </ScrollReveal>
+      </div>
+    </section>
+  );
+}

@@ -143,7 +143,7 @@ class MultiCamAndLabTests(unittest.TestCase):
         self.assertTrue(baseline.is_file(), "Baseline production model missing")
 
         det = LabOnnxDetector(baseline)
-        self.assertEqual(det.imgsz, 640)
+        self.assertIn(det.imgsz, (640, 960))
         blank = np.full((480, 640, 3), 210, dtype=np.uint8)
         res = det.infer(blank)
         self.assertEqual(res.total_count, 0)

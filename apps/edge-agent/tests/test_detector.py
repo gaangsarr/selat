@@ -39,6 +39,7 @@ class PureOnnxDetectorTests(unittest.TestCase):
             hybrid_mode=False,
         )
         self.assertFalse(det.hybrid_mode)
+        self.assertEqual(det.imgsz, 960)
 
         # Synthetic blank 720p frame -> 0 people, fast inference, clean RAM wipe
         frame = np.full((720, 1280, 3), 200, dtype=np.uint8)
@@ -47,9 +48,10 @@ class PureOnnxDetectorTests(unittest.TestCase):
         self.assertFalse(res_head.hybrid_mode)
         self.assertGreater(res_head.inference_ms, 0.0)
 
-        # Toggle HYBRID_MODE live -> loads yolo26n-coco.onnx dynamically
+        # Toggle HYBRID_MODE live -> loads yolo26n-coco.onnx (640) alongside head (960)
         det.hybrid_mode = True
         self.assertTrue(det.hybrid_mode)
+        self.assertEqual(det._coco_imgsz, 640)
         res_hybrid = det.infer(frame)
         self.assertEqual(res_hybrid.total_count, 0)
         self.assertTrue(res_hybrid.hybrid_mode)

@@ -9,7 +9,8 @@ import { useSelat } from "@/context/selat-context";
 
 export default function FavoritesPage() {
   const router = useRouter();
-  const { rooms, isHydrated, session, favoriteIds } = useSelat();
+  const { rooms, userCampus, isHydrated, session, favoriteIds } = useSelat();
+  const campusPortalHref = `/kampus/${userCampus?.slug || "ui"}`;
 
   useEffect(() => {
     if (isHydrated && session.mode !== "student") {
@@ -30,8 +31,8 @@ export default function FavoritesPage() {
     .filter((r): r is NonNullable<typeof r> => Boolean(r));
 
   return (
-    <div className="selat-hero-gradient min-h-[420px] md:-mt-20 md:pt-20">
-      <div className="mx-auto max-w-[1320px] px-4 pt-6 sm:px-6 sm:pt-8">
+    <div className="selat-hero-gradient min-h-[420px] pt-16 md:pt-24">
+      <div className="mx-auto max-w-[1320px] px-4 pt-5 sm:px-6 sm:pt-6">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]">
           Ruang favorit
@@ -57,10 +58,10 @@ export default function FavoritesPage() {
             memantau ruang belajar langgananmu di sini.
           </p>
           <Link
-            href="/"
+            href={campusPortalHref}
             className="selat-btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold"
           >
-            Buka beranda
+            Lihat daftar ruang
           </Link>
         </section>
       ) : (
@@ -71,7 +72,7 @@ export default function FavoritesPage() {
 
           {/* Dashed "Tambah ruang lain" card matching Figma DT-05 (#443:4922) */}
           <Link
-            href="/"
+            href={campusPortalHref}
             className="flex min-h-[210px] flex-col items-center justify-center gap-2 rounded-[20px] border border-dashed border-[#8CC9EE] bg-white/60 p-6 text-center transition-colors hover:bg-[#F1F8FD]"
           >
             <Image
@@ -84,7 +85,7 @@ export default function FavoritesPage() {
               Tambah ruang lain
             </span>
             <span className="text-[13px] font-semibold text-selat-link underline underline-offset-4">
-              Buka beranda
+              Lihat daftar ruang
             </span>
           </Link>
         </div>

@@ -31,6 +31,7 @@ function MasukPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const {
+    campuses,
     isHydrated,
     session,
     loginModalReason,
@@ -42,13 +43,35 @@ function MasukPageContent() {
   } = useSelat();
 
   const tabParam = searchParams.get("tab");
+  const campusParam = (searchParams.get("campus") || "").toLowerCase();
   const initialTab = tabParam === "daftar" ? "daftar" : "masuk";
   const nextPath = useMemo(
     () => sanitizeNextPath(searchParams.get("next")),
     [searchParams]
   );
+
+  const targetCampus = useMemo(() => {
+    if (campusParam) {
+      return campuses.find((c) => c.slug.toLowerCase() === campusParam) ?? null;
+    }
+    if (nextPath.startsWith("/kampus/")) {
+      const slug = nextPath.split("/")[2]?.toLowerCase();
+      if (slug) {
+        return campuses.find((c) => c.slug.toLowerCase() === slug) ?? null;
+      }
+    }
+    return null;
+  }, [campusParam, campuses, nextPath]);
+
+  const emailPlaceholder = targetCampus
+    ? `nama.mahasiswa@${targetCampus.email_domain}`
+    : "nama.mahasiswa@ui.ac.id";
+
   const reason = useMemo(() => {
     if (loginModalReason) return loginModalReason;
+    if (targetCampus) {
+      return `Masuk atau daftar dengan email resmi @${targetCampus.email_domain} untuk membuka daftar ruang privat di ${targetCampus.name}.`;
+    }
     if (nextPath.startsWith("/favorit")) {
       return "Masuk dengan akun kampus untuk melihat dan menyimpan ruang favorit.";
     }
@@ -56,7 +79,7 @@ function MasukPageContent() {
       return "Masuk dengan akun kampus untuk membandingkan ruang belajar.";
     }
     return null;
-  }, [loginModalReason, nextPath]);
+  }, [loginModalReason, nextPath, targetCampus]);
 
   const [activeTab, setActiveTab] = useState<"masuk" | "daftar">(initialTab);
   const [forgotMode, setForgotMode] = useState(tabParam === "lupa");
@@ -279,14 +302,18 @@ function MasukPageContent() {
       </div>
 
       <div className="relative z-10 w-full max-w-[640px]">
-        {/* Back to Home Link */}
+        {/* Back Link */}
         <div className="mb-4 flex items-center justify-between">
           <Link
-            href="/"
+            href={targetCampus ? `/kampus/${targetCampus.slug}` : "/"}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-2.5 text-sm font-semibold text-selat-navy transition-colors hover:bg-white/70"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Kembali ke Beranda</span>
+            <span>
+              {targetCampus
+                ? `Kembali ke ${targetCampus.name}`
+                : "Kembali ke Beranda"}
+            </span>
           </Link>
         </div>
 
@@ -395,7 +422,7 @@ function MasukPageContent() {
                     type="email"
                     inputMode="email"
                     autoComplete="email"
-                    placeholder="nama.mahasiswa@ui.ac.id"
+                    placeholder={emailPlaceholder}
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
@@ -468,7 +495,7 @@ function MasukPageContent() {
                     type="email"
                     inputMode="email"
                     autoComplete="email"
-                    placeholder="nama.mahasiswa@ui.ac.id"
+                    placeholder={emailPlaceholder}
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
@@ -591,7 +618,7 @@ function MasukPageContent() {
                     type="email"
                     inputMode="email"
                     autoComplete="email"
-                    placeholder="nama.mahasiswa@ui.ac.id"
+                    placeholder={emailPlaceholder}
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);

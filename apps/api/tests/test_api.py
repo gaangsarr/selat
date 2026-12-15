@@ -217,6 +217,29 @@ class ApiEndpointsIntegrationTests(unittest.TestCase):
             self.assertNotIn("plaintext_key", item)
             self.assertIn("••••", item["key_masked"])
 
+    def test_admin_privacy_toggle_updates_faculty_setting(self) -> None:
+        admin_headers = {"Authorization": "Bearer selat_admin_demo_2026"}
+        r_on = self.client.patch(
+            "/api/v1/admin/privacy",
+            headers=admin_headers,
+            json={"require_campus_login": True},
+        )
+        self.assertEqual(r_on.status_code, 200)
+        self.assertTrue(r_on.json()["require_campus_login"])
+
+        r_facs = self.client.get("/api/v1/faculties")
+        self.assertEqual(r_facs.status_code, 200)
+        fasilkom = next(f for f in r_facs.json() if f["slug"] == "fasilkom")
+        self.assertTrue(fasilkom["require_campus_login"])
+
+        r_off = self.client.patch(
+            "/api/v1/admin/privacy",
+            headers=admin_headers,
+            json={"require_campus_login": False},
+        )
+        self.assertEqual(r_off.status_code, 200)
+        self.assertFalse(r_off.json()["require_campus_login"])
+
 
 if __name__ == "__main__":
     unittest.main()

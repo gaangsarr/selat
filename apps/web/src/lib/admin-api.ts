@@ -95,14 +95,50 @@ async function resolveAdminProfileFromSupabase(
   }
 
   const adminRow = adminRows[0];
-  const { data: facRow, error: facErr } = await supabase
+  let facRow: {
+    id: string;
+    campus_id?: string;
+    slug: string;
+    name: string;
+    short_name: string;
+    require_campus_login?: boolean;
+  } | null = null;
+
+  const withPrivacyQuery = await supabase
     .from("faculties")
-    .select("id, slug, name, short_name")
+    .select("id, campus_id, slug, name, short_name, require_campus_login")
     .eq("id", adminRow.faculty_id)
     .single();
 
-  if (facErr || !facRow) {
-    throw new Error("Data unit fakultas operator tidak ditemukan.");
+  if (!withPrivacyQuery.error && withPrivacyQuery.data) {
+    facRow = withPrivacyQuery.data;
+  } else {
+    const legacyQuery = await supabase
+      .from("faculties")
+      .select("id, campus_id, slug, name, short_name")
+      .eq("id", adminRow.faculty_id)
+      .single();
+    if (legacyQuery.error || !legacyQuery.data) {
+      throw new Error("Data unit fakultas operator tidak ditemukan.");
+    }
+    facRow = legacyQuery.data;
+  }
+
+  let campusSlug = "ui";
+  let campusName = "Universitas Indonesia";
+  let campusEmailDomain = "ui.ac.id";
+  const campusId = facRow.campus_id ?? UI_CAMPUS_ID;
+
+  const { data: campusRow } = await supabase
+    .from("campuses")
+    .select("slug, name, email_domain")
+    .eq("id", campusId)
+    .single();
+
+  if (campusRow) {
+    campusSlug = (campusRow.slug as string) ?? campusSlug;
+    campusName = (campusRow.name as string) ?? campusName;
+    campusEmailDomain = (campusRow.email_domain as string) ?? campusEmailDomain;
   }
 
   return {
@@ -113,7 +149,12 @@ async function resolveAdminProfileFromSupabase(
       slug: facRow.slug,
       name: facRow.name,
       short_name: facRow.short_name,
-      campus_name: "Universitas Indonesia",
+      campus_id: campusId,
+      campus_slug: campusSlug,
+      campus_name: campusName,
+      campus_email_domain: campusEmailDomain,
+      require_campus_login: Boolean(facRow.require_campus_login),
+      registered_room_count: 0,
     },
     bearerToken: accessToken,
     authMode: "supabase_jwt",
@@ -189,7 +230,19 @@ export async function signInAdminOperator(
           headers: { Authorization: `Bearer ${DEMO_BEARER_SECRET}` },
         });
         if (res.ok) {
-          faculty = (await res.json()) as Faculty;
+          const raw = (await res.json()) as Partial<Faculty>;
+          faculty = {
+            id: raw.id ?? "",
+            slug: raw.slug ?? "fasilkom",
+            name: raw.name ?? "Fakultas Ilmu Komputer",
+            short_name: raw.short_name ?? "Fasilkom",
+            campus_id: raw.campus_id ?? UI_CAMPUS_ID,
+            campus_slug: raw.campus_slug ?? "ui",
+            campus_name: raw.campus_name ?? "Universitas Indonesia",
+            campus_email_domain: raw.campus_email_domain ?? "ui.ac.id",
+            require_campus_login: Boolean(raw.require_campus_login),
+            registered_room_count: Number(raw.registered_room_count ?? 0),
+          };
         }
       } catch {
         // Fallback to Supabase below
@@ -199,7 +252,7 @@ export async function signInAdminOperator(
     if (!faculty && supabase) {
       const { data: facRow } = await supabase
         .from("faculties")
-        .select("id, slug, name, short_name")
+        .select("id, campus_id, slug, name, short_name")
         .eq("slug", "fasilkom")
         .single();
       if (facRow) {
@@ -208,7 +261,12 @@ export async function signInAdminOperator(
           slug: facRow.slug as string,
           name: facRow.name as string,
           short_name: facRow.short_name as string,
+          campus_id: (facRow.campus_id as string) ?? UI_CAMPUS_ID,
+          campus_slug: "ui",
           campus_name: "Universitas Indonesia",
+          campus_email_domain: "ui.ac.id",
+          require_campus_login: false,
+          registered_room_count: 0,
         };
       }
     }
@@ -393,7 +451,7 @@ export async function createAdminRoom(
   const { data, error } = await supabase
     .from("rooms")
     .insert({
-      campus_id: UI_CAMPUS_ID,
+      campus_id: admin.faculty.campus_id || UI_CAMPUS_ID,
       faculty_id: admin.faculty.id,
       name: input.name.trim(),
       building_location: input.building_location.trim(),
@@ -648,6 +706,61 @@ export async function updateAdminReportStatus(
     status: data.status as ReportStatus,
     admin_note: (data.admin_note as string | null) ?? null,
     created_at: data.created_at as string,
+  };
+}
+
+export async function updateFacultyPrivacy(
+  admin: AdminOperatorSession,
+  requireCampusLogin: boolean
+): Promise<{ require_campus_login: boolean }> {
+  if (await isFastApiOnline()) {
+    try {
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/api/v1/admin/privacy`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${admin.bearerToken}`,
+          },
+          body: JSON.stringify({
+            require_campus_login: requireCampusLogin,
+          }),
+        }
+      );
+      if (res.ok) {
+        return (await res.json()) as { require_campus_login: boolean };
+      }
+    } catch {
+      // Fallback to direct Supabase RLS below
+    }
+  }
+
+  const supabase = createClient();
+  if (!supabase || admin.authMode !== "supabase_jwt") {
+    throw new Error(
+      "Pengaturan privasi membutuhkan sesi JWT Admin Supabase aktif. Jalankan migrasi 003 dan 006 di Supabase SQL Editor."
+    );
+  }
+
+  const { data, error } = await supabase
+    .from("faculties")
+    .update({ require_campus_login: requireCampusLogin })
+    .eq("id", admin.faculty.id)
+    .select("require_campus_login")
+    .single();
+
+  if (error) {
+    if (error.message.toLowerCase().includes("require_campus_login")) {
+      throw new Error(
+        "Kolom privasi belum ada di database. Jalankan file supabase/migrations/006_multi_campus_faculty_privacy.sql di Supabase SQL Editor terlebih dahulu."
+      );
+    }
+    throw new Error(`Gagal menyimpan pengaturan privasi: ${error.message}`);
+  }
+
+  return {
+    require_campus_login: Boolean(data?.require_campus_login ?? requireCampusLogin),
   };
 }
 

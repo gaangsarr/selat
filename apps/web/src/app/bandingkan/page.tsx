@@ -11,8 +11,9 @@ import { formatRoomFreshness } from "@/lib/status-engine";
 
 export default function ComparePage() {
   const router = useRouter();
-  const { rooms, isHydrated, session, compareIds, toggleCompare, clearCompare } =
+  const { rooms, userCampus, isHydrated, session, compareIds, toggleCompare, clearCompare } =
     useSelat();
+  const campusPortalHref = `/kampus/${userCampus?.slug || "ui"}`;
 
   useEffect(() => {
     if (isHydrated && session.mode !== "student") {
@@ -37,8 +38,8 @@ export default function ComparePage() {
     .slice(0, 6);
 
   return (
-    <div className="selat-hero-gradient min-h-[420px] md:-mt-20 md:pt-20">
-      <div className="mx-auto max-w-[1280px] px-4 pt-6 sm:px-6 sm:pt-8">
+    <div className="selat-hero-gradient min-h-[420px] pt-16 md:pt-24">
+      <div className="mx-auto max-w-[1280px] px-4 pt-5 sm:px-6 sm:pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]">
@@ -78,10 +79,10 @@ export default function ComparePage() {
               Beranda untuk membandingkan kepadatan, jam buka, dan fasilitas.
             </p>
             <Link
-              href="/"
+              href={campusPortalHref}
               className="selat-btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold"
             >
-              Pilih ruang di Beranda
+              Pilih ruang belajar
             </Link>
           </div>
 

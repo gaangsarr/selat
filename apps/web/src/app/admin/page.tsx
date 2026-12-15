@@ -13,6 +13,7 @@ import {
   LogOut,
   PlusCircle,
   RefreshCw,
+  ShieldCheck,
   Trash2,
   X,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import {
   AdminOverviewPanel,
   type AdminTabKey,
 } from "@/components/admin/admin-overview";
+import { AdminPrivacyPanel } from "@/components/admin/admin-privacy-panel";
 import { AdminReportsPanel } from "@/components/admin/admin-reports";
 import { AdminRoomForm } from "@/components/admin/admin-room-form";
 import {
@@ -341,6 +343,11 @@ export default function AdminDashboardPage() {
       Icon: Flag,
       badge: newReportsCount > 0 ? newReportsCount : undefined,
     },
+    {
+      key: "privacy",
+      label: "Privasi & akses",
+      Icon: ShieldCheck,
+    },
   ];
 
   return (
@@ -404,11 +411,11 @@ export default function AdminDashboardPage() {
 
         <div className="space-y-4 border-t border-selat-border pt-4">
           <Link
-            href="/"
+            href={`/kampus/${adminSession.faculty.campus_slug || "ui"}`}
             target="_blank"
             className="flex min-h-[40px] items-center justify-between rounded-xl bg-[#F7FBFE] px-3 py-2 text-xs font-semibold text-selat-link hover:bg-[#EBF6FD]"
           >
-            <span>Buka Portal Mahasiswa</span>
+            <span>Buka Portal Kampus</span>
             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </Link>
 
@@ -452,7 +459,7 @@ export default function AdminDashboardPage() {
 
           <div className="flex items-center gap-2">
             <Link
-              href="/"
+              href={`/kampus/${adminSession.faculty.campus_slug || "ui"}`}
               className="inline-flex min-h-[40px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-selat-link hover:bg-[#EBF6FD]"
             >
               <span>Portal</span>
@@ -598,6 +605,24 @@ export default function AdminDashboardPage() {
               facultyShortName={adminSession.faculty.short_name}
               onSave={handleCreateRoom}
               onCancel={() => setActiveTab("overview")}
+            />
+          ) : activeTab === "privacy" ? (
+            <AdminPrivacyPanel
+              admin={adminSession}
+              rooms={rooms}
+              onPrivacyChanged={(nextVal) =>
+                setAdminSession((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        faculty: {
+                          ...prev.faculty,
+                          require_campus_login: nextVal,
+                        },
+                      }
+                    : prev
+                )
+              }
             />
           ) : (
             <AdminReportsPanel

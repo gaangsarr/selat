@@ -36,7 +36,14 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const hasCompareBar = session.mode === "student" && compareIds.length > 0;
+  const isStudent = session.mode === "student";
+  const hasCompareBar = isStudent && compareIds.length > 0;
+  const isLanding = pathname === "/";
+  const isFullBleedTop =
+    isLanding ||
+    Boolean(pathname?.startsWith("/kampus/")) ||
+    Boolean(pathname?.startsWith("/favorit")) ||
+    Boolean(pathname?.startsWith("/bandingkan"));
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -44,7 +51,16 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       <main
         className={cn(
           "flex-1",
-          hasCompareBar ? "pb-44 md:pb-28" : "pb-24 md:pb-16"
+          !isFullBleedTop && "pt-16 md:pt-20",
+          hasCompareBar
+            ? "pb-44 md:pb-28"
+            : isLanding
+              ? isStudent
+                ? "pb-20 md:pb-0"
+                : "pb-0"
+              : isStudent
+                ? "pb-24 md:pb-16"
+                : "pb-12 md:pb-16"
         )}
       >
         {children}

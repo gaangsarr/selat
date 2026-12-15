@@ -20,11 +20,13 @@ import {
 import { computeRoomsSummary, evaluateRoomState } from "@/lib/status-engine";
 import { createClient } from "@/lib/supabase/client";
 import type {
+  Campus,
   Faculty,
   Room,
   RoomsSummary,
   StudentSession,
 } from "@/lib/types";
+import { doesEmailMatchCampusDomain } from "@/lib/types";
 
 export const ALLOWED_CAMPUS_DOMAINS = [
   "ui.ac.id",
@@ -73,9 +75,11 @@ function deriveDisplayName(email: string): string {
 }
 
 interface SelatContextValue {
+  campuses: Campus[];
   faculties: Faculty[];
   rooms: Room[];
   summary: RoomsSummary;
+  userCampus: Campus | null;
   dataSource: "fastapi" | "supabase";
   isLoading: boolean;
   error: string | null;
@@ -129,6 +133,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const isAdminRoute = Boolean(pathname?.startsWith("/admin"));
 
+  const [campuses, setCampuses] = useState<Campus[]>([]);
   const [faculties, setFaculties] = useState<Faculty[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [dataSource, setDataSource] = useState<"fastapi" | "supabase">(
@@ -182,8 +187,12 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
   const refreshRooms = useCallback(async () => {
     try {
       setError(null);
-      const { faculties: nextFaculties, roomsPayload } =
-        await fetchPortalData();
+      const {
+        campuses: nextCampuses,
+        faculties: nextFaculties,
+        roomsPayload,
+      } = await fetchPortalData();
+      setCampuses(nextCampuses);
       setFaculties(nextFaculties);
       setRooms(roomsPayload.rooms);
       setDataSource(roomsPayload.source);
@@ -350,6 +359,9 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
           isDemoAccount: false,
         });
         void syncSupabaseFavorites(sbSession.user.id, email);
+        void refreshRooms();
+      } else if (_event === "SIGNED_OUT") {
+        void refreshRooms();
       }
     });
 
@@ -405,6 +417,13 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
           });
         }
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "faculties" },
+        () => {
+          void refreshRooms();
+        }
+      )
       .subscribe((status) => {
         setIsRealtimeConnected(status === "SUBSCRIBED");
       });
@@ -449,6 +468,15 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
     if (rooms.length === 0) return EMPTY_SUMMARY;
     return computeRoomsSummary(rooms);
   }, [rooms]);
+
+  const userCampus = useMemo(() => {
+    if (session.mode !== "student" || !session.email) return null;
+    return (
+      campuses.find((campus) =>
+        doesEmailMatchCampusDomain(session.email, campus.email_domain)
+      ) ?? null
+    );
+  }, [campuses, session.email, session.mode]);
 
   const enterGuestMode = useCallback(() => {
     if (typeof window !== "undefined") {
@@ -553,9 +581,10 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       });
       setLoginModalReason(null);
       await syncSupabaseFavorites(data.user.id, email);
+      await refreshRooms();
       triggerWelcomeOnce();
     },
-    [syncSupabaseFavorites, triggerWelcomeOnce]
+    [refreshRooms, syncSupabaseFavorites, triggerWelcomeOnce]
   );
 
   const signInWithEmailPassword = useCallback(
@@ -607,9 +636,10 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       });
       setLoginModalReason(null);
       await syncSupabaseFavorites(data.user.id, email);
+      await refreshRooms();
       triggerWelcomeOnce();
     },
-    [syncSupabaseFavorites, triggerWelcomeOnce]
+    [refreshRooms, syncSupabaseFavorites, triggerWelcomeOnce]
   );
 
   const registerWithEmailPassword = useCallback(
@@ -733,9 +763,10 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       });
       setLoginModalReason(null);
       await syncSupabaseFavorites(data.user.id, email);
+      await refreshRooms();
       triggerWelcomeOnce();
     },
-    [syncSupabaseFavorites, triggerWelcomeOnce]
+    [refreshRooms, syncSupabaseFavorites, triggerWelcomeOnce]
   );
 
   const resendRegisterOtp = useCallback(async (rawEmail: string): Promise<void> => {
@@ -895,13 +926,14 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       userId: null,
       isDemoAccount: false,
     });
-    setFavoriteIds([]);
-    setCompareIds([]);
-    setShowWelcome(false);
-    if (pathname?.startsWith("/favorit") || pathname?.startsWith("/bandingkan")) {
-      router.push("/");
-    }
-  }, [pathname, router]);
+      setFavoriteIds([]);
+      setCompareIds([]);
+      setShowWelcome(false);
+      await refreshRooms();
+      if (pathname?.startsWith("/favorit") || pathname?.startsWith("/bandingkan")) {
+        router.push("/");
+      }
+    }, [pathname, refreshRooms, router]);
 
   const openLoginGate = useCallback(
     (reason?: string) => {
@@ -1048,9 +1080,11 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<SelatContextValue>(
     () => ({
+      campuses,
       faculties,
       rooms,
       summary,
+      userCampus,
       dataSource,
       isLoading,
       error,
@@ -1084,6 +1118,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       isFavorite,
     }),
     [
+      campuses,
       clearCompare,
       closeLoginModal,
       compareIds,
@@ -1116,6 +1151,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       toggleCompare,
       toggleFavorite,
       updateStudentPassword,
+      userCampus,
       verifyCampusOtp,
       verifyRegisterOtp,
     ]

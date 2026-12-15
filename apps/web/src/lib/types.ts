@@ -39,17 +39,43 @@ export interface OpeningHoursMap {
   [key: string]: OpeningHoursSlot | null | undefined;
 }
 
+export interface Campus {
+  id: string;
+  slug: string;
+  name: string;
+  email_domain: string;
+}
+
 export interface Faculty {
   id: string;
   slug: string;
   name: string;
   short_name: string;
+  campus_id: string;
+  campus_slug: string;
   campus_name: string;
+  campus_email_domain: string;
+  require_campus_login: boolean;
+  registered_room_count: number;
+}
+
+export interface RoomAccessGate {
+  exists_in_db: boolean;
+  campus_slug: string;
+  campus_name: string;
+  email_domain: string;
+  faculty_id: string;
+  faculty_name: string;
+  faculty_short_name: string;
+  require_campus_login: boolean;
 }
 
 export interface Room {
   id: string;
   name: string;
+  campus_id: string;
+  campus_slug: string;
+  campus_name: string;
   faculty_id: string;
   faculty_slug: string;
   faculty_name: string;
@@ -165,4 +191,17 @@ export interface AdminOperatorSession {
   faculty: Faculty;
   bearerToken: string;
   authMode: "supabase_jwt" | "demo_token";
+}
+
+export function doesEmailMatchCampusDomain(
+  email: string | null | undefined,
+  campusDomain: string | null | undefined
+): boolean {
+  if (!email || !campusDomain) return false;
+  const cleanedEmail = email.trim().toLowerCase();
+  const atIdx = cleanedEmail.lastIndexOf("@");
+  if (atIdx < 1) return false;
+  const userDomain = cleanedEmail.slice(atIdx + 1);
+  const target = campusDomain.trim().toLowerCase();
+  return userDomain === target || userDomain.endsWith(`.${target}`);
 }

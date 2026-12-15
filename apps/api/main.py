@@ -10,6 +10,8 @@ from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBea
 from selat_api import get_settings
 from selat_api.schemas import (
     AdminCreateRoomRequest,
+    AdminPrivacyOut,
+    AdminPrivacyUpdateRequest,
     AdminUpdateRoomRequest,
     AgentFacultyRoomsResponse,
     CreateReportRequest,
@@ -331,4 +333,20 @@ async def admin_update_report(
 ) -> ReportOut:
     return await store.admin_update_report(
         faculty, report_id, payload, bearer_jwt=_extract_jwt(creds)
+    )
+
+
+@app.patch(
+    "/api/v1/admin/privacy",
+    response_model=AdminPrivacyOut,
+    tags=["Admin Fakultas"],
+    summary="Atur kebijakan privasi daftar ruang fakultas (publik vs wajib verifikasi domain kampus)",
+)
+async def admin_update_privacy(
+    payload: AdminPrivacyUpdateRequest,
+    faculty: FacultyOut = Depends(require_faculty_admin),
+    creds: HTTPAuthorizationCredentials | None = Security(admin_bearer_scheme),
+) -> AdminPrivacyOut:
+    return await store.admin_update_privacy(
+        faculty, payload, bearer_jwt=_extract_jwt(creds)
     )
