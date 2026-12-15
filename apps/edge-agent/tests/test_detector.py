@@ -19,6 +19,7 @@ from selat_agent.detector import (  # noqa: E402
     Yolo26OnnxDetector,
     apply_roi_filter,
     draw_detections,
+    fuse_head_and_person,
 )
 
 
@@ -112,6 +113,38 @@ class PureOnnxDetectorTests(unittest.TestCase):
         self.assertEqual(annotated.shape, canvas.shape)
         # Outside ROI pixels (top-left corner 10,10 is HUD, check 5,550 outside ROI) should be dimmed
         self.assertLess(int(annotated[550, 10, 0]), int(canvas[550, 10, 0]))
+
+    def test_chair_and_bag_aware_suppression(self) -> None:
+        # 1 real head, 1 empty chair backrest FP, 1 empty handbag FP
+        head_xyxy = np.array(
+            [
+                [100.0, 100.0, 160.0, 160.0],  # real person head
+                [310.0, 340.0, 380.0, 410.0],  # empty chair backrest (center y=375 = 50% of chair 300..450)
+                [520.0, 220.0, 580.0, 280.0],  # empty handbag on chair
+            ],
+            dtype=np.float32,
+        )
+        head_conf = np.array([0.78, 0.41, 0.62], dtype=np.float32)
+        person_xyxy = np.array([[80.0, 95.0, 200.0, 320.0]], dtype=np.float32)
+        person_conf = np.array([0.82], dtype=np.float32)
+        chair_xyxy = np.array([[300.0, 300.0, 390.0, 450.0]], dtype=np.float32)
+        chair_conf = np.array([0.70], dtype=np.float32)
+        bag_xyxy = np.array([[510.0, 210.0, 590.0, 295.0]], dtype=np.float32)
+        bag_conf = np.array([0.35], dtype=np.float32)
+
+        heads, fallback, suppressed = fuse_head_and_person(
+            head_xyxy,
+            head_conf,
+            person_xyxy,
+            person_conf,
+            chair_xyxy,
+            chair_conf,
+            bag_xyxy,
+            bag_conf,
+        )
+        self.assertEqual(len(heads), 1)
+        self.assertEqual(len(fallback), 0)
+        self.assertEqual(suppressed, 2)
 
 
 if __name__ == "__main__":

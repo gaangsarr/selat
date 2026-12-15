@@ -293,17 +293,28 @@ def fuse_head_and_person(
     person_conf: np.ndarray,
     chair_xyxy: np.ndarray,
     chair_conf: np.ndarray,
+    bag_xyxy: np.ndarray | None = None,
+    bag_conf: np.ndarray | None = None,
     conf_person_fallback: float = 0.45,
     min_scale_ratio: float = 0.15,
     top_fraction: float = 0.65,
 ) -> tuple[list[BoxWithScore], list[BoxWithScore], int]:
-    """Exact Hybrid Dual-Cue Fusion + Chair-Aware Suppression from selat_yolo."""
+    """Hybrid Dual-Cue Fusion + Chair & Bag-Aware Suppression."""
     raw_persons = [(*b.tolist(), float(s)) for b, s in zip(person_xyxy, person_conf)]
     chairs = [
         (*b.tolist(), float(s))
         for b, s in zip(chair_xyxy, chair_conf)
         if float(s) >= 0.40
     ]
+    bags = (
+        [
+            (*b.tolist(), float(s))
+            for b, s in zip(bag_xyxy, bag_conf)
+            if float(s) >= 0.22
+        ]
+        if (bag_xyxy is not None and bag_conf is not None and len(bag_xyxy) > 0)
+        else []
+    )
     suppressed = 0
 
     valid_persons: list[BoxWithScore] = []
@@ -333,27 +344,39 @@ def fuse_head_and_person(
         hs = float(hs_raw)
         hcx, hcy = 0.5 * (hx1 + hx2), 0.5 * (hy1 + hy2)
 
-        is_empty_headrest = False
-        if hs < 0.62 and chairs:
-            in_any_person = any(
-                (
-                    p[0] <= hcx <= p[2]
-                    and p[1] - 0.15 * (p[3] - p[1]) <= hcy <= p[3]
-                )
-                for p in valid_persons
-                if p[4] >= 0.35
+        in_any_person = any(
+            (
+                p[0] <= hcx <= p[2]
+                and p[1] - 0.15 * (p[3] - p[1]) <= hcy <= p[3]
             )
-            if not in_any_person:
+            for p in valid_persons
+            if p[4] >= 0.35
+        )
+
+        is_distractor = False
+        if not in_any_person:
+            if hs < 0.62 and chairs:
                 for cx1, cy1, cx2, cy2, cs in chairs:
                     if cs < 0.45:
                         continue
                     cw, ch = max(1.0, cx2 - cx1), max(1.0, cy2 - cy1)
                     if (cx1 - 0.05 * cw <= hcx <= cx2 + 0.05 * cw) and (
-                        cy1 - 0.10 * ch <= hcy <= cy1 + 0.40 * ch
+                        cy1 - 0.10 * ch <= hcy <= cy1 + 0.55 * ch
                     ):
-                        is_empty_headrest = True
+                        is_distractor = True
                         break
-        if is_empty_headrest:
+            if not is_distractor and hs < 0.68 and bags:
+                h_box = (hx1, hy1, hx2, hy2)
+                for bx1, by1, bx2, by2, _ in bags:
+                    bw, bh = max(1.0, bx2 - bx1), max(1.0, by2 - by1)
+                    inside_bag = (
+                        (bx1 - 0.05 * bw <= hcx <= bx2 + 0.05 * bw)
+                        and (by1 - 0.05 * bh <= hcy <= by2 + 0.05 * bh)
+                    )
+                    if inside_bag or box_iou(h_box, (bx1, by1, bx2, by2)) >= 0.30:
+                        is_distractor = True
+                        break
+        if is_distractor:
             suppressed += 1
         else:
             heads.append((hx1, hy1, hx2, hy2, hs))
@@ -569,7 +592,7 @@ class Yolo26OnnxDetector:
         *,
         hybrid_mode: bool = False,
         imgsz: int = 640,
-        conf_head: float = 0.25,
+        conf_head: float = 0.35,
         conf_person_fallback: float = 0.45,
         iou_thres: float = 0.50,
     ) -> None:
@@ -720,13 +743,14 @@ class Yolo26OnnxDetector:
             gain=gain,
             pad_x=pad_x,
             pad_y=pad_y,
-            conf_thres=0.25,
+            conf_thres=0.22,
             iou_thres=self.iou_thres,
-            target_classes=[0, 56],
+            target_classes=[0, 24, 26, 56],
         )
 
         person_mask = c_all_cls == 0
         chair_mask = c_all_cls == 56
+        bag_mask = (c_all_cls == 24) | (c_all_cls == 26)
 
         raw_heads, raw_fallback, suppressed = fuse_head_and_person(
             head_xyxy=h_xyxy,
@@ -735,6 +759,8 @@ class Yolo26OnnxDetector:
             person_conf=c_all_conf[person_mask],
             chair_xyxy=c_all_xyxy[chair_mask],
             chair_conf=c_all_conf[chair_mask],
+            bag_xyxy=c_all_xyxy[bag_mask],
+            bag_conf=c_all_conf[bag_mask],
             conf_person_fallback=self.conf_person_fallback,
         )
         heads, fallback, ign_h, ign_b, roi_active = apply_roi_filter(
