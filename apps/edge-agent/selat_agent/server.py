@@ -36,11 +36,16 @@ class BuildCctvUrlPayload(BaseModel):
     channel: int = 1
 
 
+class SnapshotCameraPayload(BaseModel):
+    camera_source: str
+
+
 class TestStreamPayload(BaseModel):
     camera_source: str
     hybrid_mode: bool = True
     room_id: str | None = None
     send_to_server: bool = True
+    roi_polygon: list[list[float]] | None = None
 
 
 class UpsertStreamPayload(BaseModel):
@@ -57,6 +62,7 @@ class UpsertStreamPayload(BaseModel):
     auto_sleep_outside_hours: bool = True
     opening_hours: dict | None = None
     is_temporarily_closed: bool = False
+    roi_polygon: list[list[float]] | None = None
 
 
 class PatchStreamPayload(BaseModel):
@@ -64,6 +70,7 @@ class PatchStreamPayload(BaseModel):
     hybrid_mode: bool | None = None
     interval_seconds: int | None = Field(default=None, ge=5, le=3600)
     auto_sleep_outside_hours: bool | None = None
+    roi_polygon: list[list[float]] | None = None
 
 
 class GlobalPausePayload(BaseModel):
@@ -180,6 +187,13 @@ def create_local_agent_app(
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    @app.post("/api/cameras/snapshot")
+    def api_camera_snapshot(payload: SnapshotCameraPayload) -> dict:
+        try:
+            return sup.capture_calibration_snapshot(payload.camera_source)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     @app.post("/api/streams/test")
     def test_stream(payload: TestStreamPayload) -> dict:
         try:
@@ -189,6 +203,7 @@ def create_local_agent_app(
                 room_id=payload.room_id,
                 send_to_server=payload.send_to_server,
                 include_snapshot_preview=True,
+                roi_polygon=payload.roi_polygon,
             )
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -209,6 +224,7 @@ def create_local_agent_app(
             auto_sleep_outside_hours=payload.auto_sleep_outside_hours,
             opening_hours=payload.opening_hours,
             is_temporarily_closed=payload.is_temporarily_closed,
+            roi_polygon=payload.roi_polygon,
         )
         return {
             "ok": True,
@@ -225,6 +241,7 @@ def create_local_agent_app(
                 hybrid_mode=payload.hybrid_mode,
                 interval_seconds=payload.interval_seconds,
                 auto_sleep_outside_hours=payload.auto_sleep_outside_hours,
+                roi_polygon=payload.roi_polygon,
             )
             return {"ok": True, "state": sup.get_snapshot_state()}
         except KeyError as exc:

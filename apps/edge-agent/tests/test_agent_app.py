@@ -53,6 +53,12 @@ class EdgeAgentApplicationTests(unittest.TestCase):
         self.assertIn("JetBrainsMono-Variable.woff2", content)
         self.assertIn("seg-meter", content)
         self.assertIn("hero-banner", content)
+        self.assertIn("pairStep1", content)
+        self.assertIn("pairStep2", content)
+        self.assertIn("pairStep3", content)
+        self.assertIn("roiCanvas", content)
+        self.assertIn("Ambil Ulang Foto", content)
+        self.assertIn("Edit Zona ROI", content)
         self.assertNotIn("quick-create", content, "Room creation must live in Admin Web only")
         self.assertNotIn("Ruang Baru", content, "Room creation UI must not exist in Edge Agent")
 
@@ -153,7 +159,8 @@ class EdgeAgentApplicationTests(unittest.TestCase):
                 self.assertEqual(r_add1.status_code, 200)
                 s1_id = r_add1.json()["stream_id"]
 
-                # Add Camera 2 (Wi-Fi Tapo CCTV -> Ruang Baca Fasilkom) on the SAME PC!
+                # Add Camera 2 (Wi-Fi Tapo CCTV -> Ruang Baca Fasilkom) with Include Polygon ROI
+                roi_poly = [[0.15, 0.25], [0.85, 0.25], [0.85, 0.88], [0.15, 0.88]]
                 r_add2 = client.post(
                     "/api/streams",
                     json={
@@ -167,6 +174,7 @@ class EdgeAgentApplicationTests(unittest.TestCase):
                         "hybrid_mode": False,
                         "interval_seconds": 120,
                         "is_temporarily_closed": True,
+                        "roi_polygon": roi_poly,
                     },
                 )
                 self.assertEqual(r_add2.status_code, 200)
@@ -177,23 +185,69 @@ class EdgeAgentApplicationTests(unittest.TestCase):
                 state = r_state.json()
                 self.assertEqual(len(state["streams"]), 2)
                 self.assertEqual(state["stored_images_on_disk"], 0)
-                # Ensure RTSP password is masked in /api/state
+                # Ensure RTSP password is masked & ROI polygon is exposed in /api/state
                 s2_state = next(
                     s for s in state["streams"] if s["stream_id"] == s2_id
                 )
                 self.assertNotIn("rahasia", s2_state["camera_source_masked"])
                 self.assertEqual(s2_state["status"], "tidur_terjadwal")
+                self.assertTrue(s2_state["roi_active"])
+                self.assertEqual(len(s2_state["roi_polygon"]), 4)
 
-                # Patch HYBRID_MODE & pause on Camera 1
+                # Test RAM-only calibration snapshot & 1-click ROI test against a temporary synthetic image
+                import cv2
+                import numpy as np
+
+                sample_img_path = Path(self._tmp_dir.name) / "sample_room.jpg"
+                cv2.imwrite(str(sample_img_path), np.full((360, 640, 3), 200, dtype=np.uint8))
+
+                r_snap = client.post(
+                    "/api/cameras/snapshot",
+                    json={"camera_source": str(sample_img_path)},
+                )
+                self.assertEqual(r_snap.status_code, 200)
+                self.assertTrue(
+                    r_snap.json()["preview_data_url"].startswith("data:image/jpeg;base64,")
+                )
+
+                r_test_roi = client.post(
+                    "/api/streams/test",
+                    json={
+                        "camera_source": str(sample_img_path),
+                        "hybrid_mode": True,
+                        "room_id": None,
+                        "send_to_server": False,
+                        "roi_polygon": roi_poly,
+                    },
+                )
+                self.assertEqual(r_test_roi.status_code, 200)
+                self.assertTrue(r_test_roi.json()["roi_active"])
+                self.assertEqual(r_test_roi.json()["total_count"], 0)
+
+                # Patch HYBRID_MODE, pause & ROI reset on Camera 1 / Camera 2
                 r_patch = client.patch(
                     f"/api/streams/{s1_id}",
-                    json={"hybrid_mode": False, "enabled": False},
+                    json={"hybrid_mode": False, "enabled": False, "roi_polygon": roi_poly},
                 )
                 self.assertEqual(r_patch.status_code, 200)
 
                 # Verify persisted to config.json on disk
                 reloaded = AgentConfig.load(self.cfg_path)
                 self.assertEqual(len(reloaded.streams), 2)
+                self.assertEqual(len(reloaded.streams[0].roi_polygon), 4)
+                self.assertEqual(len(reloaded.streams[1].roi_polygon), 4)
+
+                # Reset ROI back to Full Frame ([])
+                r_reset_roi = client.patch(
+                    f"/api/streams/{s2_id}",
+                    json={"roi_polygon": []},
+                )
+                self.assertEqual(r_reset_roi.status_code, 200)
+                s2_after = next(
+                    s for s in r_reset_roi.json()["state"]["streams"] if s["stream_id"] == s2_id
+                )
+                self.assertFalse(s2_after["roi_active"])
+                self.assertEqual(s2_after["roi_polygon"], [])
 
                 # Delete Camera 1
                 r_del = client.delete(f"/api/streams/{s1_id}")

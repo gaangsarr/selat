@@ -26,7 +26,7 @@ from .camera import (
     open_video_capture,
     wipe_frame_from_ram,
 )
-from .config import AgentConfig, StreamAssignment, get_models_dir
+from .config import AgentConfig, StreamAssignment, get_models_dir, normalize_roi_polygon
 from .detector import DetectionResult, Yolo26OnnxDetector, draw_detections
 
 WIB_TZ = timezone(timedelta(hours=7))
@@ -185,11 +185,16 @@ class EdgeAgentSupervisor:
             )
         return self._detector
 
-    def _infer_frame(self, frame_bgr: Any, hybrid_mode: bool) -> DetectionResult:
+    def _infer_frame(
+        self,
+        frame_bgr: Any,
+        hybrid_mode: bool,
+        roi_polygon: list[list[float]] | None = None,
+    ) -> DetectionResult:
         with self._detector_lock:
             det = self._get_detector()
             det.hybrid_mode = bool(hybrid_mode)
-            return det.infer(frame_bgr)
+            return det.infer(frame_bgr, roi_polygon=roi_polygon)
 
     def unload_detector(self, *, trim_ram: bool = True) -> bool:
         """Release ONNX Runtime sessions from RAM when entering Auto-Sleep or Paused mode."""
@@ -347,6 +352,43 @@ class EdgeAgentSupervisor:
             return False, label
         return (not is_open), label
 
+    def capture_calibration_snapshot(
+        self,
+        camera_source: str,
+    ) -> dict[str, Any]:
+        """Capture 1 local RAM-only snapshot for Step 2 preview & ROI polygon drawing."""
+        frame = capture_single_snapshot(camera_source)
+        try:
+            h, w = frame.shape[:2]
+            out = frame
+            if w > 960:
+                scale = 960.0 / float(w)
+                out = cv2.resize(
+                    frame,
+                    (960, int(round(h * scale))),
+                    interpolation=cv2.INTER_AREA,
+                )
+            ok_jpg, buf = cv2.imencode(
+                ".jpg", out, [int(cv2.IMWRITE_JPEG_QUALITY), 82]
+            )
+            if out is not frame:
+                wipe_frame_from_ram(out)
+            if not ok_jpg:
+                raise RuntimeError("Gagal memproses gambar snapshot lokal.")
+            b64 = base64.b64encode(buf.tobytes()).decode("ascii")
+            return {
+                "ok": True,
+                "preview_data_url": f"data:image/jpeg;base64,{b64}",
+                "width": int(w),
+                "height": int(h),
+                "camera_masked": mask_camera_source(camera_source),
+            }
+        finally:
+            wipe_frame_from_ram(frame)
+            with self._lock:
+                self._total_frames_wiped += 1
+            trim_process_working_set(force=False, min_interval_sec=120.0)
+
     def test_camera_and_connection(
         self,
         *,
@@ -355,29 +397,34 @@ class EdgeAgentSupervisor:
         room_id: str | None = None,
         send_to_server: bool = True,
         include_snapshot_preview: bool = True,
+        roi_polygon: list[list[float]] | None = None,
     ) -> dict[str, Any]:
         """Run Step 3 1-click connection test (E-01 success or E-01B actionable failure)."""
+        clean_roi = normalize_roi_polygon(roi_polygon)
         frame = capture_single_snapshot(camera_source)
         preview_data_url: str | None = None
 
         try:
-            det_res = self._infer_frame(frame, hybrid_mode=hybrid_mode)
+            det_res = self._infer_frame(
+                frame, hybrid_mode=hybrid_mode, roi_polygon=clean_roi
+            )
             if include_snapshot_preview:
                 annotated = draw_detections(
                     frame,
                     det_res,
+                    roi_polygon=clean_roi,
                     extra_subtitle="Gambar uji lokal - langsung dihapus dari RAM (0 byte keluar)",
                 )
                 h, w = annotated.shape[:2]
-                if w > 720:
-                    scale = 720.0 / w
+                if w > 760:
+                    scale = 760.0 / w
                     annotated = cv2.resize(
                         annotated,
-                        (720, int(round(h * scale))),
+                        (760, int(round(h * scale))),
                         interpolation=cv2.INTER_AREA,
                     )
                 ok_jpg, buf = cv2.imencode(
-                    ".jpg", annotated, [int(cv2.IMWRITE_JPEG_QUALITY), 78]
+                    ".jpg", annotated, [int(cv2.IMWRITE_JPEG_QUALITY), 80]
                 )
                 wipe_frame_from_ram(annotated)
                 if ok_jpg:
@@ -422,6 +469,9 @@ class EdgeAgentSupervisor:
             "head_count": len(det_res.head_boxes),
             "body_fallback_count": len(det_res.fallback_body_boxes),
             "chair_suppressed": det_res.chair_suppressed,
+            "roi_active": det_res.roi_active,
+            "roi_ignored_count": len(det_res.ignored_head_boxes)
+            + len(det_res.ignored_body_boxes),
             "hybrid_mode": det_res.hybrid_mode,
             "inference_ms": round(det_res.inference_ms, 1),
             "camera_masked": mask_camera_source(camera_source),
@@ -446,8 +496,10 @@ class EdgeAgentSupervisor:
         auto_sleep_outside_hours: bool = True,
         opening_hours: dict[str, Any] | None = None,
         is_temporarily_closed: bool = False,
+        roi_polygon: list[list[float]] | None = None,
         stream_id: str | None = None,
     ) -> StreamAssignment:
+        clean_roi = normalize_roi_polygon(roi_polygon)
         with self._lock:
             existing = next(
                 (
@@ -476,6 +528,8 @@ class EdgeAgentSupervisor:
                 if isinstance(opening_hours, dict) and opening_hours:
                     existing.opening_hours = dict(opening_hours)
                 existing.is_temporarily_closed = bool(is_temporarily_closed)
+                if roi_polygon is not None:
+                    existing.roi_polygon = clean_roi
                 existing.enabled = True
                 target = existing
             else:
@@ -497,6 +551,7 @@ class EdgeAgentSupervisor:
                     if isinstance(opening_hours, dict)
                     else {},
                     is_temporarily_closed=bool(is_temporarily_closed),
+                    roi_polygon=clean_roi,
                 )
                 self.config.streams.append(target)
 
@@ -521,6 +576,7 @@ class EdgeAgentSupervisor:
         hybrid_mode: bool | None = None,
         interval_seconds: int | None = None,
         auto_sleep_outside_hours: bool | None = None,
+        roi_polygon: list[list[float]] | None = None,
     ) -> StreamAssignment:
         with self._lock:
             target = next(
@@ -540,6 +596,8 @@ class EdgeAgentSupervisor:
                 target.interval_seconds = max(5, int(interval_seconds))
             if auto_sleep_outside_hours is not None:
                 target.auto_sleep_outside_hours = bool(auto_sleep_outside_hours)
+            if roi_polygon is not None:
+                target.roi_polygon = normalize_roi_polygon(roi_polygon)
 
             rt = self._runtime.setdefault(stream_id, StreamRuntimeState())
             if not target.enabled or self._global_paused:
@@ -626,7 +684,11 @@ class EdgeAgentSupervisor:
         frame = None
         try:
             frame = capture_single_snapshot(stream.camera_source)
-            det_res = self._infer_frame(frame, hybrid_mode=stream.hybrid_mode)
+            det_res = self._infer_frame(
+                frame,
+                hybrid_mode=stream.hybrid_mode,
+                roi_polygon=stream.roi_polygon,
+            )
         except Exception as cam_exc:
             with self._lock:
                 rt = self._runtime.setdefault(
@@ -891,11 +953,14 @@ class EdgeAgentSupervisor:
                     continue
 
                 det_res = self._infer_frame(
-                    frame, hybrid_mode=current_stream.hybrid_mode
+                    frame,
+                    hybrid_mode=current_stream.hybrid_mode,
+                    roi_polygon=current_stream.roi_polygon,
                 )
                 annotated = draw_detections(
                     frame,
                     det_res,
+                    roi_polygon=current_stream.roi_polygon,
                     extra_subtitle=(
                         f"{current_stream.room_name} · Preview Lokal RAM (0 KB dikirim keluar)"
                     ),
@@ -1054,6 +1119,8 @@ class EdgeAgentSupervisor:
                         "camera_label": s.camera_label,
                         "camera_kind": s.camera_kind,
                         "hybrid_mode": s.hybrid_mode,
+                        "roi_polygon": s.roi_polygon,
+                        "roi_active": len(s.roi_polygon) >= 3,
                         "auto_sleep_outside_hours": s.auto_sleep_outside_hours,
                         "sleep_hint": rt.sleep_hint,
                         "interval_seconds": s.interval_seconds,

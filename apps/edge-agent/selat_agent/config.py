@@ -57,6 +57,23 @@ def get_config_file_path() -> Path:
     return base_dir / "config.json"
 
 
+def normalize_roi_polygon(raw: Any) -> list[list[float]]:
+    """Validate and clamp normalized [x, y] ROI polygon vertices to [0.0, 1.0]."""
+    if not isinstance(raw, list) or len(raw) < 3:
+        return []
+    cleaned: list[list[float]] = []
+    for pt in raw:
+        if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+            continue
+        try:
+            x = max(0.0, min(1.0, float(pt[0])))
+            y = max(0.0, min(1.0, float(pt[1])))
+        except (TypeError, ValueError):
+            continue
+        cleaned.append([round(x, 4), round(y, 4)])
+    return cleaned if len(cleaned) >= 3 else []
+
+
 @dataclass
 class StreamAssignment:
     stream_id: str
@@ -73,6 +90,7 @@ class StreamAssignment:
     auto_sleep_outside_hours: bool = True
     opening_hours: dict[str, Any] = field(default_factory=dict)
     is_temporarily_closed: bool = False
+    roi_polygon: list[list[float]] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> StreamAssignment:
@@ -94,6 +112,7 @@ class StreamAssignment:
             ),
             opening_hours=dict(raw_hours) if isinstance(raw_hours, dict) else {},
             is_temporarily_closed=bool(raw.get("is_temporarily_closed", False)),
+            roi_polygon=normalize_roi_polygon(raw.get("roi_polygon")),
         )
 
 

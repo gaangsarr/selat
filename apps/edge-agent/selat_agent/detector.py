@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -35,6 +35,68 @@ class DetectionResult:
     chair_suppressed: int
     hybrid_mode: bool
     inference_ms: float
+    ignored_head_boxes: list[BoxWithScore] = field(default_factory=list)
+    ignored_body_boxes: list[BoxWithScore] = field(default_factory=list)
+    roi_active: bool = False
+
+
+def apply_roi_filter(
+    head_boxes: Sequence[BoxWithScore],
+    body_boxes: Sequence[BoxWithScore],
+    roi_polygon: Sequence[Sequence[float]] | None,
+    orig_w: int,
+    orig_h: int,
+) -> tuple[
+    list[BoxWithScore],
+    list[BoxWithScore],
+    list[BoxWithScore],
+    list[BoxWithScore],
+    bool,
+]:
+    """Filter detections against normalized [0..1] Include Polygon ROI.
+
+    Uses head box center for head_boxes and upper-torso/shoulder anchor (25% down from top)
+    for fallback_body_boxes so seated students occluded by desks stay accurately matched.
+    """
+    if not roi_polygon or len(roi_polygon) < 3 or orig_w <= 0 or orig_h <= 0:
+        return list(head_boxes), list(body_boxes), [], [], False
+
+    poly_px = np.array(
+        [
+            [
+                max(0.0, min(1.0, float(pt[0]))) * float(orig_w),
+                max(0.0, min(1.0, float(pt[1]))) * float(orig_h),
+            ]
+            for pt in roi_polygon
+            if len(pt) >= 2
+        ],
+        dtype=np.float32,
+    )
+    if len(poly_px) < 3:
+        return list(head_boxes), list(body_boxes), [], [], False
+
+    poly_cv = poly_px.reshape((-1, 1, 2))
+    kept_heads: list[BoxWithScore] = []
+    ignored_heads: list[BoxWithScore] = []
+    for hb in head_boxes:
+        cx = 0.5 * (hb[0] + hb[2])
+        cy = 0.5 * (hb[1] + hb[3])
+        if cv2.pointPolygonTest(poly_cv, (float(cx), float(cy)), False) >= 0.0:
+            kept_heads.append(hb)
+        else:
+            ignored_heads.append(hb)
+
+    kept_bodies: list[BoxWithScore] = []
+    ignored_bodies: list[BoxWithScore] = []
+    for bb in body_boxes:
+        cx = 0.5 * (bb[0] + bb[2])
+        cy = bb[1] + 0.25 * max(1.0, bb[3] - bb[1])
+        if cv2.pointPolygonTest(poly_cv, (float(cx), float(cy)), False) >= 0.0:
+            kept_bodies.append(bb)
+        else:
+            ignored_bodies.append(bb)
+
+    return kept_heads, kept_bodies, ignored_heads, ignored_bodies, True
 
 
 def box_iou(
@@ -327,9 +389,10 @@ def draw_detections(
     image_bgr: np.ndarray,
     result: DetectionResult,
     *,
+    roi_polygon: Sequence[Sequence[float]] | None = None,
     extra_subtitle: str | None = None,
 ) -> np.ndarray:
-    """Draw bounding boxes and privacy-safe live stats overlay on a preview frame."""
+    """Draw bounding boxes, dimmed Include Polygon ROI, ignored boxes, and live stats overlay."""
     out = image_bgr.copy()
     h, w = out.shape[:2]
     thick = max(2, round(min(w, h) / 360))
@@ -339,8 +402,58 @@ def draw_detections(
     green_bg = (0, 135, 45)
     cyan = (245, 190, 0)
     cyan_bg = (155, 105, 0)
+    grey = (185, 195, 208)
+    grey_bg = (68, 76, 90)
+    roi_line = (234, 159, 21)
     white = (255, 255, 255)
     navy = (55, 35, 22)
+
+    if roi_polygon and len(roi_polygon) >= 3:
+        poly_pts = np.array(
+            [
+                [
+                    int(round(max(0.0, min(1.0, float(pt[0]))) * w)),
+                    int(round(max(0.0, min(1.0, float(pt[1]))) * h)),
+                ]
+                for pt in roi_polygon
+                if len(pt) >= 2
+            ],
+            dtype=np.int32,
+        )
+        if len(poly_pts) >= 3:
+            mask = np.zeros((h, w), dtype=np.uint8)
+            cv2.fillPoly(mask, [poly_pts], 255)
+            outside = mask == 0
+            dimmed = np.full_like(out, (28, 22, 16))
+            blended = cv2.addWeighted(out, 0.56, dimmed, 0.44, 0)
+            out[outside] = blended[outside]
+            cv2.polylines(
+                out, [poly_pts.reshape((-1, 1, 2))], True, roi_line, thick + 1, cv2.LINE_AA
+            )
+
+    ignored_all = list(result.ignored_head_boxes) + list(result.ignored_body_boxes)
+    for x1, y1, x2, y2, sc in ignored_all:
+        p1 = (int(round(x1)), int(round(y1)))
+        p2 = (int(round(x2)), int(round(y2)))
+        cv2.rectangle(out, p1, p2, grey, max(1, thick - 1))
+        lbl = f"diabaikan {sc:.2f}"
+        (tw, th), _ = cv2.getTextSize(
+            lbl, cv2.FONT_HERSHEY_SIMPLEX, font_scale * 0.78, 1
+        )
+        ty = max(th + 4, p1[1] - 2)
+        cv2.rectangle(
+            out, (p1[0], ty - th - 4), (p1[0] + tw + 4, ty + 2), grey_bg, -1
+        )
+        cv2.putText(
+            out,
+            lbl,
+            (p1[0] + 2, ty - 2),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            font_scale * 0.78,
+            white,
+            1,
+            cv2.LINE_AA,
+        )
 
     for x1, y1, x2, y2, sc in result.fallback_body_boxes:
         p1 = (int(round(x1)), int(round(y1)))
@@ -389,19 +502,36 @@ def draw_detections(
         )
 
     mode_str = "HYBRID ON (Head+Body+Chair)" if result.hybrid_mode else "CCTV HEAD-ONLY"
+    roi_ignored_n = len(result.ignored_head_boxes) + len(result.ignored_body_boxes)
+    roi_str = (
+        f" | ROI Aktif (diabaikan: {roi_ignored_n})"
+        if result.roi_active
+        else ""
+    )
     line1 = (
         f"SELAT: {result.total_count} orang "
         f"(Head: {len(result.head_boxes)} | +Body: {len(result.fallback_body_boxes)}) "
-        f"| {mode_str} | {result.inference_ms:.0f} ms"
+        f"| {mode_str}{roi_str} | {result.inference_ms:.0f} ms"
     )
     line2 = extra_subtitle or "[H] Toggle Hybrid  |  [S] Kirim ke Server  |  [Q] Keluar"
 
-    b_scale = max(0.50, min(0.75, w / 1200))
+    b_scale = max(0.45, min(0.72, w / 1200))
     (bw1, bh1), _ = cv2.getTextSize(line1, cv2.FONT_HERSHEY_SIMPLEX, b_scale, 2)
     (bw2, bh2), _ = cv2.getTextSize(
         line2, cv2.FONT_HERSHEY_SIMPLEX, b_scale * 0.82, 1
     )
-    box_w = max(bw1, bw2) + 24
+    max_text_w = max(120, w - 48)
+    if max(bw1, bw2) > max_text_w:
+        shrink = max_text_w / float(max(bw1, bw2))
+        b_scale = max(0.30, b_scale * shrink)
+        (bw1, bh1), _ = cv2.getTextSize(line1, cv2.FONT_HERSHEY_SIMPLEX, b_scale, 1)
+        (bw2, bh2), _ = cv2.getTextSize(
+            line2, cv2.FONT_HERSHEY_SIMPLEX, b_scale * 0.85, 1
+        )
+        hud_thick = 1
+    else:
+        hud_thick = 2
+    box_w = min(w - 20, max(bw1, bw2) + 24)
     box_h = bh1 + bh2 + 28
 
     cv2.rectangle(out, (10, 10), (10 + box_w, 10 + box_h), navy, -1)
@@ -413,7 +543,7 @@ def draw_detections(
         cv2.FONT_HERSHEY_SIMPLEX,
         b_scale,
         white,
-        2,
+        hud_thick,
         cv2.LINE_AA,
     )
     cv2.putText(
@@ -532,7 +662,12 @@ class Yolo26OnnxDetector:
             self._coco_session = None
             self._coco_input_name = None
 
-    def infer(self, frame_bgr: np.ndarray) -> DetectionResult:
+    def infer(
+        self,
+        frame_bgr: np.ndarray,
+        *,
+        roi_polygon: Sequence[Sequence[float]] | None = None,
+    ) -> DetectionResult:
         t0 = time.perf_counter()
         orig_h, orig_w = frame_bgr.shape[:2]
 
@@ -554,18 +689,24 @@ class Yolo26OnnxDetector:
         )
 
         if not self._hybrid_mode or not self._ensure_coco_loaded():
-            heads: list[BoxWithScore] = [
+            raw_heads: list[BoxWithScore] = [
                 (float(b[0]), float(b[1]), float(b[2]), float(b[3]), float(s))
                 for b, s in zip(h_xyxy, h_conf)
             ]
+            heads, bodies, ign_h, ign_b, roi_active = apply_roi_filter(
+                raw_heads, [], roi_polygon, orig_w, orig_h
+            )
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             return DetectionResult(
                 total_count=len(heads),
                 head_boxes=heads,
-                fallback_body_boxes=[],
+                fallback_body_boxes=bodies,
                 chair_suppressed=0,
                 hybrid_mode=False,
                 inference_ms=elapsed_ms,
+                ignored_head_boxes=ign_h,
+                ignored_body_boxes=ign_b,
+                roi_active=roi_active,
             )
 
         assert self._coco_session is not None and self._coco_input_name is not None
@@ -587,7 +728,7 @@ class Yolo26OnnxDetector:
         person_mask = c_all_cls == 0
         chair_mask = c_all_cls == 56
 
-        heads, fallback, suppressed = fuse_head_and_person(
+        raw_heads, raw_fallback, suppressed = fuse_head_and_person(
             head_xyxy=h_xyxy,
             head_conf=h_conf,
             person_xyxy=c_all_xyxy[person_mask],
@@ -595,6 +736,9 @@ class Yolo26OnnxDetector:
             chair_xyxy=c_all_xyxy[chair_mask],
             chair_conf=c_all_conf[chair_mask],
             conf_person_fallback=self.conf_person_fallback,
+        )
+        heads, fallback, ign_h, ign_b, roi_active = apply_roi_filter(
+            raw_heads, raw_fallback, roi_polygon, orig_w, orig_h
         )
 
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -605,4 +749,7 @@ class Yolo26OnnxDetector:
             chair_suppressed=suppressed,
             hybrid_mode=True,
             inference_ms=elapsed_ms,
+            ignored_head_boxes=ign_h,
+            ignored_body_boxes=ign_b,
+            roi_active=roi_active,
         )

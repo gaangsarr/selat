@@ -14,7 +14,12 @@ import selat_agent  # noqa: F401, E402  # sets BLAS/OpenMP thread caps before nu
 import numpy as np  # noqa: E402
 
 from selat_agent.camera import wipe_frame_from_ram  # noqa: E402
-from selat_agent.detector import Yolo26OnnxDetector  # noqa: E402
+from selat_agent.detector import (  # noqa: E402
+    DetectionResult,
+    Yolo26OnnxDetector,
+    apply_roi_filter,
+    draw_detections,
+)
 
 
 class PureOnnxDetectorTests(unittest.TestCase):
@@ -64,6 +69,49 @@ class PureOnnxDetectorTests(unittest.TestCase):
         # Turning off HYBRID_MODE frees the secondary COCO session cleanly
         det.hybrid_mode = False
         self.assertIsNone(det._coco_session)
+
+    def test_include_polygon_roi_filtering_and_draw_overlay(self) -> None:
+        # Normalized Include Polygon ROI covering central study area (x: 0.2..0.8, y: 0.3..0.9)
+        roi = [[0.2, 0.3], [0.8, 0.3], [0.8, 0.9], [0.2, 0.9]]
+        w, h = 1000, 1000
+
+        # Head inside ROI (center 500, 500) vs wall portrait above ROI (center 500, 120)
+        head_inside = (460.0, 460.0, 540.0, 540.0, 0.91)
+        head_wall_poster = (460.0, 80.0, 540.0, 160.0, 0.85)
+        # Body fallback whose upper torso (25% down = y 450) is inside ROI, even though legs extend past y=900
+        body_seated_inside = (300.0, 350.0, 420.0, 950.0, 0.80)
+        # Body walker in left corridor (x=80) outside ROI
+        body_corridor_outside = (40.0, 400.0, 120.0, 850.0, 0.78)
+
+        kh, kb, ih, ib, active = apply_roi_filter(
+            [head_inside, head_wall_poster],
+            [body_seated_inside, body_corridor_outside],
+            roi,
+            w,
+            h,
+        )
+        self.assertTrue(active)
+        self.assertEqual(kh, [head_inside])
+        self.assertEqual(ih, [head_wall_poster])
+        self.assertEqual(kb, [body_seated_inside])
+        self.assertEqual(ib, [body_corridor_outside])
+
+        res = DetectionResult(
+            total_count=len(kh) + len(kb),
+            head_boxes=kh,
+            fallback_body_boxes=kb,
+            chair_suppressed=0,
+            hybrid_mode=True,
+            inference_ms=42.0,
+            ignored_head_boxes=ih,
+            ignored_body_boxes=ib,
+            roi_active=True,
+        )
+        canvas = np.full((600, 800, 3), 220, dtype=np.uint8)
+        annotated = draw_detections(canvas, res, roi_polygon=roi)
+        self.assertEqual(annotated.shape, canvas.shape)
+        # Outside ROI pixels (top-left corner 10,10 is HUD, check 5,550 outside ROI) should be dimmed
+        self.assertLess(int(annotated[550, 10, 0]), int(canvas[550, 10, 0]))
 
 
 if __name__ == "__main__":
