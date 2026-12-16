@@ -43,6 +43,10 @@ import {
 } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { reportStatusLabel } from "@/lib/i18n/labels";
+import { trClient } from "@/lib/i18n/config";
 import type {
   AdminOperatorSession,
   AdminRoomUpsertInput,
@@ -56,6 +60,7 @@ import type {
 
 export default function AdminDashboardPage() {
   const [isHydrating, setIsHydrating] = useState<boolean>(true);
+  const { language, tr } = useLanguage();
   const [adminSession, setAdminSession] =
     useState<AdminOperatorSession | null>(null);
 
@@ -85,7 +90,10 @@ export default function AdminDashboardPage() {
         setLoadError(
           err instanceof Error
             ? err.message
-            : "Gagal memuat data panel operator fakultas."
+            : trClient(
+                "Gagal memuat data panel operator fakultas.",
+                "Couldn't load the faculty operator dashboard."
+              )
         );
       } finally {
         setIsLoadingData(false);
@@ -195,7 +203,10 @@ export default function AdminDashboardPage() {
       ])
     );
     toast.success(
-      `${created.name} berhasil ditambahkan ke daftar ruang ${adminSession.faculty.short_name}.`
+      tr(
+        `${created.name} berhasil ditambahkan ke daftar ruang ${adminSession.faculty.short_name}.`,
+        `${created.name} has been added to ${adminSession.faculty.short_name}'s rooms.`
+      )
     );
     setActiveTab("keys");
   }
@@ -209,7 +220,12 @@ export default function AdminDashboardPage() {
       )
     );
     setEditingRoom(null);
-    toast.success(`Perubahan pada ${updated.name} berhasil disimpan.`);
+    toast.success(
+      tr(
+        `Perubahan pada ${updated.name} berhasil disimpan.`,
+        `Changes to ${updated.name} have been saved.`
+      )
+    );
   }
 
   async function handleToggleTempClose(room: Room) {
@@ -226,14 +242,20 @@ export default function AdminDashboardPage() {
       );
       toast.success(
         nextClosed
-          ? `${room.name} ditandai Tutup Sementara di Portal Mahasiswa.`
-          : `${room.name} dibuka kembali sesuai jadwal operasional.`
+          ? tr(
+              `${room.name} ditandai Tutup Sementara di Portal Mahasiswa.`,
+              `${room.name} is now marked Temporarily Closed on the Student Portal.`
+            )
+          : tr(
+              `${room.name} dibuka kembali sesuai jadwal operasional.`,
+              `${room.name} is open again on its regular schedule.`
+            )
       );
     } catch (err) {
       toast.error(
         err instanceof Error
           ? err.message
-          : "Gagal mengubah status buka ruang."
+          : tr("Gagal mengubah status buka ruang.", "Couldn't change the room's open status.")
       );
     }
   }
@@ -244,11 +266,15 @@ export default function AdminDashboardPage() {
     try {
       await deleteAdminRoom(adminSession, deletingRoom.id);
       setRooms((prev) => prev.filter((r) => r.id !== deletingRoom.id));
-      toast.success(`${deletingRoom.name} telah dihapus.`);
+      toast.success(
+        tr(`${deletingRoom.name} telah dihapus.`, `${deletingRoom.name} has been deleted.`)
+      );
       setDeletingRoom(null);
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Gagal menghapus ruang."
+        err instanceof Error
+          ? err.message
+          : tr("Gagal menghapus ruang.", "Couldn't delete the room.")
       );
     } finally {
       setIsDeleting(false);
@@ -279,12 +305,17 @@ export default function AdminDashboardPage() {
             : item
         )
       );
-      toast.success(`Status laporan diperbarui menjadi "${nextStatus}".`);
+      toast.success(
+        tr(
+          `Status laporan diperbarui menjadi "${reportStatusLabel(nextStatus, "id")}".`,
+          `Report status changed to "${reportStatusLabel(nextStatus, "en")}".`
+        )
+      );
     } catch (err) {
       toast.error(
         err instanceof Error
           ? err.message
-          : "Gagal memperbarui status laporan."
+          : tr("Gagal memperbarui status laporan.", "Couldn't update the report status.")
       );
     }
   }
@@ -298,7 +329,7 @@ export default function AdminDashboardPage() {
             aria-hidden="true"
           />
           <p className="text-sm font-semibold text-selat-muted">
-            Memuat Panel Operator Fakultas...
+            {tr("Memuat Panel Operator Fakultas...", "Loading the Faculty Operator Panel...")}
           </p>
         </div>
       </div>
@@ -324,28 +355,28 @@ export default function AdminDashboardPage() {
   }[] = [
     {
       key: "overview",
-      label: "Ringkasan & koneksi",
+      label: tr("Ringkasan & koneksi", "Overview & connections"),
       Icon: LayoutDashboard,
     },
     {
       key: "keys",
-      label: "Ruang & kunci API",
+      label: tr("Ruang & kunci API", "Rooms & API keys"),
       Icon: KeyRound,
     },
     {
       key: "add-room",
-      label: "Tambah ruang",
+      label: tr("Tambah ruang", "Add room"),
       Icon: PlusCircle,
     },
     {
       key: "reports",
-      label: "Laporan kondisi",
+      label: tr("Laporan kondisi", "Room reports"),
       Icon: Flag,
       badge: newReportsCount > 0 ? newReportsCount : undefined,
     },
     {
       key: "privacy",
-      label: "Privasi & akses",
+      label: tr("Privasi & akses", "Privacy & access"),
       Icon: ShieldCheck,
     },
   ];
@@ -359,7 +390,7 @@ export default function AdminDashboardPage() {
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EBF6FD]">
               <Image
                 src="/brand/selat-logo-mark.svg"
-                alt="Logo SELAT"
+                alt={tr("Logo SELAT", "SELAT logo")}
                 width={28}
                 height={17}
                 priority
@@ -376,7 +407,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <nav
-            aria-label="Menu operator fakultas"
+            aria-label={tr("Menu operator fakultas", "Faculty operator menu")}
             className="mt-7 flex flex-col gap-1.5"
           >
             {sidebarItems.map(({ key, label, Icon, badge }) => {
@@ -410,12 +441,13 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="space-y-4 border-t border-selat-border pt-4">
+          <LanguageSwitcher className="w-full justify-between" />
           <Link
             href={`/kampus/${adminSession.faculty.campus_slug || "ui"}`}
             target="_blank"
             className="flex min-h-[40px] items-center justify-between rounded-xl bg-[#F7FBFE] px-3 py-2 text-xs font-semibold text-selat-link hover:bg-[#EBF6FD]"
           >
-            <span>Buka Portal Kampus</span>
+            <span>{tr("Buka Portal Kampus", "Open Campus Portal")}</span>
             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </Link>
 
@@ -432,7 +464,7 @@ export default function AdminDashboardPage() {
               className="mt-2 inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 text-xs font-semibold text-selat-muted underline underline-offset-4 hover:text-[#B4232E]"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden />
-              <span>Keluar</span>
+              <span>{tr("Keluar", "Sign out")}</span>
             </button>
           </div>
         </div>
@@ -445,7 +477,7 @@ export default function AdminDashboardPage() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EBF6FD]">
               <Image
                 src="/brand/selat-logo-mark.svg"
-                alt="Logo SELAT"
+                alt={tr("Logo SELAT", "SELAT logo")}
                 width={22}
                 height={13}
               />
@@ -458,6 +490,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <LanguageSwitcher showIcon={false} />
             <Link
               href={`/kampus/${adminSession.faculty.campus_slug || "ui"}`}
               className="inline-flex min-h-[40px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-selat-link hover:bg-[#EBF6FD]"
@@ -471,13 +504,13 @@ export default function AdminDashboardPage() {
               className="inline-flex min-h-[40px] cursor-pointer items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-selat-muted hover:bg-[#FDECEC] hover:text-[#B4232E]"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden />
-              <span>Keluar</span>
+              <span>{tr("Keluar", "Sign out")}</span>
             </button>
           </div>
         </div>
 
         <nav
-          aria-label="Menu operator seluler"
+          aria-label={tr("Menu operator seluler", "Mobile operator menu")}
           className="flex gap-1.5 overflow-x-auto px-4 pb-2.5"
         >
           {sidebarItems.map(({ key, label, badge }) => {
@@ -514,17 +547,36 @@ export default function AdminDashboardPage() {
               role="status"
               className="mb-5 rounded-2xl border border-[#F7DC9C] bg-[#FFF4D6] px-4 py-3 text-xs leading-relaxed font-medium break-words text-[#7A4E00]"
             >
-              <strong className="font-bold">Mode Pratinjau Lokal:</strong> Agar
-              akun{" "}
-              <code className="font-mono break-all">
-                admin.fasilkom@ui.ac.id
-              </code>{" "}
-              mendapat token JWT asli Supabase & akses penuh RLS (ubah ruang,
-              kunci API, dan laporan), jalankan file{" "}
-              <code className="font-mono break-all">
-                supabase/migrations/003_seed_admin_auth_user.sql
-              </code>{" "}
-              satu kali di SQL Editor Supabase proyek <strong>selat</strong>.
+              {language === "en" ? (
+                <>
+                  <strong className="font-bold">Local Preview Mode:</strong> To
+                  give{" "}
+                  <code className="font-mono break-all">
+                    admin.fasilkom@ui.ac.id
+                  </code>{" "}
+                  a real Supabase JWT and full RLS access (editing rooms, API
+                  keys, and reports), run{" "}
+                  <code className="font-mono break-all">
+                    supabase/migrations/003_seed_admin_auth_user.sql
+                  </code>{" "}
+                  once in the Supabase SQL Editor for the{" "}
+                  <strong>selat</strong> project.
+                </>
+              ) : (
+                <>
+                  <strong className="font-bold">Mode Pratinjau Lokal:</strong>{" "}
+                  Agar akun{" "}
+                  <code className="font-mono break-all">
+                    admin.fasilkom@ui.ac.id
+                  </code>{" "}
+                  mendapat token JWT asli Supabase & akses penuh RLS (ubah ruang,
+                  kunci API, dan laporan), jalankan file{" "}
+                  <code className="font-mono break-all">
+                    supabase/migrations/003_seed_admin_auth_user.sql
+                  </code>{" "}
+                  satu kali di SQL Editor Supabase proyek <strong>selat</strong>.
+                </>
+              )}
             </div>
           )}
           {loadError ? (
@@ -536,7 +588,7 @@ export default function AdminDashboardPage() {
                 <AlertTriangle className="h-6 w-6" aria-hidden />
               </div>
               <h2 className="mt-4 text-lg font-extrabold text-selat-navy">
-                Data operator belum dapat dimuat
+                {tr("Data operator belum dapat dimuat", "We couldn't load operator data")}
               </h2>
               <p className="mt-1.5 text-sm font-medium text-selat-muted">
                 {loadError}
@@ -547,7 +599,7 @@ export default function AdminDashboardPage() {
                 className="selat-btn-primary mt-5 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
               >
                 <RefreshCw className="h-4 w-4" aria-hidden />
-                <span>Coba lagi</span>
+                <span>{tr("Coba lagi", "Try again")}</span>
               </button>
             </div>
           ) : isLoadingData && rooms.length === 0 ? (
@@ -645,12 +697,12 @@ export default function AdminDashboardPage() {
           <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-selat-border bg-selat-canvas p-5 shadow-xl focus:outline-none sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <Dialog.Title className="text-xl font-extrabold text-selat-navy">
-                Edit ruang belajar
+                {tr("Edit ruang belajar", "Edit study space")}
               </Dialog.Title>
               <Dialog.Close asChild>
                 <button
                   type="button"
-                  aria-label="Tutup dialog edit ruang"
+                  aria-label={tr("Tutup dialog edit ruang", "Close edit room dialog")}
                   className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-selat-muted hover:bg-white hover:text-selat-navy"
                 >
                   <X className="h-5 w-5" aria-hidden />
@@ -682,12 +734,13 @@ export default function AdminDashboardPage() {
               <Trash2 className="h-5 w-5" aria-hidden />
             </div>
             <Dialog.Title className="mt-4 text-xl font-bold text-selat-navy">
-              Hapus {deletingRoom?.name}?
+              {tr(`Hapus ${deletingRoom?.name}?`, `Delete ${deletingRoom?.name}?`)}
             </Dialog.Title>
             <Dialog.Description className="mt-2 text-sm leading-relaxed font-medium text-selat-muted">
-              Ruang ini beserta riwayat log okupansi dan laporannya akan dihapus
-              permanen dari Portal Mahasiswa SELAT. Tindakan ini eksklusif
-              operator web dan tidak dapat dibatalkan.
+              {tr(
+                "Ruang ini beserta riwayat log okupansi dan laporannya akan dihapus permanen dari Portal Mahasiswa SELAT. Tindakan ini eksklusif operator web dan tidak dapat dibatalkan.",
+                "This room, along with its occupancy history and reports, will be permanently removed from the SELAT Student Portal. Only web operators can do this, and it can't be undone."
+              )}
             </Dialog.Description>
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Dialog.Close asChild>
@@ -695,7 +748,7 @@ export default function AdminDashboardPage() {
                   type="button"
                   className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-selat-border bg-white px-4 py-2 text-sm font-semibold text-selat-navy hover:bg-selat-input"
                 >
-                  Batal
+                  {tr("Batal", "Cancel")}
                 </button>
               </Dialog.Close>
               <button
@@ -704,7 +757,9 @@ export default function AdminDashboardPage() {
                 onClick={() => void handleConfirmDeleteRoom()}
                 className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl bg-[#B4232E] px-5 py-2 text-sm font-semibold text-white hover:bg-[#991B25] disabled:opacity-50"
               >
-                {isDeleting ? "Menghapus..." : "Ya, hapus ruang"}
+                {isDeleting
+                  ? tr("Menghapus...", "Deleting...")
+                  : tr("Ya, hapus ruang", "Yes, delete room")}
               </button>
             </div>
           </Dialog.Content>

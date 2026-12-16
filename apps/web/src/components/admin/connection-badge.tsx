@@ -1,7 +1,11 @@
+"use client";
+
 import React from "react";
 import { CheckCircle2, MinusCircle, Moon, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ConnectionStatus } from "@/lib/types";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { connectionStatusLabel, translateEngineLabel } from "@/lib/i18n/labels";
 
 export function ConnectionBadge({
   status,
@@ -14,6 +18,11 @@ export function ConnectionBadge({
   agentId?: string | null;
   className?: string;
 }) {
+  const { language } = useLanguage();
+  const text = label
+    ? translateEngineLabel(label, language)
+    : connectionStatusLabel(status, language);
+
   if (status === "terhubung") {
     return (
       <span
@@ -23,7 +32,7 @@ export function ConnectionBadge({
         )}
       >
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        <span>{label || "Terhubung"}</span>
+        <span>{text}</span>
         {agentId && (
           <span className="font-mono text-[11px] opacity-85">· {agentId}</span>
         )}
@@ -40,7 +49,7 @@ export function ConnectionBadge({
         )}
       >
         <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        <span>{label || "Tidur terjadwal"}</span>
+        <span>{text}</span>
         {agentId && (
           <span className="font-mono text-[11px] opacity-85">· {agentId}</span>
         )}
@@ -57,7 +66,7 @@ export function ConnectionBadge({
         )}
       >
         <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        <span>{label || "Terputus"}</span>
+        <span>{text}</span>
       </span>
     );
   }
@@ -70,7 +79,7 @@ export function ConnectionBadge({
       )}
     >
       <MinusCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span>{label || "Belum terhubung CCTV"}</span>
+      <span>{text}</span>
     </span>
   );
 }

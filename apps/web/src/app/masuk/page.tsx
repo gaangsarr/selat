@@ -19,6 +19,7 @@ import { isAllowedCampusEmail, useSelat } from "@/context/selat-context";
 import { evaluatePasswordStrength } from "@/lib/password-strength";
 import { doesEmailMatchCampusDomain, type Campus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 function sanitizeExplicitNextPath(raw: string | null): string | null {
   if (!raw) return null;
@@ -77,6 +78,7 @@ function MasukPageContent() {
     resendRegisterOtp,
     sendPasswordResetEmail,
   } = useSelat();
+  const { language, tr } = useLanguage();
 
   const tabParam = searchParams.get("tab");
   const campusParam = (searchParams.get("campus") || "").toLowerCase();
@@ -99,23 +101,33 @@ function MasukPageContent() {
     return null;
   }, [campusParam, campuses, explicitNextPath]);
 
+  const emailLocalPart = tr("nama.mahasiswa", "your.name");
   const emailPlaceholder = targetCampus
-    ? `nama.mahasiswa@${targetCampus.email_domain}`
-    : "nama.mahasiswa@ui.ac.id";
+    ? `${emailLocalPart}@${targetCampus.email_domain}`
+    : `${emailLocalPart}@ui.ac.id`;
 
   const reason = useMemo(() => {
     if (loginModalReason) return loginModalReason;
     if (targetCampus) {
-      return `Masuk atau daftar dengan email resmi @${targetCampus.email_domain} untuk membuka daftar ruang privat di ${targetCampus.name}.`;
+      return tr(
+        `Masuk atau daftar dengan email resmi @${targetCampus.email_domain} untuk membuka daftar ruang privat di ${targetCampus.name}.`,
+        `Sign in or sign up with an official @${targetCampus.email_domain} email to see private rooms at ${targetCampus.name}.`
+      );
     }
     if (explicitNextPath?.startsWith("/favorit")) {
-      return "Masuk dengan akun kampus untuk melihat dan menyimpan ruang favorit.";
+      return tr(
+        "Masuk dengan akun kampus untuk melihat dan menyimpan ruang favorit.",
+        "Sign in with your campus account to view and save favorite rooms."
+      );
     }
     if (explicitNextPath?.startsWith("/bandingkan")) {
-      return "Masuk dengan akun kampus untuk membandingkan ruang belajar.";
+      return tr(
+        "Masuk dengan akun kampus untuk membandingkan ruang belajar.",
+        "Sign in with your campus account to compare study spaces."
+      );
     }
     return null;
-  }, [explicitNextPath, loginModalReason, targetCampus]);
+  }, [explicitNextPath, loginModalReason, targetCampus, tr]);
 
   const [activeTab, setActiveTab] = useState<"masuk" | "daftar">(initialTab);
   const [forgotMode, setForgotMode] = useState(tabParam === "lupa");
@@ -134,8 +146,8 @@ function MasukPageContent() {
   const [isResending, setIsResending] = useState(false);
 
   const passwordStrength = useMemo(
-    () => evaluatePasswordStrength(password),
-    [password]
+    () => evaluatePasswordStrength(password, language),
+    [password, language]
   );
 
   useEffect(() => {
@@ -186,12 +198,20 @@ function MasukPageContent() {
 
     const cleanedEmail = email.trim().toLowerCase();
     if (!cleanedEmail) {
-      setFormError("Masukkan alamat email kampus Anda terlebih dahulu.");
+      setFormError(
+        tr(
+          "Masukkan alamat email kampus Anda terlebih dahulu.",
+          "Please enter your campus email first."
+        )
+      );
       return;
     }
     if (!isAllowedCampusEmail(cleanedEmail)) {
       setFormError(
-        "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+        tr(
+          "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id.",
+          "Please use an official campus email (.ac.id), such as @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, or @mahasiswa.itb.ac.id."
+        )
       );
       return;
     }
@@ -201,13 +221,19 @@ function MasukPageContent() {
       await sendPasswordResetEmail(cleanedEmail);
       setResetSent(true);
       setInfoNotice(
-        `Link atur ulang kata sandi telah dikirim ke ${cleanedEmail}. Periksa kotak masuk atau folder Spam Anda.`
+        tr(
+          `Link atur ulang kata sandi telah dikirim ke ${cleanedEmail}. Periksa kotak masuk atau folder Spam Anda.`,
+          `We've sent a password reset link to ${cleanedEmail}. Check your inbox or spam folder.`
+        )
       );
     } catch (err) {
       setFormError(
         err instanceof Error
           ? err.message
-          : "Gagal mengirim link atur ulang kata sandi."
+          : tr(
+              "Gagal mengirim link atur ulang kata sandi.",
+              "Couldn't send the password reset link."
+            )
       );
     } finally {
       setIsSubmitting(false);
@@ -221,24 +247,37 @@ function MasukPageContent() {
 
     const cleanedEmail = email.trim().toLowerCase();
     if (!cleanedEmail) {
-      setFormError("Masukkan alamat email kampus Anda terlebih dahulu.");
+      setFormError(
+        tr(
+          "Masukkan alamat email kampus Anda terlebih dahulu.",
+          "Please enter your campus email first."
+        )
+      );
       return;
     }
     if (!isAllowedCampusEmail(cleanedEmail)) {
       setFormError(
-        "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+        tr(
+          "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id.",
+          "Please use an official campus email (.ac.id), such as @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, or @mahasiswa.itb.ac.id."
+        )
       );
       return;
     }
     if (password.length < 6) {
-      setFormError("Kata sandi minimal 6 karakter.");
+      setFormError(
+        tr(
+          "Kata sandi minimal 6 karakter.",
+          "Your password must be at least 6 characters."
+        )
+      );
       return;
     }
 
     setIsSubmitting(true);
     try {
       await signInWithEmailPassword(cleanedEmail, password);
-      toast.success("Berhasil masuk ke SELAT.");
+      toast.success(tr("Berhasil masuk ke SELAT.", "You're signed in to SELAT."));
       router.replace(
         resolvePostLoginPath(
           explicitNextPath,
@@ -249,7 +288,9 @@ function MasukPageContent() {
       );
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Gagal masuk ke akun Anda."
+        err instanceof Error
+          ? err.message
+          : tr("Gagal masuk ke akun Anda.", "Couldn't sign you in.")
       );
     } finally {
       setIsSubmitting(false);
@@ -263,21 +304,34 @@ function MasukPageContent() {
 
     const cleanedEmail = email.trim().toLowerCase();
     if (!cleanedEmail) {
-      setFormError("Masukkan alamat email kampus Anda terlebih dahulu.");
+      setFormError(
+        tr(
+          "Masukkan alamat email kampus Anda terlebih dahulu.",
+          "Please enter your campus email first."
+        )
+      );
       return;
     }
     if (!isAllowedCampusEmail(cleanedEmail)) {
       setFormError(
-        "Pendaftaran hanya menerima email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+        tr(
+          "Pendaftaran hanya menerima email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id.",
+          "Sign-up only accepts official campus emails (.ac.id), such as @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, or @mahasiswa.itb.ac.id."
+        )
       );
       return;
     }
     if (password.length < 6) {
-      setFormError("Kata sandi minimal 6 karakter.");
+      setFormError(
+        tr(
+          "Kata sandi minimal 6 karakter.",
+          "Your password must be at least 6 characters."
+        )
+      );
       return;
     }
     if (password !== confirmPassword) {
-      setFormError("Konfirmasi kata sandi tidak sama.");
+      setFormError(tr("Konfirmasi kata sandi tidak sama.", "Passwords don't match."));
       return;
     }
 
@@ -285,7 +339,7 @@ function MasukPageContent() {
     try {
       const res = await registerWithEmailPassword(cleanedEmail, password);
       if (!res.needsOtp) {
-        toast.success("Akun berhasil dibuat.");
+        toast.success(tr("Akun berhasil dibuat.", "Your account has been created."));
         router.replace(
           resolvePostLoginPath(
             explicitNextPath,
@@ -298,11 +352,16 @@ function MasukPageContent() {
       }
       setRegisterStep("otp");
       setInfoNotice(
-        `Kode OTP 6 digit telah dikirim ke ${cleanedEmail}. Verifikasi ini hanya dilakukan sekali saat pendaftaran.`
+        tr(
+          `Kode OTP 6 digit telah dikirim ke ${cleanedEmail}. Verifikasi ini hanya dilakukan sekali saat pendaftaran.`,
+          `We've sent a 6-digit code to ${cleanedEmail}. You only need to verify once, when you sign up.`
+        )
       );
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Gagal mendaftarkan akun kampus."
+        err instanceof Error
+          ? err.message
+          : tr("Gagal mendaftarkan akun kampus.", "Couldn't create your campus account.")
       );
     } finally {
       setIsSubmitting(false);
@@ -314,14 +373,24 @@ function MasukPageContent() {
     setFormError(null);
 
     if (otpCode.trim().length < 6) {
-      setFormError("Masukkan kode verifikasi 6 digit dari email kampus Anda.");
+      setFormError(
+        tr(
+          "Masukkan kode verifikasi 6 digit dari email kampus Anda.",
+          "Enter the 6-digit verification code from your campus email."
+        )
+      );
       return;
     }
 
     setIsSubmitting(true);
     try {
       await verifyRegisterOtp(email, otpCode);
-      toast.success("Email kampus terverifikasi. Selamat datang di SELAT!");
+      toast.success(
+        tr(
+          "Email kampus terverifikasi. Selamat datang di SELAT!",
+          "Campus email verified. Welcome to SELAT!"
+        )
+      );
       router.replace(
         resolvePostLoginPath(
           explicitNextPath,
@@ -332,7 +401,9 @@ function MasukPageContent() {
       );
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Kode OTP tidak valid."
+        err instanceof Error
+          ? err.message
+          : tr("Kode OTP tidak valid.", "That code isn't valid.")
       );
     } finally {
       setIsSubmitting(false);
@@ -345,11 +416,16 @@ function MasukPageContent() {
     try {
       await resendRegisterOtp(email);
       setInfoNotice(
-        `Kode OTP baru telah dikirim ulang ke ${email.trim().toLowerCase()}.`
+        tr(
+          `Kode OTP baru telah dikirim ulang ke ${email.trim().toLowerCase()}.`,
+          `We've sent a new code to ${email.trim().toLowerCase()}.`
+        )
       );
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Gagal mengirim ulang kode OTP."
+        err instanceof Error
+          ? err.message
+          : tr("Gagal mengirim ulang kode OTP.", "Couldn't resend the code.")
       );
     } finally {
       setIsResending(false);
@@ -383,8 +459,8 @@ function MasukPageContent() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>
               {targetCampus
-                ? `Kembali ke ${targetCampus.name}`
-                : "Kembali ke Beranda"}
+                ? tr(`Kembali ke ${targetCampus.name}`, `Back to ${targetCampus.name}`)
+                : tr("Kembali ke Beranda", "Back to home")}
             </span>
           </Link>
         </div>
@@ -397,7 +473,7 @@ function MasukPageContent() {
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EBF6FD]">
                 <Image
                   src="/brand/selat-logo-mark.svg"
-                  alt="Logo SELAT"
+                  alt={tr("Logo SELAT", "SELAT logo")}
                   width={30}
                   height={18}
                   priority
@@ -406,19 +482,19 @@ function MasukPageContent() {
               <div>
                 <h1 className="text-xl font-extrabold tracking-tight text-selat-navy">
                   {forgotMode
-                    ? "Atur Ulang Kata Sandi"
+                    ? tr("Atur Ulang Kata Sandi", "Reset Your Password")
                     : activeTab === "masuk"
-                      ? "Masuk ke SELAT"
-                      : "Daftar Akun Kampus"}
+                      ? tr("Masuk ke SELAT", "Sign in to SELAT")
+                      : tr("Daftar Akun Kampus", "Create a Campus Account")}
                 </h1>
                 <p className="text-xs font-medium text-selat-muted">
-                  Portal Okupansi Ruang Belajar
+                  {tr("Portal Okupansi Ruang Belajar", "Study Space Occupancy Portal")}
                 </p>
               </div>
             </div>
             <Image
               src="/brand/sely-senyum.svg"
-              alt="Maskot Sely"
+              alt={tr("Maskot Sely", "Sely the mascot")}
               width={52}
               height={57}
               priority
@@ -437,7 +513,7 @@ function MasukPageContent() {
           <div
             className="mb-6 grid grid-cols-2 gap-1.5 rounded-2xl bg-[#EDF5FB] p-1"
             role="tablist"
-            aria-label="Pilih mode autentikasi"
+            aria-label={tr("Pilih mode autentikasi", "Choose sign-in or sign-up")}
           >
             <button
               type="button"
@@ -451,7 +527,7 @@ function MasukPageContent() {
                   : "text-selat-muted hover:text-selat-navy"
               )}
             >
-              Masuk
+              {tr("Masuk", "Sign in")}
             </button>
             <button
               type="button"
@@ -465,7 +541,7 @@ function MasukPageContent() {
                   : "text-selat-muted hover:text-selat-navy"
               )}
             >
-              Daftar
+              {tr("Daftar", "Sign up")}
             </button>
           </div>
 
@@ -482,7 +558,7 @@ function MasukPageContent() {
                   htmlFor="forgot-email"
                   className="mb-1.5 block text-sm font-semibold text-selat-navy"
                 >
-                  Email kampus terdaftar
+                  {tr("Email kampus terdaftar", "Registered campus email")}
                 </label>
                 <div className="relative">
                   <Mail
@@ -504,7 +580,10 @@ function MasukPageContent() {
                   />
                 </div>
                 <p className="mt-1.5 text-xs font-medium text-selat-muted">
-                  Kami akan mengirimkan link atur ulang kata sandi ke email kampus Anda.
+                  {tr(
+                    "Kami akan mengirimkan link atur ulang kata sandi ke email kampus Anda.",
+                    "We'll send a password reset link to your campus email."
+                  )}
                 </p>
               </div>
 
@@ -524,16 +603,16 @@ function MasukPageContent() {
               >
                 <span>
                   {isSubmitting
-                    ? "Mengirim link reset..."
+                    ? tr("Mengirim link reset...", "Sending reset link...")
                     : resetSent
-                      ? "Kirim Ulang Link Reset"
-                      : "Kirim Link Atur Ulang"}
+                      ? tr("Kirim Ulang Link Reset", "Resend Reset Link")
+                      : tr("Kirim Link Atur Ulang", "Send Reset Link")}
                 </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
 
               <p className="pt-1 text-center text-xs font-medium text-selat-muted">
-                Ingat kata sandi Anda?{" "}
+                {tr("Ingat kata sandi Anda?", "Remember your password?")}{" "}
                 <button
                   type="button"
                   onClick={() => {
@@ -544,7 +623,7 @@ function MasukPageContent() {
                   }}
                   className="cursor-pointer font-bold text-selat-link underline underline-offset-4 hover:text-selat-action-hover"
                 >
-                  Kembali ke Masuk
+                  {tr("Kembali ke Masuk", "Back to sign in")}
                 </button>
               </p>
             </form>
@@ -555,7 +634,7 @@ function MasukPageContent() {
                   htmlFor="login-email"
                   className="mb-1.5 block text-sm font-semibold text-selat-navy"
                 >
-                  Email kampus
+                  {tr("Email kampus", "Campus email")}
                 </label>
                 <div className="relative">
                   <Mail
@@ -584,7 +663,7 @@ function MasukPageContent() {
                     htmlFor="login-password"
                     className="block text-sm font-semibold text-selat-navy"
                   >
-                    Kata sandi
+                    {tr("Kata sandi", "Password")}
                   </label>
                   <button
                     type="button"
@@ -596,7 +675,7 @@ function MasukPageContent() {
                     }}
                     className="cursor-pointer text-xs font-bold text-selat-link hover:text-selat-action-hover hover:underline"
                   >
-                    Lupa kata sandi?
+                    {tr("Lupa kata sandi?", "Forgot password?")}
                   </button>
                 </div>
                 <div className="relative">
@@ -608,7 +687,7 @@ function MasukPageContent() {
                     id="login-password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
-                    placeholder="Masukkan kata sandi"
+                    placeholder={tr("Masukkan kata sandi", "Enter your password")}
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
@@ -621,8 +700,8 @@ function MasukPageContent() {
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={
                       showPassword
-                        ? "Sembunyikan kata sandi"
-                        : "Tampilkan kata sandi"
+                        ? tr("Sembunyikan kata sandi", "Hide password")
+                        : tr("Tampilkan kata sandi", "Show password")
                     }
                     className="absolute top-1/2 right-1.5 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-selat-subtle hover:bg-white/70 hover:text-selat-navy"
                   >
@@ -634,7 +713,10 @@ function MasukPageContent() {
                   </button>
                 </div>
                 <p className="mt-1.5 text-xs font-medium text-selat-muted">
-                  Akun terdaftar langsung masuk tanpa perlu kode OTP lagi.
+                  {tr(
+                    "Akun terdaftar langsung masuk tanpa perlu kode OTP lagi.",
+                    "Registered accounts sign in directly, with no OTP code needed."
+                  )}
                 </p>
               </div>
 
@@ -652,18 +734,22 @@ function MasukPageContent() {
                 disabled={isSubmitting}
                 className="selat-btn-primary inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <span>{isSubmitting ? "Memeriksa akun..." : "Masuk"}</span>
+                <span>
+                  {isSubmitting
+                    ? tr("Memeriksa akun...", "Checking your account...")
+                    : tr("Masuk", "Sign in")}
+                </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
 
               <p className="pt-1 text-center text-xs font-medium text-selat-muted">
-                Belum punya akun SELAT?{" "}
+                {tr("Belum punya akun SELAT?", "Don't have a SELAT account?")}{" "}
                 <button
                   type="button"
                   onClick={() => switchTab("daftar")}
                   className="cursor-pointer font-bold text-selat-link underline underline-offset-4 hover:text-selat-action-hover"
                 >
-                  Daftar dengan email kampus
+                  {tr("Daftar dengan email kampus", "Sign up with your campus email")}
                 </button>
               </p>
             </form>
@@ -678,7 +764,7 @@ function MasukPageContent() {
                   htmlFor="reg-email"
                   className="mb-1.5 block text-sm font-semibold text-selat-navy"
                 >
-                  Email kampus
+                  {tr("Email kampus", "Campus email")}
                 </label>
                 <div className="relative">
                   <Mail
@@ -700,9 +786,15 @@ function MasukPageContent() {
                   />
                 </div>
                 <p className="mt-1.5 text-xs font-medium text-selat-muted">
-                  Mendukung domain akademik resmi{" "}
-                  <span className="font-semibold text-selat-navy">.ac.id</span>.
-                  Kode OTP 6 digit hanya dikirim sekali saat pendaftaran.
+                  {tr(
+                    "Mendukung domain akademik resmi",
+                    "Works with official academic domains"
+                  )}{" "}
+                  <span className="font-semibold text-selat-navy">.ac.id</span>.{" "}
+                  {tr(
+                    "Kode OTP 6 digit hanya dikirim sekali saat pendaftaran.",
+                    "We'll only send a 6-digit OTP code once, when you sign up."
+                  )}
                 </p>
               </div>
 
@@ -712,7 +804,7 @@ function MasukPageContent() {
                     htmlFor="reg-password"
                     className="mb-1.5 block text-sm font-semibold text-selat-navy"
                   >
-                    Buat kata sandi
+                    {tr("Buat kata sandi", "Create a password")}
                   </label>
                   <div className="relative">
                     <Lock
@@ -723,7 +815,7 @@ function MasukPageContent() {
                       id="reg-password"
                       type={showPassword ? "text" : "password"}
                       autoComplete="new-password"
-                      placeholder="Minimal 6 karakter"
+                      placeholder={tr("Minimal 6 karakter", "At least 6 characters")}
                       value={password}
                       onChange={(e) => {
                         setPassword(e.target.value);
@@ -736,8 +828,8 @@ function MasukPageContent() {
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={
                         showPassword
-                          ? "Sembunyikan kata sandi"
-                          : "Tampilkan kata sandi"
+                          ? tr("Sembunyikan kata sandi", "Hide password")
+                          : tr("Tampilkan kata sandi", "Show password")
                       }
                       className="absolute top-1/2 right-1 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-selat-subtle hover:bg-white/70 hover:text-selat-navy"
                     >
@@ -755,7 +847,7 @@ function MasukPageContent() {
                     htmlFor="reg-confirm-password"
                     className="mb-1.5 block text-sm font-semibold text-selat-navy"
                   >
-                    Konfirmasi kata sandi
+                    {tr("Konfirmasi kata sandi", "Confirm password")}
                   </label>
                   <div className="relative">
                     <Lock
@@ -766,7 +858,7 @@ function MasukPageContent() {
                       id="reg-confirm-password"
                       type={showPassword ? "text" : "password"}
                       autoComplete="new-password"
-                      placeholder="Ulangi kata sandi"
+                      placeholder={tr("Ulangi kata sandi", "Re-enter your password")}
                       value={confirmPassword}
                       onChange={(e) => {
                         setConfirmPassword(e.target.value);
@@ -797,14 +889,14 @@ function MasukPageContent() {
                 <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                   {passwordStrength.level > 0 ? (
                     <span className="font-medium text-selat-muted">
-                      Keamanan:{" "}
+                      {tr("Keamanan:", "Strength:")}{" "}
                       <strong className={cn("font-bold", passwordStrength.textColor)}>
                         {passwordStrength.label}
                       </strong>
                     </span>
                   ) : (
                     <span className="font-medium text-selat-muted">
-                      Tingkat keamanan kata sandi
+                      {tr("Tingkat keamanan kata sandi", "Password strength")}
                     </span>
                   )}
                   <span className="font-medium text-selat-subtle">
@@ -829,20 +921,20 @@ function MasukPageContent() {
               >
                 <span>
                   {isSubmitting
-                    ? "Mengirim kode OTP..."
-                    : "Daftar & Kirim Kode OTP"}
+                    ? tr("Mengirim kode OTP...", "Sending OTP code...")
+                    : tr("Daftar & Kirim Kode OTP", "Sign Up & Send OTP Code")}
                 </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
 
               <p className="pt-1 text-center text-xs font-medium text-selat-muted">
-                Sudah punya akun?{" "}
+                {tr("Sudah punya akun?", "Already have an account?")}{" "}
                 <button
                   type="button"
                   onClick={() => switchTab("masuk")}
                   className="cursor-pointer font-bold text-selat-link underline underline-offset-4 hover:text-selat-action-hover"
                 >
-                  Langsung masuk di sini
+                  {tr("Langsung masuk di sini", "Sign in here")}
                 </button>
               </p>
             </form>
@@ -863,7 +955,7 @@ function MasukPageContent() {
                   htmlFor="reg-otp"
                   className="mb-1.5 block text-sm font-semibold text-selat-navy"
                 >
-                  Kode verifikasi (OTP)
+                  {tr("Kode verifikasi (OTP)", "Verification code (OTP)")}
                 </label>
                 <div className="relative">
                   <KeyRound
@@ -875,7 +967,7 @@ function MasukPageContent() {
                     type="text"
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    placeholder="Masukkan 6 digit kode OTP"
+                    placeholder={tr("Masukkan 6 digit kode OTP", "Enter the 6-digit OTP code")}
                     value={otpCode}
                     onChange={(e) => {
                       setOtpCode(e.target.value.replace(/\s+/g, ""));
@@ -903,8 +995,8 @@ function MasukPageContent() {
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 <span>
                   {isSubmitting
-                    ? "Memverifikasi OTP..."
-                    : "Verifikasi & Selesaikan Daftar"}
+                    ? tr("Memverifikasi OTP...", "Verifying code...")
+                    : tr("Verifikasi & Selesaikan Daftar", "Verify & Finish Sign-Up")}
                 </span>
               </button>
 
@@ -918,7 +1010,7 @@ function MasukPageContent() {
                   }}
                   className="min-h-[40px] cursor-pointer text-selat-muted hover:text-selat-navy"
                 >
-                  Ubah email
+                  {tr("Ubah email", "Change email")}
                 </button>
                 <button
                   type="button"
@@ -926,7 +1018,9 @@ function MasukPageContent() {
                   onClick={() => void handleResendOtp()}
                   className="min-h-[40px] cursor-pointer text-selat-link hover:text-selat-action-hover disabled:opacity-50"
                 >
-                  {isResending ? "Mengirim ulang..." : "Kirim ulang OTP"}
+                  {isResending
+                    ? tr("Mengirim ulang...", "Resending...")
+                    : tr("Kirim ulang OTP", "Resend code")}
                 </button>
               </div>
             </form>

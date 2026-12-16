@@ -7,7 +7,14 @@ import { useRouter } from "next/navigation";
 import { Plus, Trash2, X } from "lucide-react";
 import { OccupancyBar, StatusBadge } from "@/components/status-badge";
 import { useSelat } from "@/context/selat-context";
-import { formatRoomFreshness } from "@/lib/status-engine";
+import { useLanguage } from "@/lib/i18n/language-context";
+import {
+  facilityLabel,
+  formatRoomFreshnessLabel,
+  peopleCount,
+  roleLabel,
+  translateEngineLabel,
+} from "@/lib/i18n/labels";
 
 export default function ComparePage() {
   const router = useRouter();
@@ -21,6 +28,7 @@ export default function ComparePage() {
     clearCompare,
     canCompareRoom,
   } = useSelat();
+  const { language, tr } = useLanguage();
   const campusPortalHref = `/kampus/${userCampus?.slug || "ui"}`;
 
   useEffect(() => {
@@ -53,10 +61,13 @@ export default function ComparePage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]">
-              Bandingkan ruang belajar
+              {tr("Bandingkan ruang belajar", "Compare study spaces")}
             </h1>
           <p className="mt-1 text-sm font-medium text-selat-muted">
-            Bandingkan sampai 3 ruang secara berdampingan sebelum berangkat.
+            {tr(
+              "Bandingkan sampai 3 ruang secara berdampingan sebelum berangkat.",
+              "Line up to 3 rooms side by side before you head out."
+            )}
           </p>
         </div>
 
@@ -67,7 +78,7 @@ export default function ComparePage() {
             className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-selat-border bg-white px-4 py-2 text-xs font-semibold text-selat-muted hover:bg-[#FDECEC] hover:text-[#B4232E]"
           >
             <Trash2 className="h-4 w-4" aria-hidden />
-            <span>Kosongkan perbandingan</span>
+            <span>{tr("Kosongkan perbandingan", "Clear comparison")}</span>
           </button>
         )}
       </div>
@@ -77,29 +88,31 @@ export default function ComparePage() {
           <div className="selat-card mx-auto flex max-w-xl flex-col items-center rounded-3xl p-8 text-center">
             <Image
               src="/brand/sely-lambai.svg"
-              alt="Maskot Sely mengajak memilih ruang"
+              alt={tr("Maskot Sely mengajak memilih ruang", "Sely the mascot inviting you to pick rooms")}
               width={118}
               height={130}
             />
             <h2 className="mt-3 text-lg font-extrabold text-selat-navy">
-              Belum ada ruang yang dipilih
+              {tr("Belum ada ruang yang dipilih", "No rooms selected yet")}
             </h2>
             <p className="mt-1 text-sm font-medium text-selat-muted">
-              Pilih 2 sampai 3 ruang dari daftar di bawah atau dari halaman
-              Beranda untuk membandingkan kepadatan, jam buka, dan fasilitas.
+              {tr(
+                "Pilih 2 sampai 3 ruang dari daftar di bawah atau dari halaman Beranda untuk membandingkan kepadatan, jam buka, dan fasilitas.",
+                "Pick 2 or 3 rooms from the list below or from the home page to compare how busy they are, their opening hours, and facilities."
+              )}
             </p>
             <Link
               href={campusPortalHref}
               className="selat-btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold"
             >
-              Pilih ruang belajar
+              {tr("Pilih ruang belajar", "Choose study spaces")}
             </Link>
           </div>
 
           {candidateRooms.length > 0 && (
             <div className="mt-8">
               <h3 className="text-sm font-extrabold text-selat-navy">
-                Tambah cepat ruang populer
+                {tr("Tambah cepat ruang populer", "Quick add: popular rooms")}
               </h3>
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {candidateRooms.map((room) => (
@@ -132,7 +145,10 @@ export default function ComparePage() {
           {selectedRooms.length < 3 && candidateRooms.length > 0 && (
             <div className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-[#9BCBEB] bg-white/80 p-3.5">
               <span className="text-xs font-bold text-selat-navy">
-                Tambah ruang ({3 - selectedRooms.length} slot tersisa):
+                {tr(
+                  `Tambah ruang (${3 - selectedRooms.length} slot tersisa):`,
+                  `Add a room (${3 - selectedRooms.length} ${3 - selectedRooms.length === 1 ? "slot" : "slots"} left):`
+                )}
               </span>
               {candidateRooms.slice(0, 4).map((cand) => (
                 <button
@@ -157,7 +173,7 @@ export default function ComparePage() {
               }}
             >
               <div className="p-5 text-xs font-bold text-selat-subtle">
-                Parameter Ruang
+                {tr("Parameter Ruang", "Room details")}
               </div>
               {selectedRooms.map((room) => (
                 <div
@@ -181,7 +197,10 @@ export default function ComparePage() {
                   <button
                     type="button"
                     onClick={() => toggleCompare(room.id)}
-                    aria-label={`Keluarkan ${room.name} dari perbandingan`}
+                    aria-label={tr(
+                      `Keluarkan ${room.name} dari perbandingan`,
+                      `Remove ${room.name} from comparison`
+                    )}
                     className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-selat-muted hover:bg-[#FDECEC] hover:text-[#B4232E]"
                   >
                     <X className="h-4 w-4" aria-hidden />
@@ -198,7 +217,7 @@ export default function ComparePage() {
               }}
             >
               <div className="p-5 text-sm font-bold text-selat-navy">
-                Status
+                {tr("Status", "Status")}
               </div>
               {selectedRooms.map((room) => (
                 <div
@@ -218,7 +237,7 @@ export default function ComparePage() {
               }}
             >
               <div className="p-5 text-sm font-bold text-selat-navy">
-                Orang
+                {tr("Orang", "Occupancy")}
               </div>
               {selectedRooms.map((room) => (
                 <div
@@ -227,10 +246,10 @@ export default function ComparePage() {
                 >
                   <p className="text-base font-extrabold text-selat-navy">
                     {room.status === "Tutup"
-                      ? "Tutup"
+                      ? tr("Tutup", "Closed")
                       : room.occupancy_count !== null
-                        ? `${room.occupancy_count} / ${room.capacity} orang (${room.occupancy_pct}%)`
-                        : `-- / ${room.capacity} orang`}
+                        ? `${room.occupancy_count} / ${peopleCount(room.capacity, language)} (${room.occupancy_pct}%)`
+                        : `-- / ${peopleCount(room.capacity, language)}`}
                   </p>
                   <OccupancyBar
                     status={room.status}
@@ -249,14 +268,14 @@ export default function ComparePage() {
               }}
             >
               <div className="p-5 text-sm font-bold text-selat-navy">
-                Diperbarui
+                {tr("Diperbarui", "Last updated")}
               </div>
               {selectedRooms.map((room) => (
                 <div
                   key={room.id}
                   className="border-l border-[#EDF1F5] p-5 text-sm font-semibold text-selat-muted"
                 >
-                  {formatRoomFreshness(room)}
+                  {formatRoomFreshnessLabel(room, language)}
                 </div>
               ))}
             </div>
@@ -269,14 +288,17 @@ export default function ComparePage() {
               }}
             >
               <div className="p-5 text-sm font-bold text-selat-navy">
-                Jam buka hari ini
+                {tr("Jam buka hari ini", "Today's hours")}
               </div>
               {selectedRooms.map((room) => (
                 <div
                   key={room.id}
                   className="border-l border-[#EDF1F5] p-5 text-sm font-semibold text-selat-navy"
                 >
-                  {room.today_hours_label || "08.00 - 20.00"}
+                  {translateEngineLabel(
+                    room.today_hours_label || "08.00 - 20.00",
+                    language
+                  )}
                 </div>
               ))}
             </div>
@@ -289,7 +311,7 @@ export default function ComparePage() {
               }}
             >
               <div className="p-5 text-sm font-bold text-selat-navy">
-                Fasilitas
+                {tr("Fasilitas", "Facilities")}
               </div>
               {selectedRooms.map((room) => (
                 <div
@@ -301,7 +323,7 @@ export default function ComparePage() {
                       key={fac}
                       className="rounded-lg bg-[#F1F8FD] px-2.5 py-1 text-xs font-semibold text-selat-navy"
                     >
-                      {fac}
+                      {facilityLabel(fac, language)}
                     </span>
                   ))}
                 </div>
@@ -316,7 +338,7 @@ export default function ComparePage() {
               }}
             >
               <div className="p-5 text-sm font-bold text-selat-navy">
-                Akses
+                {tr("Akses", "Access")}
               </div>
               {selectedRooms.map((room) => (
                 <div
@@ -324,7 +346,9 @@ export default function ComparePage() {
                   className="border-l border-[#EDF1F5] p-5"
                 >
                   <p className="text-xs font-bold text-selat-navy">
-                    {room.allowed_roles.join(", ")}
+                    {room.allowed_roles
+                      .map((role) => roleLabel(role, language))
+                      .join(", ")}
                   </p>
                   <p className="mt-1 text-xs font-medium text-selat-muted">
                     {room.access_method}
@@ -359,7 +383,10 @@ export default function ComparePage() {
                   <button
                     type="button"
                     onClick={() => toggleCompare(room.id)}
-                    aria-label={`Hapus ${room.name} dari perbandingan`}
+                    aria-label={tr(
+                      `Hapus ${room.name} dari perbandingan`,
+                      `Remove ${room.name} from comparison`
+                    )}
                     className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-selat-muted hover:bg-[#FDECEC] hover:text-[#B4232E]"
                   >
                     <X className="h-5 w-5" aria-hidden />
@@ -369,17 +396,17 @@ export default function ComparePage() {
                 <div className="mt-3 flex items-center justify-between">
                   <StatusBadge status={room.status} size="sm" />
                   <span className="text-xs font-semibold text-selat-subtle">
-                    {formatRoomFreshness(room)}
+                    {formatRoomFreshnessLabel(room, language)}
                   </span>
                 </div>
 
                 <div className="mt-3">
                   <p className="text-base font-extrabold text-selat-navy">
                     {room.status === "Tutup"
-                      ? "Tutup"
+                      ? tr("Tutup", "Closed")
                       : room.occupancy_count !== null
-                        ? `${room.occupancy_count} / ${room.capacity} orang (${room.occupancy_pct}%)`
-                        : `-- / ${room.capacity} orang`}
+                        ? `${room.occupancy_count} / ${peopleCount(room.capacity, language)} (${room.occupancy_pct}%)`
+                        : `-- / ${peopleCount(room.capacity, language)}`}
                   </p>
                   <OccupancyBar
                     status={room.status}
@@ -391,21 +418,28 @@ export default function ComparePage() {
                 <dl className="mt-4 space-y-2.5 border-t border-[#EBF3FA] pt-3 text-xs">
                   <div className="flex justify-between gap-3">
                     <dt className="font-semibold text-selat-muted">
-                      Jam buka hari ini
+                      {tr("Jam buka hari ini", "Today's hours")}
                     </dt>
                     <dd className="font-bold text-selat-navy">
-                      {room.today_hours_label || "08.00 - 20.00"}
+                      {translateEngineLabel(
+                        room.today_hours_label || "08.00 - 20.00",
+                        language
+                      )}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="font-semibold text-selat-muted">Akses</dt>
+                    <dt className="font-semibold text-selat-muted">
+                      {tr("Akses", "Access")}
+                    </dt>
                     <dd className="text-right font-bold text-selat-navy">
-                      {room.allowed_roles.join(", ")}
+                      {room.allowed_roles
+                        .map((role) => roleLabel(role, language))
+                        .join(", ")}
                     </dd>
                   </div>
                   <div>
                     <dt className="font-semibold text-selat-muted">
-                      Fasilitas
+                      {tr("Fasilitas", "Facilities")}
                     </dt>
                     <dd className="mt-1.5 flex flex-wrap gap-1.5">
                       {room.facilities.map((fac) => (
@@ -413,7 +447,7 @@ export default function ComparePage() {
                           key={fac}
                           className="rounded-lg bg-[#F1F8FD] px-2 py-0.5 text-[11px] font-semibold text-selat-navy"
                         >
-                          {fac}
+                          {facilityLabel(fac, language)}
                         </span>
                       ))}
                     </dd>
@@ -424,7 +458,10 @@ export default function ComparePage() {
           </div>
 
           <p className="mt-4 text-xs font-medium text-selat-subtle">
-            Semua angka adalah kondisi terkini.
+            {tr(
+              "Semua angka adalah kondisi terkini.",
+              "All figures reflect current conditions."
+            )}
           </p>
         </>
       )}

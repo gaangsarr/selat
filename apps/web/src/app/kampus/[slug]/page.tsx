@@ -23,6 +23,8 @@ import { useSelat } from "@/context/selat-context";
 import { computeRoomsSummary } from "@/lib/status-engine";
 import { doesEmailMatchCampusDomain, type RoomStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { facilityLabel } from "@/lib/i18n/labels";
 
 type StatusBucket = "all" | "quiet" | "busy" | "inactive" | RoomStatus;
 
@@ -42,6 +44,7 @@ function CampusPortalContent() {
     refreshRooms,
     signOut,
   } = useSelat();
+  const { language, tr } = useLanguage();
 
   const initialFaculty = searchParams.get("fakultas") || "all";
 
@@ -164,6 +167,8 @@ function CampusPortalContent() {
           room.faculty_name,
           room.faculty_short_name,
           ...room.facilities,
+          // Nama fasilitas versi Inggris agar pencarian bahasa Inggris tetap cocok.
+          ...room.facilities.map((fac) => facilityLabel(fac, language)),
         ]
           .join(" ")
           .toLowerCase();
@@ -175,7 +180,7 @@ function CampusPortalContent() {
 
       return true;
     });
-  }, [activeQuery, campusRooms, selectedFaculty, selectedStatus]);
+  }, [activeQuery, campusRooms, language, selectedFaculty, selectedStatus]);
 
   const hasActiveFilter =
     Boolean(activeQuery) ||
@@ -232,7 +237,7 @@ function CampusPortalContent() {
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="mt-4 text-lg font-extrabold text-selat-navy">
-            Data kampus belum dapat dimuat
+            {tr("Data kampus belum dapat dimuat", "We couldn't load this campus")}
           </h1>
           <p className="mt-1.5 text-sm font-medium text-selat-muted">{error}</p>
           <button
@@ -241,7 +246,7 @@ function CampusPortalContent() {
             className="selat-btn-primary mt-5 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>Muat ulang sekarang</span>
+            <span>{tr("Muat ulang sekarang", "Try again")}</span>
           </button>
         </div>
       </div>
@@ -254,23 +259,25 @@ function CampusPortalContent() {
         <div className="selat-card flex flex-col items-center rounded-3xl p-8 text-center">
           <Image
             src="/brand/sely-kedip.svg"
-            alt="Maskot Sely mencari kampus"
+            alt={tr("Maskot Sely mencari kampus", "Sely the mascot looking for a campus")}
             width={110}
             height={119}
           />
           <h1 className="mt-3 text-xl font-extrabold text-selat-navy">
-            Kampus belum terdaftar di SELAT
+            {tr("Kampus belum terdaftar di SELAT", "This campus isn't on SELAT yet")}
           </h1>
           <p className="mt-1.5 text-sm font-medium text-selat-muted">
-            Periksa kembali alamat kampus atau pilih salah satu kampus aktif di
-            halaman utama SELAT.
+            {tr(
+              "Periksa kembali alamat kampus atau pilih salah satu kampus aktif di halaman utama SELAT.",
+              "Double-check the campus link, or pick one of the active campuses on the SELAT home page."
+            )}
           </p>
           <Link
             href="/"
             className="selat-btn-primary mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Kembali ke pencarian kampus</span>
+            <span>{tr("Kembali ke pencarian kampus", "Back to campus search")}</span>
           </Link>
         </div>
       </div>
@@ -295,7 +302,10 @@ function CampusPortalContent() {
                 {campus.name}
               </h1>
               <p className="mt-1 text-sm font-medium text-selat-muted">
-                {campusFaculties.length} fakultas dan unit terdaftar
+                {tr(
+                  `${campusFaculties.length} fakultas dan unit terdaftar`,
+                  `${campusFaculties.length} ${campusFaculties.length === 1 ? "faculty or unit" : "faculties and units"} registered`
+                )}
               </p>
             </div>
 
@@ -306,7 +316,10 @@ function CampusPortalContent() {
               >
                 <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
-                  {lockedFaculties.length} unit privat · Masuk @{campus.email_domain}
+                  {tr(
+                    `${lockedFaculties.length} unit privat · Masuk @${campus.email_domain}`,
+                    `${lockedFaculties.length} private ${lockedFaculties.length === 1 ? "unit" : "units"} · Sign in with @${campus.email_domain}`
+                  )}
                 </span>
               </Link>
             )}
@@ -316,7 +329,10 @@ function CampusPortalContent() {
           {!allFacultiesLocked && (
             <div
               className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3"
-              aria-label={`Ringkasan ketersediaan ruang ${campus.name}`}
+              aria-label={tr(
+                `Ringkasan ketersediaan ruang ${campus.name}`,
+                `${campus.name} room availability summary`
+              )}
             >
                 <button
                   type="button"
@@ -341,7 +357,7 @@ function CampusPortalContent() {
                     <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
                       {campusSummary.sepi_atau_kosong}
                     </strong>
-                    <span>ruang sepi atau kosong</span>
+                    <span>{tr("ruang sepi atau kosong", "quiet or empty")}</span>
                   </span>
                 </button>
 
@@ -368,7 +384,7 @@ function CampusPortalContent() {
                     <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
                       {campusSummary.ramai_atau_penuh}
                     </strong>
-                    <span>ruang ramai atau penuh</span>
+                    <span>{tr("ruang ramai atau penuh", "busy or full")}</span>
                   </span>
                 </button>
 
@@ -395,7 +411,7 @@ function CampusPortalContent() {
                     <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
                       {campusSummary.tutup_atau_tanpa_data}
                     </strong>
-                    <span>tutup atau tanpa data terkini</span>
+                    <span>{tr("tutup atau tanpa data terkini", "closed or no recent data")}</span>
                   </span>
                 </button>
             </div>
@@ -420,12 +436,16 @@ function CampusPortalContent() {
               id="heading-daftar-ruang"
               className="mt-4 text-xl font-extrabold text-selat-navy sm:text-2xl"
             >
-              Data {campus.name} sudah terdaftar di SELAT
+              {tr(
+                `Data ${campus.name} sudah terdaftar di SELAT`,
+                `${campus.name} is already on SELAT`
+              )}
             </h2>
             <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed font-medium text-selat-muted">
-              Pengelola unit di {campus.name} mengaktifkan perlindungan privasi
-              sehingga daftar ruang hanya dapat dilihat oleh sivitas yang sudah
-              terverifikasi dengan email{" "}
+              {tr(
+                `Pengelola unit di ${campus.name} mengaktifkan perlindungan privasi sehingga daftar ruang hanya dapat dilihat oleh sivitas yang sudah terverifikasi dengan email`,
+                `Units at ${campus.name} have turned on privacy protection, so the room list is only visible to campus members verified with an email from`
+              )}{" "}
               <span className="font-mono font-bold text-selat-navy">
                 @{campus.email_domain}
               </span>
@@ -435,9 +455,12 @@ function CampusPortalContent() {
             {isWrongCampusStudent ? (
               <div className="mt-6 space-y-3">
                 <p className="rounded-xl border border-[#F7DC9C] bg-[#FFF4D6] px-4 py-2.5 text-xs font-semibold text-[#7A4E00]">
-                  Anda saat ini masuk dengan akun{" "}
-                  <span className="font-mono">{session.email}</span>. Gunakan
-                  akun @{campus.email_domain} untuk membuka ruang kampus ini.
+                  {tr("Anda saat ini masuk dengan akun", "You're currently signed in as")}{" "}
+                  <span className="font-mono">{session.email}</span>.{" "}
+                  {tr(
+                    `Gunakan akun @${campus.email_domain} untuk membuka ruang kampus ini.`,
+                    `Use an @${campus.email_domain} account to see this campus's rooms.`
+                  )}
                 </p>
                 <button
                   type="button"
@@ -445,7 +468,12 @@ function CampusPortalContent() {
                   className="selat-btn-primary inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />
-                  <span>Ganti ke akun @{campus.email_domain}</span>
+                  <span>
+                    {tr(
+                      `Ganti ke akun @${campus.email_domain}`,
+                      `Switch to an @${campus.email_domain} account`
+                    )}
+                  </span>
                 </button>
               </div>
             ) : (
@@ -455,14 +483,19 @@ function CampusPortalContent() {
                   className="selat-btn-primary inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold sm:w-auto"
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />
-                  <span>Masuk dengan @{campus.email_domain}</span>
+                  <span>
+                    {tr(
+                      `Masuk dengan @${campus.email_domain}`,
+                      `Sign in with @${campus.email_domain}`
+                    )}
+                  </span>
                 </Link>
                 <Link
                   href={registerHref}
                   className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-selat-border bg-white px-5 py-2.5 text-sm font-semibold text-selat-navy transition-colors hover:bg-[#F1F8FD] sm:w-auto"
                 >
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
-                  <span>Daftar akun kampus</span>
+                  <span>{tr("Daftar akun kampus", "Create a campus account")}</span>
                 </Link>
               </div>
             )}
@@ -473,7 +506,10 @@ function CampusPortalContent() {
             {lockedFaculties.length > 0 && selectedFaculty === "all" && (
               <div
                 role="region"
-                aria-label="Unit fakultas dengan akses khusus sivitas kampus"
+                aria-label={tr(
+                  "Unit fakultas dengan akses khusus sivitas kampus",
+                  "Faculty units restricted to campus members"
+                )}
                 className="mb-6 rounded-2xl border border-[#B4E1FA] bg-[#EEF8FE] p-4 sm:p-5"
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -483,18 +519,26 @@ function CampusPortalContent() {
                     </div>
                     <div>
                       <h2 className="text-sm font-extrabold text-selat-navy sm:text-[15px]">
-                        {lockedFaculties.length} unit di {campus.name} membatasi
-                        daftar ruang khusus sivitas @{campus.email_domain}
+                        {tr(
+                          `${lockedFaculties.length} unit di ${campus.name} membatasi daftar ruang khusus sivitas @${campus.email_domain}`,
+                          `${lockedFaculties.length} ${lockedFaculties.length === 1 ? "unit" : "units"} at ${campus.name} only show their rooms to @${campus.email_domain} members`
+                        )}
                       </h2>
                       <p className="mt-1 text-xs leading-relaxed font-medium text-selat-muted">
-                        Unit terdaftar:{" "}
+                        {tr("Unit terdaftar:", "Registered units:")}{" "}
                         <strong className="font-bold text-selat-navy">
                           {lockedFaculties.map((f) => f.short_name).join(", ")}
                         </strong>
                         .{" "}
                         {isWrongCampusStudent
-                          ? `Anda saat ini masuk dengan ${session.email}.`
-                          : `Masuk atau daftar dengan email @${campus.email_domain} untuk membuka daftar ruang unit tersebut.`}
+                          ? tr(
+                              `Anda saat ini masuk dengan ${session.email}.`,
+                              `You're currently signed in as ${session.email}.`
+                            )
+                          : tr(
+                              `Masuk atau daftar dengan email @${campus.email_domain} untuk membuka daftar ruang unit tersebut.`,
+                              `Sign in or sign up with an @${campus.email_domain} email to see their rooms.`
+                            )}
                       </p>
                     </div>
                   </div>
@@ -507,7 +551,12 @@ function CampusPortalContent() {
                         className="selat-btn-primary inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold"
                       >
                         <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Ganti ke @{campus.email_domain}</span>
+                        <span>
+                          {tr(
+                            `Ganti ke @${campus.email_domain}`,
+                            `Switch to @${campus.email_domain}`
+                          )}
+                        </span>
                       </button>
                     ) : (
                       <>
@@ -516,13 +565,13 @@ function CampusPortalContent() {
                           className="selat-btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
                         >
                           <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Masuk</span>
+                          <span>{tr("Masuk", "Sign in")}</span>
                         </Link>
                         <Link
                           href={registerHref}
                           className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-selat-border bg-white px-4 py-2 text-xs font-semibold text-selat-navy hover:bg-[#F7FBFE]"
                         >
-                          <span>Daftar akun kampus</span>
+                          <span>{tr("Daftar akun kampus", "Create a campus account")}</span>
                         </Link>
                       </>
                     )}
@@ -539,8 +588,14 @@ function CampusPortalContent() {
                   className="text-lg font-extrabold tracking-tight text-selat-navy sm:text-xl"
                 >
                   {activeQuery
-                    ? `Hasil pencarian "${searchInput.trim() || appliedQuery}"`
-                    : `Daftar ruang belajar ${campus.name}`}
+                    ? tr(
+                        `Hasil pencarian "${searchInput.trim() || appliedQuery}"`,
+                        `Results for "${searchInput.trim() || appliedQuery}"`
+                      )
+                    : tr(
+                        `Daftar ruang belajar ${campus.name}`,
+                        `${campus.name} study spaces`
+                      )}
                 </h2>
 
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -551,14 +606,17 @@ function CampusPortalContent() {
                       className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-selat-border/80 bg-white px-3.5 text-xs font-semibold text-selat-link transition-colors hover:border-selat-border-strong hover:bg-[#EBF6FD]"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Reset filter</span>
+                      <span>{tr("Reset filter", "Reset filters")}</span>
                     </button>
                   )}
 
                   <form
                     onSubmit={handleSearchSubmit}
                     role="search"
-                    aria-label={`Cari ruang belajar di ${campus.name}`}
+                    aria-label={tr(
+                      `Cari ruang belajar di ${campus.name}`,
+                      `Search study spaces at ${campus.name}`
+                    )}
                     className="flex min-h-[44px] w-full flex-1 items-center rounded-xl border border-selat-border bg-white shadow-2xs transition-[border-color,box-shadow] focus-within:border-[#0C7BB8] focus-within:ring-2 focus-within:ring-[#0C7BB8]/20 hover:border-[#8CC9EE] sm:w-[250px] sm:flex-none lg:w-[270px]"
                   >
                     <Search
@@ -572,8 +630,11 @@ function CampusPortalContent() {
                         setSearchInput(e.target.value);
                         if (!e.target.value.trim()) setAppliedQuery("");
                       }}
-                      placeholder="Cari ruang atau gedung..."
-                      aria-label={`Cari ruang, gedung, atau fasilitas di ${campus.name}`}
+                      placeholder={tr("Cari ruang atau gedung...", "Search rooms or buildings...")}
+                      aria-label={tr(
+                        `Cari ruang, gedung, atau fasilitas di ${campus.name}`,
+                        `Search rooms, buildings, or facilities at ${campus.name}`
+                      )}
                       className="min-h-[42px] w-full bg-transparent px-2.5 text-sm font-medium text-selat-navy placeholder:text-selat-subtle/80 focus:outline-none focus-visible:!outline-none"
                     />
                     {searchInput && (
@@ -583,7 +644,7 @@ function CampusPortalContent() {
                           setSearchInput("");
                           setAppliedQuery("");
                         }}
-                        aria-label="Bersihkan kata pencarian"
+                        aria-label={tr("Bersihkan kata pencarian", "Clear search")}
                         className="mr-1 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-selat-subtle hover:bg-[#EEF7FD] hover:text-selat-navy"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -597,7 +658,10 @@ function CampusPortalContent() {
                   >
                     <button
                       type="button"
-                      aria-label="Filter berdasarkan fakultas atau unit"
+                      aria-label={tr(
+                        "Filter berdasarkan fakultas atau unit",
+                        "Filter by faculty or unit"
+                      )}
                       aria-haspopup="listbox"
                       aria-expanded={facultyMenuOpen}
                       onClick={() => setFacultyMenuOpen((prev) => !prev)}
@@ -615,7 +679,10 @@ function CampusPortalContent() {
                         />
                         <span className="truncate">
                           {selectedFaculty === "all"
-                            ? `Semua fakultas (${campusFaculties.length})`
+                            ? tr(
+                                `Semua fakultas (${campusFaculties.length})`,
+                                `All faculties (${campusFaculties.length})`
+                              )
                             : campusFaculties.find(
                                 (f) => f.slug === selectedFaculty
                               )?.short_name || selectedFaculty}
@@ -633,7 +700,7 @@ function CampusPortalContent() {
                     {facultyMenuOpen && (
                       <div
                         role="listbox"
-                        aria-label="Pilih fakultas atau unit"
+                        aria-label={tr("Pilih fakultas atau unit", "Choose a faculty or unit")}
                         className="absolute left-0 z-30 mt-2 max-h-72 w-full min-w-[240px] overflow-y-auto rounded-2xl border border-[#CBE4F8] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(10,105,158,0.22),0_4px_12px_rgba(30,43,79,0.06)] sm:right-0 sm:left-auto"
                       >
                         <button
@@ -652,7 +719,10 @@ function CampusPortalContent() {
                           )}
                         >
                           <span className="truncate">
-                            Semua fakultas ({campusFaculties.length})
+                            {tr(
+                              `Semua fakultas (${campusFaculties.length})`,
+                              `All faculties (${campusFaculties.length})`
+                            )}
                           </span>
                           {selectedFaculty === "all" && (
                             <Check
@@ -690,7 +760,7 @@ function CampusPortalContent() {
                                       className="h-3 w-3"
                                       aria-hidden="true"
                                     />
-                                    Privat
+                                    {tr("Privat", "Private")}
                                   </span>
                                 )}
                                 {isSelected && (
@@ -718,11 +788,16 @@ function CampusPortalContent() {
                     <Lock className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <h3 className="mt-4 text-lg font-extrabold text-selat-navy sm:text-xl">
-                    {selectedLockedFaculty.name} terdaftar di SELAT
+                    {tr(
+                      `${selectedLockedFaculty.name} terdaftar di SELAT`,
+                      `${selectedLockedFaculty.name} is on SELAT`
+                    )}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed font-medium text-selat-muted">
-                    Pengelola unit ini membatasi daftar ruang khusus untuk akun
-                    terverifikasi{" "}
+                    {tr(
+                      "Pengelola unit ini membatasi daftar ruang khusus untuk akun terverifikasi",
+                      "This unit only shows its rooms to verified accounts from"
+                    )}{" "}
                     <span className="font-mono font-bold text-selat-navy">
                       @{campus.email_domain}
                     </span>
@@ -731,7 +806,7 @@ function CampusPortalContent() {
                   {isWrongCampusStudent ? (
                     <div className="mt-5 space-y-3">
                       <p className="rounded-xl border border-[#F7DC9C] bg-[#FFF4D6] px-3.5 py-2 text-xs font-semibold text-[#7A4E00]">
-                        Anda saat ini masuk sebagai{" "}
+                        {tr("Anda saat ini masuk sebagai", "You're currently signed in as")}{" "}
                         <span className="font-mono">{session.email}</span>.
                       </p>
                       <button
@@ -740,7 +815,12 @@ function CampusPortalContent() {
                         className="selat-btn-primary inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
                       >
                         <LogIn className="h-4 w-4" aria-hidden="true" />
-                        <span>Ganti ke akun @{campus.email_domain}</span>
+                        <span>
+                          {tr(
+                            `Ganti ke akun @${campus.email_domain}`,
+                            `Switch to an @${campus.email_domain} account`
+                          )}
+                        </span>
                       </button>
                     </div>
                   ) : (
@@ -750,13 +830,18 @@ function CampusPortalContent() {
                         className="selat-btn-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
                       >
                         <LogIn className="h-4 w-4" aria-hidden="true" />
-                        <span>Masuk @{campus.email_domain}</span>
+                        <span>
+                          {tr(
+                            `Masuk @${campus.email_domain}`,
+                            `Sign in with @${campus.email_domain}`
+                          )}
+                        </span>
                       </Link>
                       <Link
                         href={registerHref}
                         className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-selat-border bg-white px-5 py-2.5 text-sm font-semibold text-selat-navy hover:bg-[#F1F8FD]"
                       >
-                        <span>Daftar akun</span>
+                        <span>{tr("Daftar akun", "Sign up")}</span>
                       </Link>
                     </div>
                   )}
@@ -765,16 +850,21 @@ function CampusPortalContent() {
                 <div className="selat-card mx-auto mt-12 flex max-w-lg flex-col items-center rounded-3xl p-8 text-center sm:mt-16">
                   <Image
                     src="/brand/sely-kedip.svg"
-                    alt="Maskot Sely mencari ruang"
+                    alt={tr("Maskot Sely mencari ruang", "Sely the mascot searching for rooms")}
                     width={108}
                     height={117}
                   />
                   <h3 className="mt-3 text-lg font-extrabold text-selat-navy">
-                    Tidak ada ruang yang cocok dengan filter ini
+                    {tr(
+                      "Tidak ada ruang yang cocok dengan filter ini",
+                      "No rooms match these filters"
+                    )}
                   </h3>
                   <p className="mt-1 text-sm font-medium text-selat-muted">
-                    Coba kata kunci gedung lain atau tampilkan kembali seluruh
-                    ruang yang tersedia di {campus.name}.
+                    {tr(
+                      `Coba kata kunci gedung lain atau tampilkan kembali seluruh ruang yang tersedia di ${campus.name}.`,
+                      `Try a different building name, or show all available rooms at ${campus.name} again.`
+                    )}
                   </p>
                   <button
                     type="button"
@@ -782,7 +872,7 @@ function CampusPortalContent() {
                     className="selat-btn-primary mt-5 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                    <span>Tampilkan semua ruang</span>
+                    <span>{tr("Tampilkan semua ruang", "Show all rooms")}</span>
                   </button>
                 </div>
               ) : (

@@ -4,6 +4,8 @@ import Script from "next/script";
 import { Toaster } from "sonner";
 import { PortalShell } from "@/components/portal-shell";
 import { SelatProvider } from "@/context/selat-context";
+import { LanguageProvider } from "@/lib/i18n/language-context";
+import { getServerLanguage } from "@/lib/i18n/server";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -21,11 +23,21 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "SELAT · Platform Okupansi Ruang Belajar Kampus",
-  description:
-    "Cek ruang belajar kampus yang masih lega sebelum berangkat. Pemantauan okupansi real-time ramah privasi untuk kampus Indonesia.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const language = await getServerLanguage();
+  if (language === "en") {
+    return {
+      title: "SELAT · Campus Study Space Occupancy",
+      description:
+        "See which campus study spaces still have room before you head out. Real-time, privacy-first occupancy monitoring for Indonesian campuses.",
+    };
+  }
+  return {
+    title: "SELAT · Platform Okupansi Ruang Belajar Kampus",
+    description:
+      "Cek ruang belajar kampus yang masih lega sebelum berangkat. Pemantauan okupansi real-time ramah privasi untuk kampus Indonesia.",
+  };
+}
 
 const clarityProjectId = (
   process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID ?? "ztm2jjrfbk"
@@ -33,17 +45,20 @@ const clarityProjectId = (
 const shouldLoadClarity =
   process.env.NODE_ENV === "production" && clarityProjectId.length > 0;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const language = await getServerLanguage();
+
   return (
     <html
-      lang="id"
+      lang={language}
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen bg-selat-canvas text-selat-navy antialiased">
+        <LanguageProvider initialLanguage={language}>
         <SelatProvider>
           <PortalShell>{children}</PortalShell>
           <Toaster
@@ -54,6 +69,7 @@ export default function RootLayout({
             }}
           />
         </SelatProvider>
+        </LanguageProvider>
         {shouldLoadClarity ? (
           <Script id="microsoft-clarity" strategy="afterInteractive">
             {`

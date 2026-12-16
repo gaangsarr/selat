@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { RoomCard } from "@/components/room-card";
 import { useSelat } from "@/context/selat-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export default function FavoritesPage() {
   const router = useRouter();
@@ -17,6 +18,7 @@ export default function FavoritesPage() {
     favoriteIds,
     canFavoriteRoom,
   } = useSelat();
+  const { tr } = useLanguage();
   const campusPortalHref = `/kampus/${userCampus?.slug || "ui"}`;
 
   useEffect(() => {
@@ -44,10 +46,13 @@ export default function FavoritesPage() {
       <div className="mx-auto max-w-[1320px] px-4 pt-5 sm:px-6 sm:pt-6">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]">
-          Ruang favorit
+          {tr("Ruang favorit", "Saved rooms")}
         </h1>
         <p className="mt-1 text-sm font-medium text-selat-muted">
-          Kondisi terkini ruang yang kamu simpan.
+          {tr(
+            "Kondisi terkini ruang yang kamu simpan.",
+            "Live conditions for the rooms you've saved."
+          )}
         </p>
       </div>
 
@@ -55,22 +60,24 @@ export default function FavoritesPage() {
         <section className="selat-card mx-auto mt-8 flex max-w-lg flex-col items-center rounded-3xl p-8 text-center">
           <Image
             src="/brand/sely-diam.svg"
-            alt="Maskot Sely menunggu ruang favorit"
+            alt={tr("Maskot Sely menunggu ruang favorit", "Sely the mascot waiting for saved rooms")}
             width={116}
             height={125}
           />
           <h2 className="mt-3 text-lg font-extrabold text-selat-navy">
-            Belum ada ruang favorit tersimpan
+            {tr("Belum ada ruang favorit tersimpan", "No saved rooms yet")}
           </h2>
           <p className="mt-1.5 text-sm font-medium text-selat-muted">
-            Tekan ikon markah pada kartu ruang atau halaman detail untuk
-            memantau ruang belajar langgananmu di sini.
+            {tr(
+              "Tekan ikon markah pada kartu ruang atau halaman detail untuk memantau ruang belajar langgananmu di sini.",
+              "Tap the bookmark icon on a room card or detail page to keep an eye on your go-to study spots here."
+            )}
           </p>
           <Link
             href={campusPortalHref}
             className="selat-btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold"
           >
-            Lihat daftar ruang
+            {tr("Lihat daftar ruang", "Browse rooms")}
           </Link>
         </section>
       ) : (
@@ -86,15 +93,15 @@ export default function FavoritesPage() {
           >
             <Image
               src="/brand/sely-diam.svg"
-              alt="Maskot Sely"
+              alt={tr("Maskot Sely", "Sely the mascot")}
               width={92}
               height={100}
             />
             <span className="text-[15px] font-semibold text-selat-muted">
-              Tambah ruang lain
+              {tr("Tambah ruang lain", "Add another room")}
             </span>
             <span className="text-[13px] font-semibold text-selat-link underline underline-offset-4">
-              Lihat daftar ruang
+              {tr("Lihat daftar ruang", "Browse rooms")}
             </span>
           </Link>
         </div>

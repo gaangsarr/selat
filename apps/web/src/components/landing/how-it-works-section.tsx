@@ -4,22 +4,29 @@ import React, { useEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 const STEPS = [
   {
-    title: "Pilih kampusmu",
-    description:
-      "Cari universitasmu dan lihat daftar ruang belajar yang tersedia hari ini.",
+    title: { id: "Pilih kampusmu", en: "Pick your campus" },
+    description: {
+      id: "Cari universitasmu dan lihat daftar ruang belajar yang tersedia hari ini.",
+      en: "Look up your university and see which study spaces are open today.",
+    },
   },
   {
-    title: "Temukan yang pas",
-    description:
-      "Saring dan bandingkan ruang berdasarkan kepadatan, fasilitas, dan jam buka.",
+    title: { id: "Temukan yang pas", en: "Find the right fit" },
+    description: {
+      id: "Saring dan bandingkan ruang berdasarkan kepadatan, fasilitas, dan jam buka.",
+      en: "Filter and compare rooms by how busy they are, facilities, and opening hours.",
+    },
   },
   {
-    title: "Langsung berangkat",
-    description:
-      "Tuju ruang yang paling lega dan kembali fokus mengerjakan tugasmu.",
+    title: { id: "Langsung berangkat", en: "Head straight there" },
+    description: {
+      id: "Tuju ruang yang paling lega dan kembali fokus mengerjakan tugasmu.",
+      en: "Go to the roomiest spot and get back to your work.",
+    },
   },
 ] as const;
 
@@ -37,6 +44,7 @@ export function HowItWorksSection() {
 
   const [inView, setInView] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
+  const { language, tr } = useLanguage();
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -169,8 +177,17 @@ export function HowItWorksSection() {
             id="heading-cara-pakai"
             className="text-[28px] leading-[1.16] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
           >
-            Dari mencari sampai{" "}
-            <span className="text-[#0A699E]">mulai belajar.</span>
+            {language === "en" ? (
+              <>
+                From searching to{" "}
+                <span className="text-[#0A699E]">studying.</span>
+              </>
+            ) : (
+              <>
+                Dari mencari sampai{" "}
+                <span className="text-[#0A699E]">mulai belajar.</span>
+              </>
+            )}
           </h2>
         </ScrollReveal>
 
@@ -213,7 +230,7 @@ export function HowItWorksSection() {
               const isActive = idx === activeStep;
 
               return (
-                <ScrollReveal key={stepItem.title} delayMs={idx * 80}>
+                <ScrollReveal key={stepItem.title.id} delayMs={idx * 80}>
                   <button
                     type="button"
                     onClick={() => handleSelectStep(idx)}
@@ -228,7 +245,7 @@ export function HowItWorksSection() {
                           : "text-selat-navy group-hover:text-[#0A699E]"
                       )}
                     >
-                      {stepItem.title}
+                      {stepItem.title[language]}
                     </h3>
                     <p
                       className={cn(
@@ -236,7 +253,7 @@ export function HowItWorksSection() {
                         isActive ? "text-selat-navy/85" : "text-selat-muted"
                       )}
                     >
-                      {stepItem.description}
+                      {stepItem.description[language]}
                     </p>
                   </button>
                 </ScrollReveal>
@@ -251,8 +268,10 @@ export function HowItWorksSection() {
           className="mt-12 flex flex-col gap-5 rounded-3xl border border-[#DCEBF7] bg-white/85 px-5 py-5 sm:mt-16 sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6"
         >
           <p className="max-w-2xl text-sm leading-relaxed font-medium text-selat-muted sm:text-[15px]">
-            Tanpa instal aplikasi. Langsung buka dari browser, dan cukup
-            verifikasi email kampus bila fakultas mengaktifkan mode privat.
+            {tr(
+              "Tanpa instal aplikasi. Langsung buka dari browser, dan cukup verifikasi email kampus bila fakultas mengaktifkan mode privat.",
+              "No app to install. Just open it in your browser, and verify your campus email only if a faculty has turned on private mode."
+            )}
           </p>
 
           <button
@@ -260,7 +279,7 @@ export function HowItWorksSection() {
             onClick={handleJumpToSearch}
             className="selat-btn-primary inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 self-start rounded-xl px-5 py-2.5 text-sm font-semibold transition-transform active:scale-[0.98] sm:self-auto"
           >
-            <span>Cari kampus sekarang</span>
+            <span>{tr("Cari kampus sekarang", "Find your campus now")}</span>
             <ArrowUp className="h-4 w-4" aria-hidden="true" />
           </button>
         </ScrollReveal>

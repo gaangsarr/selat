@@ -1,3 +1,5 @@
+import type { Language } from "@/lib/i18n/config";
+
 export interface PasswordStrength {
   level: 0 | 1 | 2 | 3 | 4;
   label: string;
@@ -6,14 +8,20 @@ export interface PasswordStrength {
   hint: string;
 }
 
-export function evaluatePasswordStrength(pwd: string): PasswordStrength {
+export function evaluatePasswordStrength(
+  pwd: string,
+  language: Language = "id"
+): PasswordStrength {
+  const en = language === "en";
   if (!pwd) {
     return {
       level: 0,
       label: "",
       barColor: "#E2ECF5",
       textColor: "text-selat-muted",
-      hint: "Minimal 6 karakter. Kombinasikan huruf besar, angka, dan simbol.",
+      hint: en
+        ? "At least 6 characters. Mix in uppercase letters, numbers, and symbols."
+        : "Minimal 6 karakter. Kombinasikan huruf besar, angka, dan simbol.",
     };
   }
 
@@ -42,20 +50,24 @@ export function evaluatePasswordStrength(pwd: string): PasswordStrength {
   }
 
   const missing: string[] = [];
-  if (pwd.length < 8) missing.push("8+ karakter");
-  if (!hasUpper) missing.push("huruf besar");
-  if (!hasNumber) missing.push("angka");
-  if (!hasSymbol) missing.push("simbol");
+  if (pwd.length < 8) missing.push(en ? "8+ characters" : "8+ karakter");
+  if (!hasUpper) missing.push(en ? "an uppercase letter" : "huruf besar");
+  if (!hasNumber) missing.push(en ? "a number" : "angka");
+  if (!hasSymbol) missing.push(en ? "a symbol" : "simbol");
 
   const hint =
     level === 4
-      ? "Kombinasi kata sandi sangat kuat."
-      : `Saran: tambah ${missing.slice(0, 2).join(" & ")}.`;
+      ? en
+        ? "That's a very strong password."
+        : "Kombinasi kata sandi sangat kuat."
+      : en
+        ? `Tip: add ${missing.slice(0, 2).join(" & ")}.`
+        : `Saran: tambah ${missing.slice(0, 2).join(" & ")}.`;
 
   if (level === 1) {
     return {
       level: 1,
-      label: "Sangat Rendah",
+      label: en ? "Very weak" : "Sangat Rendah",
       barColor: "#D9383E",
       textColor: "text-[#B4232E]",
       hint,
@@ -64,7 +76,7 @@ export function evaluatePasswordStrength(pwd: string): PasswordStrength {
   if (level === 2) {
     return {
       level: 2,
-      label: "Rendah",
+      label: en ? "Weak" : "Rendah",
       barColor: "#E59400",
       textColor: "text-[#7A4E00]",
       hint,
@@ -73,7 +85,7 @@ export function evaluatePasswordStrength(pwd: string): PasswordStrength {
   if (level === 3) {
     return {
       level: 3,
-      label: "Tinggi",
+      label: en ? "Strong" : "Tinggi",
       barColor: "#0C7BB8",
       textColor: "text-[#0A699E]",
       hint,
@@ -81,7 +93,7 @@ export function evaluatePasswordStrength(pwd: string): PasswordStrength {
   }
   return {
     level: 4,
-    label: "Sangat Tinggi",
+    label: en ? "Very strong" : "Sangat Tinggi",
     barColor: "#239B68",
     textColor: "text-[#146343]",
     hint,

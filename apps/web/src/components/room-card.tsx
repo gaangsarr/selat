@@ -5,7 +5,12 @@ import Link from "next/link";
 import { Bookmark, Check, Columns2, MapPin } from "lucide-react";
 import { OccupancyBar, StatusBadge } from "@/components/status-badge";
 import { useSelat } from "@/context/selat-context";
-import { formatRoomFreshness } from "@/lib/status-engine";
+import { useLanguage } from "@/lib/i18n/language-context";
+import {
+  facilityLabel,
+  formatRoomFreshnessLabel,
+  peopleCount,
+} from "@/lib/i18n/labels";
 import { cn } from "@/lib/utils";
 import type { Room } from "@/lib/types";
 
@@ -19,6 +24,7 @@ export function RoomCard({ room }: { room: Room }) {
     toggleFavorite,
     canFavoriteRoom,
   } = useSelat();
+  const { language, tr } = useLanguage();
   const inCompare = isInCompare(room.id);
   const savedFav = isFavorite(room.id);
   const showFavoriteButton =
@@ -66,7 +72,7 @@ export function RoomCard({ room }: { room: Room }) {
           <div className="flex items-baseline gap-1.5">
             {isClosed ? (
               <span className="text-lg font-extrabold text-selat-muted">
-                Tutup
+                {tr("Tutup", "Closed")}
               </span>
             ) : isStale || room.occupancy_count === null ? (
               <>
@@ -74,13 +80,13 @@ export function RoomCard({ room }: { room: Room }) {
                   --
                 </span>
                 <span className="text-sm font-semibold text-selat-subtle">
-                  / {room.capacity} orang
+                  / {peopleCount(room.capacity, language)}
                 </span>
               </>
             ) : (
               <>
                 <span className="text-xl font-extrabold tracking-tight text-selat-navy">
-                  {room.occupancy_count} orang
+                  {peopleCount(room.occupancy_count, language)}
                 </span>
                 <span className="text-sm font-semibold text-selat-muted">
                   / {room.capacity}
@@ -90,7 +96,7 @@ export function RoomCard({ room }: { room: Room }) {
           </div>
 
           <span className="text-xs font-medium text-selat-subtle">
-            {formatRoomFreshness(room)}
+            {formatRoomFreshnessLabel(room, language)}
           </span>
         </div>
 
@@ -110,7 +116,7 @@ export function RoomCard({ room }: { room: Room }) {
               key={fac}
               className="rounded-lg bg-[#F1F8FD] px-2 py-0.5 text-[11px] font-semibold text-selat-muted"
             >
-              {fac}
+              {facilityLabel(fac, language)}
             </span>
           ))}
           {room.facilities.length > 3 && (
@@ -128,10 +134,20 @@ export function RoomCard({ room }: { room: Room }) {
               aria-pressed={savedFav}
               aria-label={
                 savedFav
-                  ? `Hapus ${room.name} dari favorit`
-                  : `Simpan ${room.name} ke favorit`
+                  ? tr(
+                      `Hapus ${room.name} dari favorit`,
+                      `Remove ${room.name} from saved rooms`
+                    )
+                  : tr(
+                      `Simpan ${room.name} ke favorit`,
+                      `Save ${room.name}`
+                    )
               }
-              title={savedFav ? "Tersimpan di Favorit" : "Simpan ke Favorit"}
+              title={
+                savedFav
+                  ? tr("Tersimpan di Favorit", "Saved")
+                  : tr("Simpan ke Favorit", "Save room")
+              }
               className={cn(
                 "inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border transition-colors",
                 savedFav
@@ -153,11 +169,19 @@ export function RoomCard({ room }: { room: Room }) {
               aria-pressed={inCompare}
               aria-label={
                 inCompare
-                  ? `Hapus ${room.name} dari perbandingan`
-                  : `Tambahkan ${room.name} ke perbandingan`
+                  ? tr(
+                      `Hapus ${room.name} dari perbandingan`,
+                      `Remove ${room.name} from comparison`
+                    )
+                  : tr(
+                      `Tambahkan ${room.name} ke perbandingan`,
+                      `Add ${room.name} to comparison`
+                    )
               }
               title={
-                inCompare ? "Dipilih untuk dibandingkan" : "Bandingkan ruang"
+                inCompare
+                  ? tr("Dipilih untuk dibandingkan", "Selected for comparison")
+                  : tr("Bandingkan ruang", "Compare rooms")
               }
               className={cn(
                 "inline-flex h-11 min-w-[44px] cursor-pointer items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition-colors",
@@ -172,7 +196,7 @@ export function RoomCard({ room }: { room: Room }) {
                 <Columns2 className="h-4 w-4" aria-hidden />
               )}
               <span className="hidden sm:inline">
-                {inCompare ? "Dipilih" : "Bandingkan"}
+                {inCompare ? tr("Dipilih", "Selected") : tr("Bandingkan", "Compare")}
               </span>
             </button>
           )}

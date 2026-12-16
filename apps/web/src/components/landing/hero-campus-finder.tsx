@@ -20,6 +20,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { useSelat } from "@/context/selat-context";
 import { computeRoomsSummary } from "@/lib/status-engine";
 import { doesEmailMatchCampusDomain } from "@/lib/types";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function HeroCampusFinder() {
   const router = useRouter();
@@ -32,6 +33,7 @@ export function HeroCampusFinder() {
     error,
     refreshRooms,
   } = useSelat();
+  const { language, tr } = useLanguage();
 
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
@@ -303,10 +305,21 @@ export function HeroCampusFinder() {
             id="hero-heading"
             className="font-sans text-[34px] leading-[1.16] font-semibold tracking-[-0.03em] text-[#0A699E] [text-shadow:0_2px_20px_rgba(247,251,254,0.92)] sm:text-5xl lg:text-[58px]"
           >
-            Cari ruang belajar yang
-            <br className="hidden sm:inline" /> masih{" "}
-            <span className="font-bold text-[#1289CC] italic">lega</span> di
-            kampus
+            {language === "en" ? (
+              <>
+                Find a campus study spot
+                <br className="hidden sm:inline" /> with{" "}
+                <span className="font-bold text-[#1289CC] italic">room</span>{" "}
+                to spare
+              </>
+            ) : (
+              <>
+                Cari ruang belajar yang
+                <br className="hidden sm:inline" /> masih{" "}
+                <span className="font-bold text-[#1289CC] italic">lega</span> di
+                kampus
+              </>
+            )}
           </h1>
         </div>
 
@@ -333,10 +346,10 @@ export function HeroCampusFinder() {
           <form
             onSubmit={handleSearchSubmit}
             role="search"
-            aria-label="Cari kampus kamu"
+            aria-label={tr("Cari kampus kamu", "Find your campus")}
           >
             <label htmlFor="hero-campus-search" className="sr-only">
-              Cari kampus kamu
+              {tr("Cari kampus kamu", "Find your campus")}
             </label>
             <div className="flex items-center gap-2 rounded-2xl border border-white/95 bg-white/94 p-2 shadow-[0_16px_40px_-14px_rgba(10,105,158,0.22),0_2px_6px_rgba(30,43,79,0.05)] backdrop-blur-md transition-[border-color,box-shadow,transform] duration-200 focus-within:border-[#0C7BB8] focus-within:ring-2 focus-within:ring-[#0C7BB8]/25 sm:p-2.5">
               <Search
@@ -354,7 +367,7 @@ export function HeroCampusFinder() {
                   setSelectedCampusSlug(null);
                   setIsOpen(true);
                 }}
-                placeholder="Cari kampus kamu..."
+                placeholder={tr("Cari kampus kamu...", "Find your campus...")}
                 aria-expanded={isOpen}
                 aria-controls="hero-campus-popover"
                 className="min-h-[44px] w-full bg-transparent px-1 text-base font-medium text-selat-navy placeholder:text-selat-subtle/80 focus:outline-none focus-visible:!outline-none"
@@ -363,7 +376,7 @@ export function HeroCampusFinder() {
                 <button
                   type="button"
                   onClick={handleClear}
-                  aria-label="Bersihkan pencarian kampus"
+                  aria-label={tr("Bersihkan pencarian kampus", "Clear campus search")}
                   className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-selat-subtle transition-colors hover:bg-selat-input hover:text-selat-navy active:scale-95"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
@@ -373,7 +386,7 @@ export function HeroCampusFinder() {
                 type="submit"
                 className="selat-btn-primary inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold transition-transform active:scale-[0.98]"
               >
-                Cari
+                {tr("Cari", "Search")}
               </button>
             </div>
           </form>
@@ -400,7 +413,10 @@ export function HeroCampusFinder() {
                     <AlertTriangle className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <p className="mt-2.5 text-sm font-bold text-selat-navy">
-                    Direktori kampus belum dapat dimuat
+                    {tr(
+                      "Direktori kampus belum dapat dimuat",
+                      "We couldn't load the campus directory"
+                    )}
                   </p>
                   <p className="mt-0.5 text-xs font-medium text-selat-muted">
                     {error}
@@ -411,7 +427,7 @@ export function HeroCampusFinder() {
                     className="selat-btn-primary mt-3 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold"
                   >
                     <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                    <span>Muat ulang</span>
+                    <span>{tr("Muat ulang", "Try again")}</span>
                   </button>
                 </div>
               ) : searchMatches.length === 0 ? (
@@ -419,20 +435,23 @@ export function HeroCampusFinder() {
                   <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
                     <Image
                       src="/brand/sely-kedip.svg"
-                      alt="Maskot Selly berkedip"
+                      alt={tr("Maskot Selly berkedip", "Sely the mascot winking")}
                       width={74}
                       height={80}
                       className="h-auto w-16 shrink-0 select-none sm:w-[74px]"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-extrabold text-selat-navy">
-                        Kampus &ldquo;{query.trim()}&rdquo; belum terdaftar di
-                        SELAT
+                        {tr(
+                          `Kampus “${query.trim()}” belum terdaftar di SELAT`,
+                          `“${query.trim()}” isn't on SELAT yet`
+                        )}
                       </p>
                       <p className="mt-1 text-xs leading-relaxed font-medium text-selat-muted">
-                        Saat ini tersedia Universitas Indonesia, IPB University,
-                        dan Institut Teknologi PLN. Pengelola kampus dapat
-                        memasang Edge Agent lokal tanpa server GPU cloud.
+                        {tr(
+                          "Saat ini tersedia Universitas Indonesia, IPB University, dan Institut Teknologi PLN. Pengelola kampus dapat memasang Edge Agent lokal tanpa server GPU cloud.",
+                          "SELAT currently covers Universitas Indonesia, IPB University, and Institut Teknologi PLN. Campus managers can run the Edge Agent locally, with no cloud GPU servers needed."
+                        )}
                       </p>
                       <div className="mt-3.5 flex flex-wrap gap-2">
                         <button
@@ -440,14 +459,14 @@ export function HeroCampusFinder() {
                           onClick={handleClear}
                           className="selat-btn-primary inline-flex min-h-[44px] cursor-pointer items-center rounded-xl px-4 py-2 text-xs font-semibold"
                         >
-                          Lihat daftar kampus
+                          {tr("Lihat daftar kampus", "See all campuses")}
                         </button>
                         <a
                           href="#privasi-edge"
                           onClick={() => setIsOpen(false)}
                           className="inline-flex min-h-[44px] items-center rounded-xl border border-selat-border bg-white px-4 py-2 text-xs font-semibold text-selat-navy hover:bg-[#F1F8FD]"
                         >
-                          Cara pasang Edge Agent
+                          {tr("Cara pasang Edge Agent", "How to set up the Edge Agent")}
                         </a>
                       </div>
                     </div>
@@ -465,7 +484,7 @@ export function HeroCampusFinder() {
                         <button
                           type="button"
                           onClick={() => setSelectedCampusSlug(null)}
-                          aria-label="Kembali ke daftar kampus"
+                          aria-label={tr("Kembali ke daftar kampus", "Back to campus list")}
                           className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-selat-muted hover:bg-[#F1F8FD] hover:text-selat-navy"
                         >
                           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -485,15 +504,25 @@ export function HeroCampusFinder() {
                                 className="h-3 w-3"
                                 aria-hidden="true"
                               />
-                              <span>Terverifikasi</span>
+                              <span>{tr("Terverifikasi", "Verified")}</span>
                             </span>
                           )}
                         </div>
                         <p className="text-xs font-medium text-selat-muted">
-                          {previewData.matchedFaculties.length} unit terdata ·{" "}
-                          {previewData.summary.sepi_atau_kosong} sepi/kosong
+                          {tr(
+                            `${previewData.matchedFaculties.length} unit terdata`,
+                            `${previewData.matchedFaculties.length} ${previewData.matchedFaculties.length === 1 ? "unit" : "units"} listed`
+                          )}{" "}
+                          ·{" "}
+                          {tr(
+                            `${previewData.summary.sepi_atau_kosong} sepi/kosong`,
+                            `${previewData.summary.sepi_atau_kosong} quiet/empty`
+                          )}
                           {previewData.lockedUnits.length > 0 &&
-                            ` · ${previewData.lockedUnits.length} unit privat`}
+                            tr(
+                              ` · ${previewData.lockedUnits.length} unit privat`,
+                              ` · ${previewData.lockedUnits.length} private`
+                            )}
                         </p>
                       </div>
                     </div>
@@ -502,7 +531,7 @@ export function HeroCampusFinder() {
                       href={`/kampus/${previewData.campus.slug}`}
                       className="selat-btn-primary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
                     >
-                      <span>Buka semua</span>
+                      <span>{tr("Buka semua", "View all")}</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   </div>
@@ -516,11 +545,20 @@ export function HeroCampusFinder() {
                         <div>
                           <p className="text-sm font-extrabold text-selat-navy">
                             {previewData.matchedFaculties.length === 1
-                              ? `${previewData.matchedFaculties[0].name} terdaftar di SELAT`
-                              : `${previewData.campus.name} terdaftar di SELAT`}
+                              ? tr(
+                                  `${previewData.matchedFaculties[0].name} terdaftar di SELAT`,
+                                  `${previewData.matchedFaculties[0].name} is on SELAT`
+                                )
+                              : tr(
+                                  `${previewData.campus.name} terdaftar di SELAT`,
+                                  `${previewData.campus.name} is on SELAT`
+                                )}
                           </p>
                           <p className="mt-1 text-xs leading-relaxed font-medium text-selat-muted">
-                            Daftar ruang unit ini khusus sivitas terverifikasi{" "}
+                            {tr(
+                              "Daftar ruang unit ini khusus sivitas terverifikasi",
+                              "This unit's room list is only for verified members from"
+                            )}{" "}
                             <span className="font-mono font-bold text-selat-navy">
                               @{previewData.campus.email_domain}
                             </span>
@@ -534,13 +572,18 @@ export function HeroCampusFinder() {
                           className="selat-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
                         >
                           <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Masuk @{previewData.campus.email_domain}</span>
+                          <span>
+                            {tr(
+                              `Masuk @${previewData.campus.email_domain}`,
+                              `Sign in with @${previewData.campus.email_domain}`
+                            )}
+                          </span>
                         </Link>
                         <Link
                           href={`/masuk?tab=daftar&campus=${encodeURIComponent(previewData.campus.slug)}&next=${encodeURIComponent(`/kampus/${previewData.campus.slug}`)}`}
                           className="inline-flex min-h-[44px] items-center rounded-xl border border-selat-border bg-white px-4 py-2 text-xs font-semibold text-selat-navy hover:bg-[#F7FBFE]"
                         >
-                          Daftar akun kampus
+                          {tr("Daftar akun kampus", "Create a campus account")}
                         </Link>
                       </div>
                     </div>
@@ -560,8 +603,14 @@ export function HeroCampusFinder() {
                               <p className="truncate text-xs font-medium text-selat-muted">
                                 {room.faculty_short_name} ·{" "}
                                 {room.occupancy_count !== null
-                                  ? `${room.occupancy_count}/${room.capacity} orang`
-                                  : `Kapasitas ${room.capacity}`}
+                                  ? tr(
+                                      `${room.occupancy_count}/${room.capacity} orang`,
+                                      `${room.occupancy_count}/${room.capacity} people`
+                                    )
+                                  : tr(
+                                      `Kapasitas ${room.capacity}`,
+                                      `Capacity ${room.capacity}`
+                                    )}
                               </p>
                             </div>
                             <StatusBadge status={room.status} size="sm" />
@@ -582,14 +631,17 @@ export function HeroCampusFinder() {
                                   .map((u) => u.short_name)
                                   .join(", ")}
                               </strong>{" "}
-                              privat khusus @{previewData.campus.email_domain}.
+                              {tr(
+                                `privat khusus @${previewData.campus.email_domain}.`,
+                                `${previewData.lockedUnits.length === 1 ? "is" : "are"} private to @${previewData.campus.email_domain}.`
+                              )}
                             </p>
                           </div>
                           <Link
                             href={`/masuk?tab=masuk&campus=${encodeURIComponent(previewData.campus.slug)}&next=${encodeURIComponent(`/kampus/${previewData.campus.slug}`)}`}
                             className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#0A699E] ring-1 ring-[#B4E1FA] hover:bg-[#DDF3FD]"
                           >
-                            Masuk / Daftar
+                            {tr("Masuk / Daftar", "Sign in / Sign up")}
                           </Link>
                         </div>
                       )}
@@ -600,7 +652,10 @@ export function HeroCampusFinder() {
                 /* Matching Campuses Picker List */
                 <div className="p-3 sm:p-4">
                   <p className="px-2 pb-2 text-xs font-bold text-selat-subtle">
-                    Pilih kampus terdaftar ({searchMatches.length})
+                    {tr(
+                      `Pilih kampus terdaftar (${searchMatches.length})`,
+                      `Choose a registered campus (${searchMatches.length})`
+                    )}
                   </p>
                   <div className="space-y-1.5">
                     {searchMatches.map(({ campus, matchedFaculties }) => {
@@ -629,9 +684,15 @@ export function HeroCampusFinder() {
                                 {campus.name}
                               </p>
                               <p className="truncate text-xs font-medium text-selat-muted">
-                                {matchedFaculties.length} fakultas/unit
+                                {tr(
+                                  `${matchedFaculties.length} fakultas/unit`,
+                                  `${matchedFaculties.length} ${matchedFaculties.length === 1 ? "faculty/unit" : "faculties/units"}`
+                                )}
                                 {privateCount > 0
-                                  ? ` · ${privateCount} mode privat`
+                                  ? tr(
+                                      ` · ${privateCount} mode privat`,
+                                      ` · ${privateCount} private`
+                                    )
                                   : ""}{" "}
                                 · @{campus.email_domain}
                               </p>

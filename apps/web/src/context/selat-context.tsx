@@ -27,6 +27,7 @@ import type {
   StudentSession,
 } from "@/lib/types";
 import { doesEmailMatchCampusDomain } from "@/lib/types";
+import { trClient } from "@/lib/i18n/config";
 
 export const ALLOWED_CAMPUS_DOMAINS = [
   "ui.ac.id",
@@ -202,7 +203,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       const message =
         err instanceof Error
           ? err.message
-          : "Gagal menyambungkan data ruang belajar.";
+          : trClient("Gagal menyambungkan data ruang belajar.", "Couldn't load study space data.");
       setError(message);
     } finally {
       setIsLoading(false);
@@ -502,7 +503,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       const email = rawEmail.trim().toLowerCase();
       if (!isAllowedCampusEmail(email)) {
         throw new Error(
-          "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+          trClient("Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id.", "Please use an official campus email (.ac.id), such as @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, or @mahasiswa.itb.ac.id.")
         );
       }
 
@@ -525,10 +526,10 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
           lowerMsg.includes("over_email_send_rate_limit")
         ) {
           throw new Error(
-            "Batas kirim email OTP tercapai sementara. Gunakan tombol Masuk Akun Demo Mahasiswa di bawah untuk lanjut menguji."
+            trClient("Batas kirim email OTP tercapai sementara. Gunakan tombol Masuk Akun Demo Mahasiswa di bawah untuk lanjut menguji.", "We've temporarily hit the OTP email limit. Use the Student Demo Account sign-in below to keep testing.")
           );
         }
-        throw new Error(`Gagal mengirim kode OTP: ${otpErr.message}`);
+        throw new Error(trClient(`Gagal mengirim kode OTP: ${otpErr.message}`, `Couldn't send the OTP code: ${otpErr.message}`));
       }
 
       return { usedFallbackDemo: false };
@@ -541,12 +542,12 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       const email = rawEmail.trim().toLowerCase();
       const token = rawCode.trim();
       if (token.length < 6) {
-        throw new Error("Masukkan kode verifikasi 6 digit dari email kampus.");
+        throw new Error(trClient("Masukkan kode verifikasi 6 digit dari email kampus.", "Enter the 6-digit verification code from your campus email."));
       }
 
       const supabase = createClient();
       if (!supabase) {
-        throw new Error("Layanan autentikasi belum terhubung.");
+        throw new Error(trClient("Layanan autentikasi belum terhubung.", "The sign-in service isn't connected yet."));
       }
 
       let { data, error: verifyErr } = await supabase.auth.verifyOtp({
@@ -569,7 +570,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
 
       if (verifyErr || !data.user) {
         throw new Error(
-          "Kode OTP tidak sesuai atau sudah kedaluwarsa. Periksa kembali kode terbaru di email Anda."
+          trClient("Kode OTP tidak sesuai atau sudah kedaluwarsa. Periksa kembali kode terbaru di email Anda.", "That code is incorrect or has expired. Check your email for the latest code.")
         );
       }
 
@@ -594,16 +595,16 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       const email = rawEmail.trim().toLowerCase();
       if (!isAllowedCampusEmail(email)) {
         throw new Error(
-          "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+          trClient("Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id.", "Please use an official campus email (.ac.id), such as @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, or @mahasiswa.itb.ac.id.")
         );
       }
       if (!password || password.length < 6) {
-        throw new Error("Kata sandi minimal 6 karakter.");
+        throw new Error(trClient("Kata sandi minimal 6 karakter.", "Your password must be at least 6 characters."));
       }
 
       const supabase = createClient();
       if (!supabase) {
-        throw new Error("Layanan autentikasi belum terhubung.");
+        throw new Error(trClient("Layanan autentikasi belum terhubung.", "The sign-in service isn't connected yet."));
       }
 
       const { data, error: signInErr } = await supabase.auth.signInWithPassword({
@@ -615,16 +616,16 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
         const msg = (signInErr?.message || "").toLowerCase();
         if (msg.includes("email not confirmed")) {
           throw new Error(
-            "Email kampus Anda belum diverifikasi OTP. Silakan selesaikan verifikasi di tab Daftar."
+            trClient("Email kampus Anda belum diverifikasi OTP. Silakan selesaikan verifikasi di tab Daftar.", "Your campus email hasn't been verified yet. Please finish verification on the Sign up tab.")
           );
         }
         if (msg.includes("invalid login credentials")) {
           throw new Error(
-            "Email atau kata sandi salah. Jika belum memiliki akun, silakan daftar terlebih dahulu."
+            trClient("Email atau kata sandi salah. Jika belum memiliki akun, silakan daftar terlebih dahulu.", "Incorrect email or password. If you don't have an account yet, please sign up first.")
           );
         }
         throw new Error(
-          signInErr?.message || "Gagal masuk. Periksa kembali email dan kata sandi Anda."
+          signInErr?.message || trClient("Gagal masuk. Periksa kembali email dan kata sandi Anda.", "Couldn't sign you in. Please check your email and password.")
         );
       }
 
@@ -652,16 +653,16 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       const email = rawEmail.trim().toLowerCase();
       if (!isAllowedCampusEmail(email)) {
         throw new Error(
-          "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+          trClient("Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id.", "Please use an official campus email (.ac.id), such as @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, or @mahasiswa.itb.ac.id.")
         );
       }
       if (!password || password.length < 6) {
-        throw new Error("Kata sandi minimal 6 karakter.");
+        throw new Error(trClient("Kata sandi minimal 6 karakter.", "Your password must be at least 6 characters."));
       }
 
       const supabase = createClient();
       if (!supabase) {
-        throw new Error("Layanan autentikasi belum terhubung.");
+        throw new Error(trClient("Layanan autentikasi belum terhubung.", "The sign-in service isn't connected yet."));
       }
 
       const { data, error: signUpErr } = await supabase.auth.signUp({
@@ -673,7 +674,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
         const msg = signUpErr.message.toLowerCase();
         if (msg.includes("already registered") || msg.includes("already exists")) {
           throw new Error(
-            "Email kampus ini sudah terdaftar. Silakan langsung masuk di tab Masuk tanpa OTP."
+            trClient("Email kampus ini sudah terdaftar. Silakan langsung masuk di tab Masuk tanpa OTP.", "This campus email is already registered. Just sign in on the Sign in tab, no OTP needed.")
           );
         }
         if (
@@ -682,10 +683,10 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
           msg.includes("over_email_send_rate_limit")
         ) {
           throw new Error(
-            "Batas kirim email OTP tercapai sementara. Tunggu beberapa saat lalu coba lagi."
+            trClient("Batas kirim email OTP tercapai sementara. Tunggu beberapa saat lalu coba lagi.", "We've temporarily hit the OTP email limit. Please wait a moment and try again.")
           );
         }
-        throw new Error(`Gagal mendaftar: ${signUpErr.message}`);
+        throw new Error(trClient(`Gagal mendaftar: ${signUpErr.message}`, `Couldn't sign you up: ${signUpErr.message}`));
       }
 
       if (
@@ -694,7 +695,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
         data.user.identities.length === 0
       ) {
         throw new Error(
-          "Email kampus ini sudah terdaftar. Silakan langsung masuk di tab Masuk tanpa OTP."
+          trClient("Email kampus ini sudah terdaftar. Silakan langsung masuk di tab Masuk tanpa OTP.", "This campus email is already registered. Just sign in on the Sign in tab, no OTP needed.")
         );
       }
 
@@ -723,12 +724,12 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       const email = rawEmail.trim().toLowerCase();
       const token = rawCode.trim();
       if (token.length < 6) {
-        throw new Error("Masukkan kode verifikasi 6 digit dari email kampus.");
+        throw new Error(trClient("Masukkan kode verifikasi 6 digit dari email kampus.", "Enter the 6-digit verification code from your campus email."));
       }
 
       const supabase = createClient();
       if (!supabase) {
-        throw new Error("Layanan autentikasi belum terhubung.");
+        throw new Error(trClient("Layanan autentikasi belum terhubung.", "The sign-in service isn't connected yet."));
       }
 
       let { data, error: verifyErr } = await supabase.auth.verifyOtp({
@@ -751,7 +752,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
 
       if (verifyErr || !data.user) {
         throw new Error(
-          "Kode OTP tidak sesuai atau sudah kedaluwarsa. Periksa kembali kode terbaru di email Anda."
+          trClient("Kode OTP tidak sesuai atau sudah kedaluwarsa. Periksa kembali kode terbaru di email Anda.", "That code is incorrect or has expired. Check your email for the latest code.")
         );
       }
 
@@ -775,14 +776,14 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
     const email = rawEmail.trim().toLowerCase();
     const supabase = createClient();
     if (!supabase) {
-      throw new Error("Layanan autentikasi belum terhubung.");
+      throw new Error(trClient("Layanan autentikasi belum terhubung.", "The sign-in service isn't connected yet."));
     }
     const { error: resendErr } = await supabase.auth.resend({
       type: "signup",
       email,
     });
     if (resendErr) {
-      throw new Error(`Gagal mengirim ulang kode OTP: ${resendErr.message}`);
+      throw new Error(trClient(`Gagal mengirim ulang kode OTP: ${resendErr.message}`, `Couldn't resend the OTP code: ${resendErr.message}`));
     }
   }, []);
 
@@ -791,13 +792,13 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       const email = rawEmail.trim().toLowerCase();
       if (!isAllowedCampusEmail(email)) {
         throw new Error(
-          "Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id."
+          trClient("Gunakan email resmi kampus (.ac.id), misalnya @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, atau @mahasiswa.itb.ac.id.", "Please use an official campus email (.ac.id), such as @ui.ac.id, @itpln.ac.id, @apps.ipb.ac.id, or @mahasiswa.itb.ac.id.")
         );
       }
 
       const supabase = createClient();
       if (!supabase) {
-        throw new Error("Layanan autentikasi belum terhubung.");
+        throw new Error(trClient("Layanan autentikasi belum terhubung.", "The sign-in service isn't connected yet."));
       }
 
       const redirectTo =
@@ -818,10 +819,10 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
           msg.includes("over_email_send_rate_limit")
         ) {
           throw new Error(
-            "Batas kirim email reset tercapai sementara. Tunggu sekitar 1 menit lalu coba lagi."
+            trClient("Batas kirim email reset tercapai sementara. Tunggu sekitar 1 menit lalu coba lagi.", "We've temporarily hit the reset email limit. Please wait about a minute and try again.")
           );
         }
-        throw new Error(`Gagal mengirim link reset: ${resetErr.message}`);
+        throw new Error(trClient(`Gagal mengirim link reset: ${resetErr.message}`, `Couldn't send the reset link: ${resetErr.message}`));
       }
     },
     []
@@ -830,12 +831,12 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
   const updateStudentPassword = useCallback(
     async (newPassword: string): Promise<void> => {
       if (!newPassword || newPassword.length < 6) {
-        throw new Error("Kata sandi baru minimal 6 karakter.");
+        throw new Error(trClient("Kata sandi baru minimal 6 karakter.", "Your new password must be at least 6 characters."));
       }
 
       const supabase = createClient();
       if (!supabase) {
-        throw new Error("Layanan autentikasi belum terhubung.");
+        throw new Error(trClient("Layanan autentikasi belum terhubung.", "The sign-in service isn't connected yet."));
       }
 
       const { data, error: updateErr } = await supabase.auth.updateUser({
@@ -845,7 +846,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       if (updateErr || !data.user) {
         throw new Error(
           updateErr?.message ||
-            "Gagal memperbarui kata sandi. Tautan reset mungkin sudah kedaluwarsa."
+            trClient("Gagal memperbarui kata sandi. Tautan reset mungkin sudah kedaluwarsa.", "Couldn't update your password. The reset link may have expired.")
         );
       }
 
@@ -890,7 +891,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       setFavoriteIds(existingFavs);
       setLoginModalReason(null);
       triggerWelcomeOnce();
-      toast.success(`Masuk sebagai ${email}`);
+      toast.success(trClient(`Masuk sebagai ${email}`, `Signed in as ${email}`));
     },
     [loadLocalFavorites, triggerWelcomeOnce]
   );
@@ -974,7 +975,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       if (session.mode !== "student") {
         redirectToLogin(
           pathname || "/bandingkan",
-          "Masuk dengan akun kampus untuk membandingkan ruang belajar."
+          trClient("Masuk dengan akun kampus untuk membandingkan ruang belajar.", "Sign in with your campus account to compare study spaces.")
         );
         return;
       }
@@ -985,8 +986,8 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
         if (!targetRoom || !canCompareRoom(targetRoom)) {
           toast.info(
             userCampus
-              ? `Fitur bandingkan hanya tersedia untuk ruang di ${userCampus.name}.`
-              : "Kamu hanya bisa membandingkan ruang dari kampusmu sendiri."
+              ? trClient(`Fitur bandingkan hanya tersedia untuk ruang di ${userCampus.name}.`, `Comparing is only available for rooms at ${userCampus.name}.`)
+              : trClient("Kamu hanya bisa membandingkan ruang dari kampusmu sendiri.", "You can only compare rooms from your own campus.")
           );
           return;
         }
@@ -995,7 +996,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
           return r !== undefined && canCompareRoom(r);
         }).length;
         if (ownCampusSelectedCount >= 3) {
-          toast.info("Maksimal 3 ruang dapat dibandingkan sekaligus.");
+          toast.info(trClient("Maksimal 3 ruang dapat dibandingkan sekaligus.", "You can compare up to 3 rooms at a time."));
           return;
         }
       }
@@ -1076,7 +1077,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       if (session.mode !== "student" || !session.email) {
         redirectToLogin(
           pathname || "/favorit",
-          "Masuk dengan akun kampus untuk menyimpan ruang favorit."
+          trClient("Masuk dengan akun kampus untuk menyimpan ruang favorit.", "Sign in with your campus account to save favorite rooms.")
         );
         return;
       }
@@ -1085,8 +1086,8 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       if (!currentlySaved && !canFavoriteRoom(room)) {
         toast.info(
           userCampus
-            ? `Fitur favorit hanya tersedia untuk ruang di ${userCampus.name}.`
-            : "Kamu hanya bisa memfavoritkan ruang dari kampusmu sendiri."
+            ? trClient(`Fitur favorit hanya tersedia untuk ruang di ${userCampus.name}.`, `Saving is only available for rooms at ${userCampus.name}.`)
+            : trClient("Kamu hanya bisa memfavoritkan ruang dari kampusmu sendiri.", "You can only save rooms from your own campus.")
         );
         return;
       }
@@ -1117,7 +1118,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
             setFavoriteIds(favoriteIds);
             saveLocalFavorites(session.email, favoriteIds);
             toast.error(
-              "Gagal menyimpan favorit. Pastikan ruang berasal dari kampusmu."
+              trClient("Gagal menyimpan favorit. Pastikan ruang berasal dari kampusmu.", "Couldn't save this room. Make sure it's from your own campus.")
             );
             return;
           }
@@ -1125,16 +1126,16 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (currentlySaved) {
-        toast(`${room.name} dihapus dari favorit.`, {
+        toast(trClient(`${room.name} dihapus dari favorit.`, `${room.name} removed from saved rooms.`), {
           action: {
-            label: "Urungkan",
+            label: trClient("Urungkan", "Undo"),
             onClick: () => {
               void restoreFavorite(room);
             },
           },
         });
       } else {
-        toast.success(`${room.name} disimpan ke favorit.`);
+        toast.success(trClient(`${room.name} disimpan ke favorit.`, `${room.name} saved.`));
       }
     },
     [

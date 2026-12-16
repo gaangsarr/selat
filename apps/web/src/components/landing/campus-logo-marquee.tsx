@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
+import type { Language } from "@/lib/i18n/config";
+import { getServerLanguage } from "@/lib/i18n/server";
 
 const ALLOWED_EXTENSIONS = new Set([".png", ".svg", ".webp", ".jpg", ".jpeg"]);
 
@@ -28,6 +30,13 @@ const CAMPUS_LABELS: Record<
     isWide: true,
   },
 };
+
+/** "Logo Universitas Indonesia" -> "Universitas Indonesia logo" untuk bahasa Inggris. */
+function localizeLogoAlt(alt: string, language: Language): string {
+  if (language === "id") return alt;
+  const name = alt.replace(/^Logo\s+/, "");
+  return name === "universitas" ? "University logo" : `${name} logo`;
+}
 
 function readCampusLogos(): LogoAsset[] {
   const dirPath = path.join(process.cwd(), "public", "images", "campuses");
@@ -63,8 +72,12 @@ function readCampusLogos(): LogoAsset[] {
   });
 }
 
-export function CampusLogoMarquee() {
-  const logos = readCampusLogos();
+export async function CampusLogoMarquee() {
+  const language = await getServerLanguage();
+  const logos = readCampusLogos().map((logo) => ({
+    ...logo,
+    alt: localizeLogoAlt(logo.alt, language),
+  }));
   if (logos.length === 0) return null;
 
   // Ensure each half of the seamless track fills ultrawide screens without repeating needlessly
@@ -77,7 +90,7 @@ export function CampusLogoMarquee() {
 
   return (
     <section
-      aria-label="Logo universitas"
+      aria-label={language === "en" ? "University logos" : "Logo universitas"}
       className="w-full overflow-x-clip py-8 sm:py-10"
     >
       <div

@@ -1,22 +1,35 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { pick } from "@/lib/i18n/config";
+import { getServerLanguage } from "@/lib/i18n/server";
 
 const PRODUCT_LINKS = [
-  { label: "Cari kampus", href: "/#cari-kampus" },
-  { label: "Fitur", href: "/#fitur-selat" },
-  { label: "Privasi & ROI", href: "/#privasi-teknologi" },
-  { label: "Cara kerja", href: "/#cara-pakai" },
+  { label: { id: "Cari kampus", en: "Find a campus" }, href: "/#cari-kampus" },
+  { label: { id: "Fitur", en: "Features" }, href: "/#fitur-selat" },
+  {
+    label: { id: "Privasi & ROI", en: "Privacy & ROI" },
+    href: "/#privasi-teknologi",
+  },
+  { label: { id: "Cara kerja", en: "How it works" }, href: "/#cara-pakai" },
 ] as const;
 
 const ACCOUNT_LINKS = [
-  { label: "Mode tamu vs akun", href: "/#tamu-atau-akun" },
-  { label: "Masuk", href: "/masuk?tab=masuk" },
-  { label: "Daftar akun kampus", href: "/masuk?tab=daftar" },
+  {
+    label: { id: "Mode tamu vs akun", en: "Guest vs. account" },
+    href: "/#tamu-atau-akun",
+  },
+  { label: { id: "Masuk", en: "Sign in" }, href: "/masuk?tab=masuk" },
+  {
+    label: { id: "Daftar akun kampus", en: "Create a campus account" },
+    href: "/masuk?tab=daftar",
+  },
 ] as const;
 
-export function LandingFooter() {
+export async function LandingFooter() {
   const year = new Date().getFullYear();
+  const language = await getServerLanguage();
+  const tr = (id: string, en: string) => pick(language, id, en);
 
   return (
     <footer className="bg-transparent">
@@ -32,7 +45,7 @@ export function LandingFooter() {
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF6FD]">
                   <Image
                     src="/brand/selat-logo-mark.svg"
-                    alt="Logo SELAT"
+                    alt={tr("Logo SELAT", "SELAT logo")}
                     width={24}
                     height={15}
                   />
@@ -42,16 +55,18 @@ export function LandingFooter() {
                 </span>
               </Link>
               <p className="mt-3.5 max-w-sm text-sm leading-[1.68] font-medium text-selat-muted">
-                Pantau kepadatan ruang belajar di kampus sebelum berangkat,
-                dengan pengolahan lokal tanpa pengenalan wajah.
+                {tr(
+                  "Pantau kepadatan ruang belajar di kampus sebelum berangkat, dengan pengolahan lokal tanpa pengenalan wajah.",
+                  "Check how busy campus study spaces are before you head out, powered by on-site processing with no facial recognition."
+                )}
               </p>
             </div>
 
             {/* Navigation Columns */}
             <div className="grid grid-cols-2 gap-8 md:col-span-6 lg:col-span-6 lg:justify-items-end">
-              <nav aria-label="Navigasi produk SELAT" className="min-w-[140px]">
+              <nav aria-label={tr("Navigasi produk SELAT", "SELAT product navigation")} className="min-w-[140px]">
                 <p className="text-xs font-bold tracking-[0.04em] text-selat-navy uppercase">
-                  Produk
+                  {tr("Produk", "Product")}
                 </p>
                 <ul className="mt-3 flex flex-col">
                   {PRODUCT_LINKS.map((item) => (
@@ -60,16 +75,16 @@ export function LandingFooter() {
                         href={item.href}
                         className="inline-flex min-h-[44px] items-center text-sm font-medium text-selat-muted transition-colors hover:text-[#0A699E] sm:min-h-[36px]"
                       >
-                        {item.label}
+                        {item.label[language]}
                       </Link>
                     </li>
                   ))}
                 </ul>
               </nav>
 
-              <nav aria-label="Navigasi akun SELAT" className="min-w-[150px]">
+              <nav aria-label={tr("Navigasi akun SELAT", "SELAT account navigation")} className="min-w-[150px]">
                 <p className="text-xs font-bold tracking-[0.04em] text-selat-navy uppercase">
-                  Akun
+                  {tr("Akun", "Account")}
                 </p>
                 <ul className="mt-3 flex flex-col">
                   {ACCOUNT_LINKS.map((item) => (
@@ -78,7 +93,7 @@ export function LandingFooter() {
                         href={item.href}
                         className="inline-flex min-h-[44px] items-center text-sm font-medium text-selat-muted transition-colors hover:text-[#0A699E] sm:min-h-[36px]"
                       >
-                        {item.label}
+                        {item.label[language]}
                       </Link>
                     </li>
                   ))}
@@ -89,8 +104,16 @@ export function LandingFooter() {
 
           {/* Bottom Legal & Privacy Bar */}
           <div className="mt-10 flex flex-col gap-2 border-t border-[#D3E7F7]/80 pt-6 text-xs font-medium text-selat-subtle sm:flex-row sm:items-center sm:justify-between">
-            <p>&copy; {year} SELAT. Semua hak cipta dilindungi.</p>
-            <p>Pengolahan lokal di jaringan kampus · Tanpa pengenalan wajah</p>
+            <p>
+              &copy; {year} SELAT.{" "}
+              {tr("Semua hak cipta dilindungi.", "All rights reserved.")}
+            </p>
+            <p>
+              {tr(
+                "Pengolahan lokal di jaringan kampus · Tanpa pengenalan wajah",
+                "Processed locally on the campus network · No facial recognition"
+              )}
+            </p>
           </div>
         </div>
       </div>
