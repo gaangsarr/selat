@@ -11,7 +11,10 @@ import {
   LogIn,
   LogOut,
 } from "lucide-react";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { useSelat } from "@/context/selat-context";
+import type { Language } from "@/lib/i18n/config";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -23,7 +26,8 @@ interface NavItem {
 }
 
 function detectCampusFromEmail(
-  email: string | null
+  email: string | null,
+  language: Language
 ): { fullName: string; shortName: string } | null {
   if (!email) return null;
   const domain = email.trim().toLowerCase().split("@")[1] || "";
@@ -50,19 +54,30 @@ function detectCampusFromEmail(
     const root = parts[parts.length - 1] || "";
     if (root) {
       const upper = root.toUpperCase();
-      return { fullName: `Kampus ${upper}`, shortName: upper };
+      return {
+        fullName: language === "en" ? `${upper} Campus` : `Kampus ${upper}`,
+        shortName: upper,
+      };
     }
   }
   return null;
 }
 
 const GUEST_NAV_ITEMS = [
-  { href: "/#cari-kampus", sectionId: "cari-kampus", label: "Beranda" },
-  { href: "/#fitur-selat", sectionId: "fitur-selat", label: "Fitur" },
+  {
+    href: "/#cari-kampus",
+    sectionId: "cari-kampus",
+    label: { id: "Beranda", en: "Home" },
+  },
+  {
+    href: "/#fitur-selat",
+    sectionId: "fitur-selat",
+    label: { id: "Fitur", en: "Features" },
+  },
   {
     href: "/#privasi-teknologi",
     sectionId: "privasi-teknologi",
-    label: "Privasi & ROI",
+    label: { id: "Privasi & ROI", en: "Privacy & ROI" },
   },
 ] as const;
 
@@ -102,6 +117,7 @@ export function StudentNavbar() {
     canFavoriteRoom,
     signOut,
   } = useSelat();
+  const { language, tr } = useLanguage();
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
@@ -119,7 +135,7 @@ export function StudentNavbar() {
   }, []);
 
   const isStudent = session.mode === "student";
-  const campusInfo = isStudent ? detectCampusFromEmail(session.email) : null;
+  const campusInfo = isStudent ? detectCampusFromEmail(session.email, language) : null;
 
   const routeCampusSlug = pathname?.startsWith("/kampus/")
     ? pathname.split("/")[2] || null
@@ -147,13 +163,13 @@ export function StudentNavbar() {
   const navItems: NavItem[] = [
     {
       href: `/kampus/${preferredCampusSlug}`,
-      label: "Ruang",
+      label: tr("Ruang", "Rooms"),
       Icon: Building2,
       matchKey: "campus",
     },
     {
       href: isStudent ? "/favorit" : "/masuk?next=/favorit",
-      label: "Favorit",
+      label: tr("Favorit", "Saved"),
       Icon: Bookmark,
       badgeCount:
         ownCampusFavoriteCount > 0 ? ownCampusFavoriteCount : undefined,
@@ -161,7 +177,7 @@ export function StudentNavbar() {
     },
     {
       href: isStudent ? "/bandingkan" : "/masuk?next=/bandingkan",
-      label: "Bandingkan",
+      label: tr("Bandingkan", "Compare"),
       Icon: Columns2,
       badgeCount:
         ownCampusCompareCount > 0 ? ownCampusCompareCount : undefined,
@@ -220,7 +236,7 @@ export function StudentNavbar() {
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EBF6FD] md:h-10 md:w-10 md:rounded-xl">
               <Image
                 src="/brand/selat-logo-mark.svg"
-                alt="Logo SELAT"
+                alt={tr("Logo SELAT", "SELAT logo")}
                 width={28}
                 height={17}
                 priority
@@ -241,7 +257,10 @@ export function StudentNavbar() {
               <p className="truncate text-[10px] leading-tight font-medium text-selat-muted sm:text-xs">
                 {campusInfo
                   ? campusInfo.fullName
-                  : "Platform Okupansi Ruang Kampus"}
+                  : tr(
+                      "Platform Okupansi Ruang Kampus",
+                      "Campus Study Space Occupancy"
+                    )}
               </p>
             </div>
           </Link>
@@ -249,7 +268,7 @@ export function StudentNavbar() {
           {/* Center Navigation Links (Desktop >= 768px) */}
           {isStudent ? (
             <nav
-              aria-label="Navigasi utama"
+              aria-label={tr("Navigasi utama", "Main navigation")}
               className="hidden items-center gap-1 md:flex lg:gap-1.5"
             >
               {navItems.map(({ href, label, Icon, badgeCount, matchKey }) => {
@@ -286,7 +305,7 @@ export function StudentNavbar() {
             </nav>
           ) : (
             <nav
-              aria-label="Navigasi landing page"
+              aria-label={tr("Navigasi landing page", "Landing page navigation")}
               className="hidden items-center gap-1 md:absolute md:left-1/2 md:flex md:-translate-x-1/2 lg:gap-2"
             >
               {GUEST_NAV_ITEMS.map(({ href, sectionId, label }) => (
@@ -296,7 +315,7 @@ export function StudentNavbar() {
                   onClick={(e) => handleGuestNavClick(e, sectionId)}
                   className="inline-flex min-h-[44px] items-center rounded-[14px] px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-selat-muted transition-colors hover:bg-[#F1F8FD] hover:text-[#0A699E]"
                 >
-                  {label}
+                  {label[language]}
                 </Link>
               ))}
             </nav>
@@ -304,6 +323,8 @@ export function StudentNavbar() {
 
           {/* Account Actions */}
           <div className="flex shrink-0 items-center gap-1.5 md:gap-2 lg:gap-3">
+            <LanguageSwitcher showIcon={false} className="md:hidden" />
+            <LanguageSwitcher className="hidden md:inline-flex" />
             {isStudent ? (
               <>
                 <div className="hidden items-center gap-2.5 md:flex">
@@ -338,7 +359,7 @@ export function StudentNavbar() {
                     className="h-4 w-4 shrink-0 md:h-3.5 md:w-3.5"
                     aria-hidden="true"
                   />
-                  <span className="hidden md:inline">Keluar</span>
+                  <span className="hidden md:inline">{tr("Keluar", "Sign out")}</span>
                 </button>
               </>
             ) : (
@@ -351,13 +372,13 @@ export function StudentNavbar() {
                     className="hidden h-3.5 w-3.5 md:inline"
                     aria-hidden="true"
                   />
-                  <span>Masuk</span>
+                  <span>{tr("Masuk", "Sign in")}</span>
                 </Link>
                 <Link
                   href="/masuk?tab=daftar"
                   className="selat-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all md:rounded-[14px] md:px-4"
                 >
-                  <span>Daftar</span>
+                  <span>{tr("Daftar", "Sign up")}</span>
                 </Link>
               </div>
             )}
@@ -368,7 +389,7 @@ export function StudentNavbar() {
       {/* Mobile Fixed Bottom Tab Bar (< 768px, only when signed in as student) */}
       {isStudent && (
         <nav
-          aria-label="Navigasi bawah seluler"
+          aria-label={tr("Navigasi bawah seluler", "Mobile bottom navigation")}
           className="fixed right-0 bottom-0 left-0 z-30 border-t border-selat-border/85 bg-white/95 px-2 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-8px_rgba(30,43,79,0.1)] backdrop-blur-md md:hidden"
         >
           <div className="mx-auto grid max-w-md grid-cols-3 gap-1">
