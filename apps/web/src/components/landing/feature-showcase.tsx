@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import {
   Bookmark,
   Check,
@@ -141,9 +142,20 @@ function LiveOccupancyPreview({ paused }: { paused: boolean }) {
       ref={ref}
       {...hoverProps}
       aria-hidden="true"
-      className="rounded-[28px] bg-[#EEF7FD] p-5 sm:p-8"
+      className="group relative rounded-[28px] bg-[#EEF7FD] p-5 sm:p-8"
     >
-      <div className="rounded-[22px] border border-[#D4E9F8] bg-white p-5 shadow-[0_14px_34px_-16px_rgba(30,43,79,0.14)] sm:p-6">
+      <div className="relative">
+        {/* Maskot Selly mengintip tepat di belakang card putih */}
+        <div className="pointer-events-none absolute -top-[74px] right-6 z-0 w-[98px] rotate-[13deg] select-none transition-transform duration-300 ease-out group-hover:-translate-y-1.5 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0">
+          <Image
+            src="/brand/sely-lambai.svg"
+            alt=""
+            width={241}
+            height={268}
+            className="h-auto w-full drop-shadow-[0_8px_14px_rgba(10,105,158,0.15)]"
+          />
+        </div>
+        <div className="relative z-10 rounded-[22px] border border-[#D4E9F8] bg-white p-5 shadow-[0_14px_34px_-16px_rgba(30,43,79,0.14)] sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-base font-extrabold tracking-tight text-selat-navy sm:text-lg">
@@ -186,6 +198,7 @@ function LiveOccupancyPreview({ paused }: { paused: boolean }) {
               `${frame.capacity - frame.count} seats left`
             )}
           </span>
+        </div>
         </div>
       </div>
     </div>
@@ -787,7 +800,20 @@ export function FeatureShowcase() {
         </ScrollReveal>
 
         {/* Mobile & Tablet (< 1024px): Highlighted Milky Container with Flagship Feature + Scannable List */}
-        <div className="mt-7 rounded-[26px] border border-[#CBE4F8] bg-white p-4 shadow-[0_14px_34px_-18px_rgba(30,43,79,0.12)] sm:mt-9 sm:p-6 lg:hidden">
+        <div className="relative mt-14 sm:mt-16 lg:hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-[52px] right-5 z-0 w-[72px] rotate-[12deg] select-none sm:-top-[58px] sm:right-6 sm:w-[80px]"
+          >
+            <Image
+              src="/brand/sely-lambai.svg"
+              alt=""
+              width={241}
+              height={268}
+              className="h-auto w-full drop-shadow-[0_6px_12px_rgba(10,105,158,0.14)]"
+            />
+          </div>
+          <div className="relative z-10 rounded-[26px] border border-[#CBE4F8] bg-white p-4 shadow-[0_14px_34px_-18px_rgba(30,43,79,0.12)] sm:p-6">
           {/* Flagship Feature Highlight */}
           <div className="rounded-2xl bg-[#EEF8FE] p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
@@ -829,11 +855,12 @@ export function FeatureShowcase() {
               </div>
             ))}
           </div>
+          </div>
         </div>
 
         {/* Desktop (>= 1024px): 5 Varied Showcase Rows with Interactive Previews */}
         <div className="mt-16 hidden divide-y divide-[#E4F0FA] lg:block">
-          {/* Row 1: Live Occupancy (Wide Stage Right) */}
+          {/* Row 1: Live Occupancy (Wide Stage Right, flagship Selly moment) */}
           <ScrollReveal className="grid grid-cols-1 items-center gap-8 pb-14 lg:grid-cols-12 lg:gap-12 lg:pb-20">
             <div className="lg:col-span-5">
               <p className="text-xs font-bold text-[#0A699E]">

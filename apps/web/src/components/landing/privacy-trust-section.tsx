@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Check } from "lucide-react";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
+import { SelyPeek } from "@/components/landing/sely-peek";
 import { useLanguage } from "@/lib/i18n/language-context";
 
 const IMAGE_W = 1024;
@@ -178,8 +179,20 @@ export function PrivacyTrustSection() {
     <section
       id="privasi-teknologi"
       aria-labelledby="heading-privasi-teknologi"
-      className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 sm:py-18 lg:py-28"
+      className="relative w-full overflow-x-clip"
     >
+      {/* Maskot Selly mengintip tipis dari tepi kanan atas viewport */}
+      <SelyPeek
+        side="right"
+        src="/brand/sely-diam.svg"
+        width={241}
+        height={260}
+        restRotateClass="-rotate-[16deg]"
+        delayMs={120}
+        className="hidden md:block md:top-24 md:-right-8 md:w-[86px] lg:top-40 lg:-right-8 lg:w-[104px] min-[1440px]:top-44 min-[1440px]:-right-8 min-[1440px]:w-[126px] 2xl:top-44 2xl:-right-7 2xl:w-[144px]"
+      />
+
+      <div className="relative z-10 mx-auto max-w-[1280px] px-4 py-12 sm:px-6 sm:py-18 lg:py-28">
       <div className="border-t border-[#D3E7F7] pt-10 sm:pt-16 lg:pt-18">
         {/* Section Heading */}
         <ScrollReveal className="max-w-2xl">
@@ -465,6 +478,7 @@ export function PrivacyTrustSection() {
             </ScrollReveal>
           ))}
         </div>
+      </div>
       </div>
     </section>
   );

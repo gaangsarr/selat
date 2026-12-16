@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUp, Check } from "lucide-react";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
@@ -120,7 +121,20 @@ export function GuestVsAccountSection() {
         </ScrollReveal>
 
         {/* Mobile & Tablet (< 1024px): Compact Interactive 2-Tab Comparison Card */}
-        <div className="mt-7 rounded-[26px] border border-[#BFE3FA] bg-white p-4 shadow-[0_16px_38px_-20px_rgba(12,123,184,0.16)] sm:mt-9 sm:p-6 lg:hidden">
+        <div className="relative mt-14 sm:mt-16 lg:hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-[52px] right-5 z-0 w-[72px] rotate-[12deg] select-none sm:-top-[58px] sm:right-6 sm:w-[80px]"
+          >
+            <Image
+              src="/brand/sely-senyum.svg"
+              alt=""
+              width={241}
+              height={264}
+              className="h-auto w-full drop-shadow-[0_6px_12px_rgba(10,105,158,0.14)]"
+            />
+          </div>
+          <div className="relative z-10 rounded-[26px] border border-[#BFE3FA] bg-white p-4 shadow-[0_16px_38px_-20px_rgba(12,123,184,0.16)] sm:p-6">
           <div
             role="tablist"
             aria-label={tr("Bandingkan mode akses SELAT", "Compare SELAT access modes")}
@@ -256,6 +270,7 @@ export function GuestVsAccountSection() {
               </div>
             )}
           </div>
+          </div>
         </div>
 
         {/* Desktop (>= 1024px): Asymmetric Split: Open Guest Column vs Elevated Campus Account Card */}
@@ -302,7 +317,20 @@ export function GuestVsAccountSection() {
 
           {/* Right: Campus Account (Elevated Crisp White SELAT Card) */}
           <ScrollReveal delayMs={90} className="lg:col-span-7">
-            <div className="rounded-[28px] border border-[#BFE3FA] bg-white p-6 shadow-[0_18px_44px_-20px_rgba(12,123,184,0.18)] sm:p-9">
+            <div className="group relative">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-[72px] right-7 z-0 w-[96px] rotate-[12deg] select-none transition-transform duration-300 ease-out group-hover:-translate-y-1.5 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
+              >
+                <Image
+                  src="/brand/sely-senyum.svg"
+                  alt=""
+                  width={241}
+                  height={264}
+                  className="h-auto w-full drop-shadow-[0_8px_14px_rgba(10,105,158,0.14)]"
+                />
+              </div>
+              <div className="relative z-10 rounded-[28px] border border-[#BFE3FA] bg-white p-6 shadow-[0_18px_44px_-20px_rgba(12,123,184,0.18)] sm:p-9">
               <div
                 className="h-[3px] w-12 rounded-full bg-[#0C7BB8]"
                 aria-hidden="true"
@@ -356,6 +384,7 @@ export function GuestVsAccountSection() {
                   {tr("Sudah punya akun? Masuk", "Already have an account? Sign in")}
                 </Link>
               </div>
+            </div>
             </div>
           </ScrollReveal>
         </div>

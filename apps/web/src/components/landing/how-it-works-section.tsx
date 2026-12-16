@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { ArrowUp } from "lucide-react";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,9 @@ const CYCLE_TOTAL_MS = CYCLE_FILL_MS + CYCLE_HOLD_MS + CYCLE_FADE_MS;
 
 export function HowItWorksSection() {
   const sectionRef = useRef<HTMLDivElement | null>(null);
+  const desktopTrackRef = useRef<HTMLDivElement | null>(null);
   const desktopBarRef = useRef<HTMLSpanElement | null>(null);
+  const desktopSelyRef = useRef<HTMLDivElement | null>(null);
   const mobileBarRef = useRef<HTMLSpanElement | null>(null);
   const elapsedRef = useRef<number>(0);
   const hoveredRef = useRef<boolean>(false);
@@ -45,6 +48,32 @@ export function HowItWorksSection() {
   const [inView, setInView] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
   const { language, tr } = useLanguage();
+
+  const paintProgress = (
+    progress: number,
+    opacity: number,
+    isWalking: boolean
+  ) => {
+    if (desktopBarRef.current) {
+      desktopBarRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
+      desktopBarRef.current.style.opacity = opacity.toFixed(3);
+    }
+    if (desktopSelyRef.current && desktopTrackRef.current) {
+      const trackWidth = desktopTrackRef.current.clientWidth;
+      const selyWidth = desktopSelyRef.current.offsetWidth || 48;
+      const maxTravel = Math.max(0, trackWidth - selyWidth);
+      const x = progress * maxTravel;
+      const stride = progress * Math.PI * 16;
+      const bobY = isWalking ? -Math.abs(Math.sin(stride)) * 3.5 : 0;
+      const tiltDeg = isWalking ? 2.5 + Math.sin(stride) * 3.5 : 0;
+      desktopSelyRef.current.style.transform = `translate3d(${x.toFixed(2)}px, ${bobY.toFixed(2)}px, 0) rotate(${tiltDeg.toFixed(2)}deg)`;
+      desktopSelyRef.current.style.opacity = opacity.toFixed(3);
+    }
+    if (mobileBarRef.current) {
+      mobileBarRef.current.style.transform = `scaleY(${progress.toFixed(4)})`;
+      mobileBarRef.current.style.opacity = opacity.toFixed(3);
+    }
+  };
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -61,34 +90,9 @@ export function HowItWorksSection() {
 
   useEffect(() => {
     if (!inView) return;
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      if (desktopBarRef.current) {
-        desktopBarRef.current.style.transform = "scaleX(1)";
-        desktopBarRef.current.style.opacity = "1";
-      }
-      if (mobileBarRef.current) {
-        mobileBarRef.current.style.transform = "scaleY(1)";
-        mobileBarRef.current.style.opacity = "1";
-      }
-      return;
-    }
 
     let rafId: number;
     let lastTime = performance.now();
-
-    const paintBar = (progress: number, opacity: number) => {
-      if (desktopBarRef.current) {
-        desktopBarRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
-        desktopBarRef.current.style.opacity = opacity.toFixed(3);
-      }
-      if (mobileBarRef.current) {
-        mobileBarRef.current.style.transform = `scaleY(${progress.toFixed(4)})`;
-        mobileBarRef.current.style.opacity = opacity.toFixed(3);
-      }
-    };
 
     const tick = (now: number) => {
       const dt = Math.min(50, Math.max(0, now - lastTime));
@@ -101,20 +105,24 @@ export function HowItWorksSection() {
       const t = elapsedRef.current;
       let progress = 0;
       let opacity = 1;
+      let isWalking = false;
 
       if (t <= CYCLE_FILL_MS) {
         progress = t / CYCLE_FILL_MS;
         opacity = 1;
+        isWalking = !hoveredRef.current;
       } else if (t <= CYCLE_FILL_MS + CYCLE_HOLD_MS) {
         progress = 1;
         opacity = 1;
+        isWalking = false;
       } else {
         const fadeT = (t - CYCLE_FILL_MS - CYCLE_HOLD_MS) / CYCLE_FADE_MS;
         progress = 1;
         opacity = Math.max(0, 1 - fadeT);
+        isWalking = false;
       }
 
-      paintBar(progress, opacity);
+      paintProgress(progress, opacity, isWalking);
 
       const nextStep =
         progress < 1 / 3 ? 0 : progress < 2 / 3 ? 1 : 2;
@@ -132,14 +140,7 @@ export function HowItWorksSection() {
     const targetProgress = idx === 0 ? 0.08 : idx === 1 ? 0.42 : 0.76;
     elapsedRef.current = targetProgress * CYCLE_FILL_MS;
     setActiveStep(idx);
-    if (desktopBarRef.current) {
-      desktopBarRef.current.style.transform = `scaleX(${targetProgress})`;
-      desktopBarRef.current.style.opacity = "1";
-    }
-    if (mobileBarRef.current) {
-      mobileBarRef.current.style.transform = `scaleY(${targetProgress})`;
-      mobileBarRef.current.style.opacity = "1";
-    }
+    paintProgress(targetProgress, 1, false);
   }
 
   function handleJumpToSearch() {
@@ -219,18 +220,34 @@ export function HowItWorksSection() {
           onMouseLeave={() => {
             hoveredRef.current = false;
           }}
-          className="relative mt-10 md:mt-14"
+          className="relative mt-10 md:mt-8"
         >
-          {/* Desktop Single Continuous Horizontal Rail */}
+          {/* Desktop Single Continuous Horizontal Rail + Walking Selly */}
           <div
+            ref={desktopTrackRef}
             aria-hidden="true"
-            className="mb-7 hidden h-[2px] w-full overflow-hidden rounded-full bg-[#D5E9F8] md:block"
+            className="relative mb-7 hidden pt-14 md:block"
           >
-            <span
-              ref={desktopBarRef}
-              className="block h-full w-full origin-left bg-[#0C7BB8] will-change-transform"
-              style={{ transform: "scaleX(0)" }}
-            />
+            <div
+              ref={desktopSelyRef}
+              className="pointer-events-none absolute bottom-[2px] left-0 w-12 origin-bottom select-none will-change-transform"
+              style={{ transform: "translate3d(0px, 0px, 0)" }}
+            >
+              <Image
+                src="/brand/sely-terbang.svg"
+                alt=""
+                width={241}
+                height={268}
+                className="h-auto w-full drop-shadow-[0_4px_8px_rgba(10,105,158,0.16)]"
+              />
+            </div>
+            <div className="h-[2px] w-full overflow-hidden rounded-full bg-[#D5E9F8]">
+              <span
+                ref={desktopBarRef}
+                className="block h-full w-full origin-left bg-[#0C7BB8] will-change-transform"
+                style={{ transform: "scaleX(0)" }}
+              />
+            </div>
           </div>
 
           {/* Mobile Single Continuous Vertical Rail */}

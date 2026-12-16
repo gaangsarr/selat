@@ -116,8 +116,7 @@ html {
   .selat-animate-hero,
   .selat-animate-hero-delay,
   .selat-animate-popover,
-  .selat-animate-panel,
-  .selat-marquee-track {
+  .selat-animate-panel {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }

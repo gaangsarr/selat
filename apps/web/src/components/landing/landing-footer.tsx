@@ -32,9 +32,23 @@ export async function LandingFooter() {
   const tr = (id: string, en: string) => pick(language, id, en);
 
   return (
-    <footer className="bg-transparent">
-      <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
-        <div className="border-t border-[#D3E7F7] py-12 sm:py-14">
+    <footer className="relative w-full overflow-x-clip bg-transparent">
+      {/* Siluet gedung kampus di kaki halaman */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-0 bottom-0 left-0 z-0 select-none"
+      >
+        <Image
+          src="/brand/siluet-gedung.svg"
+          alt=""
+          width={1440}
+          height={170}
+          className="block h-[84px] w-full object-cover object-bottom opacity-65 sm:h-[116px] lg:h-[148px]"
+        />
+      </div>
+
+      <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6">
+        <div className="border-t border-[#D3E7F7] pt-12 pb-16 sm:pt-14 sm:pb-20 lg:pb-24">
           <div className="grid grid-cols-1 gap-10 md:grid-cols-12 md:gap-8">
             {/* Brand Column */}
             <div className="md:col-span-6 lg:col-span-6">
@@ -103,7 +117,7 @@ export async function LandingFooter() {
           </div>
 
           {/* Bottom Legal & Privacy Bar */}
-          <div className="mt-10 flex flex-col gap-2 border-t border-[#D3E7F7]/80 pt-6 text-xs font-medium text-selat-subtle sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-10 flex flex-col gap-2 border-t border-[#C5E2F6] pt-6 text-xs font-medium text-selat-muted sm:flex-row sm:items-center sm:justify-between">
             <p>
               &copy; {year} SELAT.{" "}
               {tr("Semua hak cipta dilindungi.", "All rights reserved.")}

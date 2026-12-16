@@ -527,13 +527,23 @@ export function HeroCampusFinder() {
                       </div>
                     </div>
 
-                    <Link
-                      href={`/kampus/${previewData.campus.slug}`}
-                      className="selat-btn-primary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
-                    >
-                      <span>{tr("Buka semua", "View all")}</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
+                    {previewData.isVerifiedForCampus ? (
+                      <Link
+                        href={`/kampus/${previewData.campus.slug}`}
+                        className="selat-btn-primary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+                      >
+                        <span>{tr("Buka semua", "View all")}</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <Link
+                        href={`/masuk?tab=masuk&campus=${encodeURIComponent(previewData.campus.slug)}&next=${encodeURIComponent(`/kampus/${previewData.campus.slug}`)}`}
+                        className="selat-btn-primary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+                      >
+                        <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{tr("Masuk / Daftar", "Sign in / Sign up")}</span>
+                      </Link>
+                    )}
                   </div>
 
                   {previewData.allMatchedLocked ? (
@@ -588,64 +598,34 @@ export function HeroCampusFinder() {
                       </div>
                     </div>
                   ) : (
-                    <>
-                      <div className="mt-3 max-h-[260px] space-y-2 overflow-y-auto pr-1">
-                        {previewData.previewRooms.slice(0, 6).map((room) => (
-                          <Link
-                            key={room.id}
-                            href={`/ruang/${room.id}`}
-                            className="group flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border border-[#E3F0FA] bg-[#F9FCFF] px-3.5 py-2 transition-colors hover:border-[#8CC9EE] hover:bg-white"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-bold text-selat-navy group-hover:text-selat-link">
-                                {room.name}
-                              </p>
-                              <p className="truncate text-xs font-medium text-selat-muted">
-                                {room.faculty_short_name} ·{" "}
-                                {room.occupancy_count !== null
-                                  ? tr(
-                                      `${room.occupancy_count}/${room.capacity} orang`,
-                                      `${room.occupancy_count}/${room.capacity} people`
-                                    )
-                                  : tr(
-                                      `Kapasitas ${room.capacity}`,
-                                      `Capacity ${room.capacity}`
-                                    )}
-                              </p>
-                            </div>
-                            <StatusBadge status={room.status} size="sm" />
-                          </Link>
-                        ))}
-                      </div>
-
-                      {previewData.lockedUnits.length > 0 && (
-                        <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-[#B4E1FA] bg-[#EEF8FE] p-3 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="flex items-start gap-2">
-                            <Lock
-                              className="mt-0.5 h-4 w-4 shrink-0 text-[#0A699E]"
-                              aria-hidden="true"
-                            />
-                            <p className="text-xs leading-relaxed font-medium text-selat-navy">
-                              <strong className="font-bold">
-                                {previewData.lockedUnits
-                                  .map((u) => u.short_name)
-                                  .join(", ")}
-                              </strong>{" "}
-                              {tr(
-                                `privat khusus @${previewData.campus.email_domain}.`,
-                                `${previewData.lockedUnits.length === 1 ? "is" : "are"} private to @${previewData.campus.email_domain}.`
-                              )}
+                    <div className="mt-3 max-h-[260px] space-y-2 overflow-y-auto pr-1">
+                      {previewData.previewRooms.slice(0, 6).map((room) => (
+                        <Link
+                          key={room.id}
+                          href={`/ruang/${room.id}`}
+                          className="group flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border border-[#E3F0FA] bg-[#F9FCFF] px-3.5 py-2 transition-colors hover:border-[#8CC9EE] hover:bg-white"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-bold text-selat-navy group-hover:text-selat-link">
+                              {room.name}
+                            </p>
+                            <p className="truncate text-xs font-medium text-selat-muted">
+                              {room.faculty_short_name} ·{" "}
+                              {room.occupancy_count !== null
+                                ? tr(
+                                    `${room.occupancy_count}/${room.capacity} orang`,
+                                    `${room.occupancy_count}/${room.capacity} people`
+                                  )
+                                : tr(
+                                    `Kapasitas ${room.capacity}`,
+                                    `Capacity ${room.capacity}`
+                                  )}
                             </p>
                           </div>
-                          <Link
-                            href={`/masuk?tab=masuk&campus=${encodeURIComponent(previewData.campus.slug)}&next=${encodeURIComponent(`/kampus/${previewData.campus.slug}`)}`}
-                            className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#0A699E] ring-1 ring-[#B4E1FA] hover:bg-[#DDF3FD]"
-                          >
-                            {tr("Masuk / Daftar", "Sign in / Sign up")}
-                          </Link>
-                        </div>
-                      )}
-                    </>
+                          <StatusBadge status={room.status} size="sm" />
+                        </Link>
+                      ))}
+                    </div>
                   )}
                 </div>
               ) : (
