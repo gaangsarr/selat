@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { useSelat } from "@/context/selat-context";
 import { submitRoomConditionReport } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { reportCategoryLabel } from "@/lib/i18n/labels";
 import {
   REPORT_CATEGORIES,
   type ReportCategory,
@@ -40,6 +42,7 @@ function ReportFormBody({
   onClose: () => void;
 }) {
   const { session } = useSelat();
+  const { language, tr } = useLanguage();
   const [category, setCategory] = useState<ReportCategory>(
     "Jumlah orang berbeda jauh"
   );
@@ -63,14 +66,20 @@ function ReportFormBody({
       });
 
       toast.success(
-        `Laporan terkirim ke Admin ${room.faculty_short_name}. Terima kasih atas bantuannya.`
+        tr(
+          `Laporan terkirim ke Admin ${room.faculty_short_name}. Terima kasih atas bantuannya.`,
+          `Report sent to the ${room.faculty_short_name} admin. Thanks for helping out!`
+        )
       );
       onSuccess();
     } catch (err) {
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : "Gagal mengirim laporan kondisi ruang."
+          : tr(
+              "Gagal mengirim laporan kondisi ruang.",
+              "Couldn't send your room report."
+            )
       );
     } finally {
       setIsSending(false);
@@ -81,7 +90,10 @@ function ReportFormBody({
     <form onSubmit={handleSubmit} className="space-y-4">
       <fieldset>
         <legend className="mb-2 block text-sm font-bold text-selat-navy">
-          Apa kondisi yang tidak sesuai di {room.name}?
+          {tr(
+            `Apa kondisi yang tidak sesuai di ${room.name}?`,
+            `What's not right at ${room.name}?`
+          )}
         </legend>
         <div className="space-y-2">
           {REPORT_CATEGORIES.map((item) => {
@@ -100,7 +112,7 @@ function ReportFormBody({
                     : "border-selat-border bg-[#F7FBFE] text-selat-navy hover:bg-[#F1F8FD]"
                 )}
               >
-                <span>{item}</span>
+                <span>{reportCategoryLabel(item, language)}</span>
                 {selected && (
                   <Check className="h-4 w-4 shrink-0 text-[#0C7BB8]" aria-hidden />
                 )}
@@ -116,7 +128,7 @@ function ReportFormBody({
             htmlFor="report-note"
             className="text-sm font-bold text-selat-navy"
           >
-            Catatan tambahan (opsional)
+            {tr("Catatan tambahan (opsional)", "Additional notes (optional)")}
           </label>
           <span className="text-xs font-medium text-selat-subtle">
             {note.length}/500
@@ -128,7 +140,10 @@ function ReportFormBody({
           maxLength={500}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Contoh: Pintu ruang dikunci karena ada kegiatan rapat fakultas sampai pukul 15.00."
+          placeholder={tr(
+            "Contoh: Pintu ruang dikunci karena ada kegiatan rapat fakultas sampai pukul 15.00.",
+            "e.g. The door is locked for a faculty meeting until 3:00 PM."
+          )}
           className="w-full rounded-xl border border-selat-border bg-selat-input p-3 text-base font-medium text-selat-navy placeholder:text-selat-subtle/75 focus:border-selat-action focus:bg-white"
         />
       </div>
@@ -148,7 +163,7 @@ function ReportFormBody({
           onClick={onClose}
           className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-selat-border bg-white px-4 py-2.5 text-sm font-semibold text-selat-muted hover:bg-selat-input hover:text-selat-navy"
         >
-          Batal
+          {tr("Batal", "Cancel")}
         </button>
         <button
           type="submit"
@@ -156,7 +171,11 @@ function ReportFormBody({
           className="selat-btn-primary inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Send className="h-4 w-4" aria-hidden />
-          <span>{isSending ? "Mengirim laporan..." : "Kirim laporan"}</span>
+          <span>
+            {isSending
+              ? tr("Mengirim laporan...", "Sending report...")
+              : tr("Kirim laporan", "Send report")}
+          </span>
         </button>
       </div>
     </form>
@@ -173,6 +192,7 @@ export function ReportConditionDialog({
   onOpenChange: (nextOpen: boolean) => void;
 }) {
   const isDesktop = useIsDesktop();
+  const { tr } = useLanguage();
 
   if (isDesktop) {
     return (
@@ -187,10 +207,13 @@ export function ReportConditionDialog({
                 </div>
                 <div>
                   <Dialog.Title className="text-lg font-extrabold text-selat-navy">
-                    Laporkan kondisi ruang
+                    {tr("Laporkan kondisi ruang", "Report a room issue")}
                   </Dialog.Title>
                   <Dialog.Description className="text-xs font-medium text-selat-muted">
-                    Laporan diteruskan langsung ke Admin {room.faculty_short_name}.
+                    {tr(
+                      `Laporan diteruskan langsung ke Admin ${room.faculty_short_name}.`,
+                      `Your report goes straight to the ${room.faculty_short_name} admin.`
+                    )}
                   </Dialog.Description>
                 </div>
               </div>
@@ -198,7 +221,7 @@ export function ReportConditionDialog({
               <Dialog.Close asChild>
                 <button
                   type="button"
-                  aria-label="Tutup dialog laporan"
+                  aria-label={tr("Tutup dialog laporan", "Close report dialog")}
                   className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-selat-muted hover:bg-selat-input hover:text-selat-navy"
                 >
                   <X className="h-5 w-5" aria-hidden />
@@ -234,10 +257,13 @@ export function ReportConditionDialog({
               </div>
               <div>
                 <Drawer.Title className="text-lg font-extrabold text-selat-navy">
-                  Laporkan kondisi ruang
+                  {tr("Laporkan kondisi ruang", "Report a room issue")}
                 </Drawer.Title>
                 <Drawer.Description className="text-xs font-medium text-selat-muted">
-                  Diteruskan ke Admin {room.faculty_short_name}
+                  {tr(
+                    `Diteruskan ke Admin ${room.faculty_short_name}`,
+                    `Sent to the ${room.faculty_short_name} admin`
+                  )}
                 </Drawer.Description>
               </div>
             </div>

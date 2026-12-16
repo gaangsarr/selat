@@ -6,11 +6,13 @@ import { CompareTray } from "@/components/compare-tray";
 import { StudentNavbar } from "@/components/navbar";
 import { SelyWelcomeOverlay } from "@/components/sely-welcome";
 import { useSelat } from "@/context/selat-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { cn } from "@/lib/utils";
 
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { isHydrated, session, rooms, compareIds, canCompareRoom } = useSelat();
+  const { tr } = useLanguage();
 
   if (
     pathname?.startsWith("/admin") ||
@@ -29,7 +31,10 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             aria-hidden="true"
           />
           <p className="text-sm font-semibold text-selat-muted">
-            Menyiapkan Portal Ruang Belajar SELAT...
+            {tr(
+              "Menyiapkan Portal Ruang Belajar SELAT...",
+              "Getting the SELAT study space portal ready..."
+            )}
           </p>
         </div>
       </div>

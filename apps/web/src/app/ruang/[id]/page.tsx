@@ -27,11 +27,16 @@ import {
 } from "@/components/status-badge";
 import { useSelat } from "@/context/selat-context";
 import { fetchRoomAccessGate } from "@/lib/api";
+import { formatScheduleBreakdown, formatWibTime } from "@/lib/status-engine";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
-  formatRoomFreshness,
-  formatScheduleBreakdown,
-  formatWibTime,
-} from "@/lib/status-engine";
+  dayGroupLabel,
+  facilityLabel,
+  formatRoomFreshnessLabel,
+  peopleCount,
+  roleLabel,
+  translateEngineLabel,
+} from "@/lib/i18n/labels";
 import { doesEmailMatchCampusDomain, type RoomAccessGate } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +58,7 @@ export default function RoomDetailPage() {
     openLoginGate,
     signOut,
   } = useSelat();
+  const { language, tr } = useLanguage();
 
   const [reportOpen, setReportOpen] = useState(false);
   const [accessGate, setAccessGate] = useState<RoomAccessGate | null>(null);
@@ -109,11 +115,16 @@ export default function RoomDetailPage() {
               <Lock className="h-6 w-6" aria-hidden="true" />
             </div>
             <h1 className="mt-4 text-xl font-extrabold text-selat-navy">
-              Ruang {accessGate.faculty_name} khusus sivitas kampus
+              {tr(
+                `Ruang ${accessGate.faculty_name} khusus sivitas kampus`,
+                `${accessGate.faculty_name} rooms are for campus members only`
+              )}
             </h1>
             <p className="mt-2 text-sm leading-relaxed font-medium text-selat-muted">
-              Pengelola {accessGate.faculty_short_name} ({accessGate.campus_name}
-              ) membatasi akses ruang ini hanya untuk akun terverifikasi{" "}
+              {tr(
+                `Pengelola ${accessGate.faculty_short_name} (${accessGate.campus_name}) membatasi akses ruang ini hanya untuk akun terverifikasi`,
+                `${accessGate.faculty_short_name} (${accessGate.campus_name}) limits this room to verified accounts from`
+              )}{" "}
               <span className="font-mono font-bold text-selat-navy">
                 @{accessGate.email_domain}
               </span>
@@ -123,7 +134,7 @@ export default function RoomDetailPage() {
             {isWrongCampus ? (
               <div className="mt-5 space-y-3">
                 <p className="rounded-xl border border-[#F7DC9C] bg-[#FFF4D6] px-3.5 py-2 text-xs font-semibold text-[#7A4E00]">
-                  Anda saat ini masuk dengan{" "}
+                  {tr("Anda saat ini masuk dengan", "You're currently signed in as")}{" "}
                   <span className="font-mono">{session.email}</span>.
                 </p>
                 <button
@@ -137,7 +148,12 @@ export default function RoomDetailPage() {
                   className="selat-btn-primary inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />
-                  <span>Ganti ke akun @{accessGate.email_domain}</span>
+                  <span>
+                    {tr(
+                      `Ganti ke akun @${accessGate.email_domain}`,
+                      `Switch to an @${accessGate.email_domain} account`
+                    )}
+                  </span>
                 </button>
               </div>
             ) : (
@@ -147,13 +163,18 @@ export default function RoomDetailPage() {
                   className="selat-btn-primary inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />
-                  <span>Masuk @{accessGate.email_domain}</span>
+                  <span>
+                    {tr(
+                      `Masuk @${accessGate.email_domain}`,
+                      `Sign in with @${accessGate.email_domain}`
+                    )}
+                  </span>
                 </Link>
                 <Link
                   href={`/masuk?tab=daftar&campus=${campusParam}&next=${nextUrl}`}
                   className="inline-flex min-h-[44px] items-center rounded-xl border border-selat-border bg-white px-5 py-2.5 text-sm font-semibold text-selat-navy hover:bg-[#F1F8FD]"
                 >
-                  Daftar akun kampus
+                  {tr("Daftar akun kampus", "Create a campus account")}
                 </Link>
               </div>
             )}
@@ -163,7 +184,12 @@ export default function RoomDetailPage() {
               className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-selat-link hover:underline"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Kembali ke halaman {accessGate.campus_name}</span>
+              <span>
+                {tr(
+                  `Kembali ke halaman ${accessGate.campus_name}`,
+                  `Back to ${accessGate.campus_name}`
+                )}
+              </span>
             </Link>
           </div>
         </div>
@@ -175,23 +201,25 @@ export default function RoomDetailPage() {
         <div className="selat-card flex flex-col items-center rounded-3xl p-8">
           <Image
             src="/brand/sely-kedip.svg"
-            alt="Maskot Sely"
+            alt={tr("Maskot Sely", "Sely the mascot")}
             width={110}
             height={119}
           />
           <h1 className="mt-3 text-xl font-extrabold text-selat-navy">
-            Ruang belajar tidak ditemukan
+            {tr("Ruang belajar tidak ditemukan", "Study space not found")}
           </h1>
           <p className="mt-1.5 text-sm font-medium text-selat-muted">
-            Tautan ruang mungkin sudah berubah atau dihapus oleh pengelola
-            fakultas.
+            {tr(
+              "Tautan ruang mungkin sudah berubah atau dihapus oleh pengelola fakultas.",
+              "The link may have changed, or the faculty may have removed this room."
+            )}
           </p>
           <Link
             href="/"
             className="selat-btn-primary mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
-            <span>Kembali ke Beranda</span>
+            <span>{tr("Kembali ke Beranda", "Back to home")}</span>
           </Link>
         </div>
       </div>
@@ -212,7 +240,10 @@ export default function RoomDetailPage() {
   function handleOpenReport() {
     if (session.mode !== "student") {
       openLoginGate(
-        "Masuk dengan email kampus untuk melaporkan kondisi ruang ke admin fakultas."
+        tr(
+          "Masuk dengan email kampus untuk melaporkan kondisi ruang ke admin fakultas.",
+          "Sign in with your campus email to report a room issue to the faculty admin."
+        )
       );
       return;
     }
@@ -227,7 +258,12 @@ export default function RoomDetailPage() {
         className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-2 text-sm font-semibold text-selat-link transition-colors hover:bg-[#EBF6FD] hover:text-selat-action-hover"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden />
-        <span>Kembali ke daftar ruang {room.campus_name}</span>
+        <span>
+          {tr(
+            `Kembali ke daftar ruang ${room.campus_name}`,
+            `Back to ${room.campus_name} rooms`
+          )}
+        </span>
       </Link>
 
       <div className="mt-2.5 grid gap-4 lg:grid-cols-12 lg:items-stretch">
@@ -267,27 +303,30 @@ export default function RoomDetailPage() {
                   <div>
                     {isClosed ? (
                       <p className="text-2xl font-extrabold text-selat-muted sm:text-[28px]">
-                        Sedang tutup
+                        {tr("Sedang tutup", "Closed right now")}
                       </p>
                     ) : isStale || room.occupancy_count === null ? (
                       <p className="text-2xl font-extrabold text-selat-muted sm:text-[28px]">
                         --{" "}
                         <span className="text-sm font-semibold text-selat-subtle sm:text-base">
-                          dari {room.capacity} kapasitas
+                          {tr(
+                            `dari ${room.capacity} kapasitas`,
+                            `of ${room.capacity} capacity`
+                          )}
                         </span>
                       </p>
                     ) : (
                       <p className="text-3xl font-extrabold tracking-tight text-selat-navy sm:text-[34px]">
-                        {room.occupancy_count} orang{" "}
+                        {peopleCount(room.occupancy_count, language)}{" "}
                         <span className="text-base font-semibold text-selat-muted">
-                          dari {room.capacity}
+                          {tr(`dari ${room.capacity}`, `of ${room.capacity}`)}
                         </span>
                       </p>
                     )}
                   </div>
 
                   <span className="text-xs font-semibold text-selat-subtle">
-                    {formatRoomFreshness(room)}
+                    {formatRoomFreshnessLabel(room, language)}
                   </span>
                 </div>
 
@@ -306,7 +345,7 @@ export default function RoomDetailPage() {
                 <dl className="mt-3.5 grid grid-cols-3 gap-2.5 border-t border-[#E1F0FC] pt-3">
                   <div>
                     <dt className="text-xs font-medium text-selat-subtle">
-                      Terisi
+                      {tr("Terisi", "Occupied")}
                     </dt>
                     <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
                       {room.occupancy_pct !== null
@@ -316,7 +355,7 @@ export default function RoomDetailPage() {
                   </div>
                   <div>
                     <dt className="text-xs font-medium text-selat-subtle">
-                      Diperbarui
+                      {tr("Diperbarui", "Updated")}
                     </dt>
                     <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
                       {formatWibTime(room.last_captured_at)}
@@ -324,7 +363,7 @@ export default function RoomDetailPage() {
                   </div>
                   <div>
                     <dt className="text-xs font-medium text-selat-subtle">
-                      Sumber
+                      {tr("Sumber", "Source")}
                     </dt>
                     <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
                       Edge Agent
@@ -343,7 +382,10 @@ export default function RoomDetailPage() {
                 aria-pressed={savedFav}
                 title={
                   isOtherCampusFavoriteLocked
-                    ? "Kamu hanya bisa memfavoritkan ruang dari kampusmu sendiri."
+                    ? tr(
+                        "Kamu hanya bisa memfavoritkan ruang dari kampusmu sendiri.",
+                        "You can only save rooms from your own campus."
+                      )
                     : undefined
                 }
                 className={cn(
@@ -361,10 +403,10 @@ export default function RoomDetailPage() {
                 />
                 <span>
                   {isOtherCampusFavoriteLocked
-                    ? "Favorit khusus kampus ini"
+                    ? tr("Favorit khusus kampus ini", "Saving is for this campus only")
                     : savedFav
-                      ? "Tersimpan di Favorit"
-                      : "Simpan ke Favorit"}
+                      ? tr("Tersimpan di Favorit", "Saved")
+                      : tr("Simpan ke Favorit", "Save room")}
                 </span>
               </button>
 
@@ -375,7 +417,10 @@ export default function RoomDetailPage() {
                 aria-pressed={inCompare}
                 title={
                   isOtherCampusCompareLocked
-                    ? "Kamu hanya bisa membandingkan ruang dari kampusmu sendiri."
+                    ? tr(
+                        "Kamu hanya bisa membandingkan ruang dari kampusmu sendiri.",
+                        "You can only compare rooms from your own campus."
+                      )
                     : undefined
                 }
                 className={cn(
@@ -394,10 +439,10 @@ export default function RoomDetailPage() {
                 )}
                 <span>
                   {isOtherCampusCompareLocked
-                    ? "Bandingkan khusus kampus ini"
+                    ? tr("Bandingkan khusus kampus ini", "Comparing is for this campus only")
                     : inCompare
-                      ? "Sudah di Bandingkan"
-                      : "Tambahkan ke Bandingkan"}
+                      ? tr("Sudah di Bandingkan", "Added to comparison")
+                      : tr("Tambahkan ke Bandingkan", "Add to comparison")}
                 </span>
               </button>
             </div>
@@ -405,23 +450,25 @@ export default function RoomDetailPage() {
 
           {/* Honest Future Scope Card: Perkiraan jam sepi */}
           <section
-            aria-label="Perkiraan jam sepi"
+            aria-label={tr("Perkiraan jam sepi", "Quiet-hour forecast")}
             className="rounded-3xl border border-dashed border-[#9BCBEB] bg-white/75 px-5 py-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[#0C7BB8]" aria-hidden />
                 <h2 className="text-sm font-extrabold text-selat-navy sm:text-base">
-                  Perkiraan jam sepi
+                  {tr("Perkiraan jam sepi", "Quiet-hour forecast")}
                 </h2>
               </div>
               <span className="rounded-full border border-[#F7DC9C] bg-[#FFF4D6] px-2.5 py-0.5 text-[11px] font-bold text-[#7A4E00]">
-                Fitur Premium
+                {tr("Fitur Premium", "Premium feature")}
               </span>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed font-medium text-selat-muted sm:text-[13px]">
-              Akan tersedia setelah data okupansi ruang ini cukup terkumpul.
-              Untuk sekarang SELAT hanya menampilkan kondisi terkini.
+              {tr(
+                "Akan tersedia setelah data okupansi ruang ini cukup terkumpul. Untuk sekarang SELAT hanya menampilkan kondisi terkini.",
+                "Coming once we've collected enough occupancy data for this room. For now, SELAT only shows live conditions."
+              )}
             </p>
           </section>
         </div>
@@ -437,10 +484,13 @@ export default function RoomDetailPage() {
 
               <div className="min-w-0 flex-1">
                 <h2 className="text-xs font-medium text-selat-subtle">
-                  Jam buka hari ini
+                  {tr("Jam buka hari ini", "Today's hours")}
                 </h2>
                 <p className="mt-0.5 text-xl font-extrabold tracking-tight text-selat-navy">
-                  {room.today_hours_label || "08.00 - 20.00"}
+                  {translateEngineLabel(
+                    room.today_hours_label || "08.00 - 20.00",
+                    language
+                  )}
                 </p>
 
                 <div className="mt-2.5 space-y-1.5">
@@ -451,11 +501,11 @@ export default function RoomDetailPage() {
                     >
                       <span className="font-medium text-selat-muted">
                         {row.dayLabel === "Minggu"
-                          ? "Minggu dan libur"
-                          : row.dayLabel}
+                          ? tr("Minggu dan libur", "Sundays & holidays")
+                          : dayGroupLabel(row.dayLabel, language)}
                       </span>
                       <span className="shrink-0 font-semibold text-selat-navy">
-                        {row.hoursLabel}
+                        {translateEngineLabel(row.hoursLabel, language)}
                       </span>
                     </div>
                   ))}
@@ -471,7 +521,7 @@ export default function RoomDetailPage() {
 
               <div className="min-w-0 flex-1">
                 <h2 className="text-xs font-medium text-selat-subtle">
-                  Siapa yang boleh masuk
+                  {tr("Siapa yang boleh masuk", "Who can use it")}
                 </h2>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {room.allowed_roles.map((role) => (
@@ -479,7 +529,7 @@ export default function RoomDetailPage() {
                       key={role}
                       className="rounded-full border border-[#BFE6FA] bg-white px-3 py-1 text-xs font-semibold text-selat-navy"
                     >
-                      {role}
+                      {roleLabel(role, language)}
                     </span>
                   ))}
                 </div>
@@ -494,7 +544,7 @@ export default function RoomDetailPage() {
 
               <div className="min-w-0 flex-1">
                 <h2 className="text-xs font-medium text-selat-subtle">
-                  Cara masuk
+                  {tr("Cara masuk", "How to get in")}
                 </h2>
                 <p className="mt-1 text-sm font-bold text-selat-navy">
                   {room.access_method}
@@ -515,7 +565,7 @@ export default function RoomDetailPage() {
 
               <div className="min-w-0 flex-1">
                 <h2 className="text-xs font-medium text-selat-subtle">
-                  Fasilitas
+                  {tr("Fasilitas", "Facilities")}
                 </h2>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {room.facilities.length > 0 ? (
@@ -524,12 +574,15 @@ export default function RoomDetailPage() {
                         key={fac}
                         className="rounded-full border border-[#BFE6FA] bg-white px-3 py-1 text-xs font-semibold text-selat-navy"
                       >
-                        {fac}
+                        {facilityLabel(fac, language)}
                       </span>
                     ))
                   ) : (
                     <span className="text-xs font-medium text-selat-muted">
-                      Belum ada daftar fasilitas tercatat.
+                      {tr(
+                        "Belum ada daftar fasilitas tercatat.",
+                        "No facilities listed yet."
+                      )}
                     </span>
                   )}
                 </div>
@@ -540,7 +593,7 @@ export default function RoomDetailPage() {
           {/* Report Action */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DDF0FC] pt-3">
             <span className="text-xs font-medium text-selat-subtle">
-              Kondisi di lapangan berbeda?
+              {tr("Kondisi di lapangan berbeda?", "Not what you see on site?")}
             </span>
             <button
               type="button"
@@ -548,7 +601,7 @@ export default function RoomDetailPage() {
               className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-selat-link underline underline-offset-4 transition-colors hover:bg-[#EBF6FD] hover:text-selat-action-hover"
             >
               <Flag className="h-3.5 w-3.5" aria-hidden />
-              <span>Laporkan kondisi ruang</span>
+              <span>{tr("Laporkan kondisi ruang", "Report a room issue")}</span>
             </button>
           </div>
         </div>

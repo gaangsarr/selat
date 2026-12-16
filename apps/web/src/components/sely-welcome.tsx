@@ -4,9 +4,11 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import { useSelat } from "@/context/selat-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function SelyWelcomeOverlay() {
   const { showWelcome, dismissWelcome } = useSelat();
+  const { tr } = useLanguage();
   const [phase, setPhase] = useState<1 | 2>(1);
 
   useEffect(() => {
@@ -43,7 +45,7 @@ export function SelyWelcomeOverlay() {
         <motion.div
           role="dialog"
           aria-modal="true"
-          aria-label="Sambutan Sely"
+          aria-label={tr("Sambutan Sely", "Welcome from Sely")}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -56,7 +58,7 @@ export function SelyWelcomeOverlay() {
               onClick={dismissWelcome}
               className="inline-flex min-h-[44px] min-w-[76px] cursor-pointer items-center justify-center rounded-xl border border-selat-border bg-white/90 px-4 py-2 text-sm font-semibold text-selat-link shadow-xs transition-colors hover:bg-white hover:text-selat-action-hover"
             >
-              Lewati
+              {tr("Lewati", "Skip")}
             </button>
           </div>
 
@@ -69,12 +71,18 @@ export function SelyWelcomeOverlay() {
               className="mb-4 rounded-2xl border border-selat-border bg-white px-5 py-3.5 shadow-[0_10px_28px_-4px_rgba(61,148,219,0.18)]"
             >
               <p className="text-xl font-extrabold text-selat-navy sm:text-[22px]">
-                {phase === 1 ? "Halo!" : "Selamat datang"}
+                {phase === 1 ? tr("Halo!", "Hi there!") : tr("Selamat datang", "Welcome")}
               </p>
               <p className="mt-0.5 text-sm font-medium text-selat-muted">
                 {phase === 1
-                  ? "Aku Sely, teman cari ruang belajarmu"
-                  : "Yuk cari ruang yang masih lega"}
+                  ? tr(
+                      "Aku Sely, teman cari ruang belajarmu",
+                      "I'm Sely, your study-space buddy"
+                    )
+                  : tr(
+                      "Yuk cari ruang yang masih lega",
+                      "Let's find a room with space to spare"
+                    )}
               </p>
             </motion.div>
 
@@ -90,7 +98,7 @@ export function SelyWelcomeOverlay() {
                     ? "/brand/sely-lambai.svg"
                     : "/brand/sely-senyum.svg"
                 }
-                alt="Maskot Sely menyapa"
+                alt={tr("Maskot Sely menyapa", "Sely the mascot waving hello")}
                 width={200}
                 height={218}
                 priority

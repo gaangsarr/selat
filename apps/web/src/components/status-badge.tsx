@@ -1,3 +1,5 @@
+"use client";
+
 import React from "react";
 import {
   AlertCircle,
@@ -9,11 +11,14 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getActiveSegments } from "@/lib/status-engine";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { roomStatusLabel } from "@/lib/i18n/labels";
 import type { RoomStatus } from "@/lib/types";
 
 interface StatusStyleConfig {
   label: string;
   shortLegend: string;
+  shortLegendEn: string;
   bgClass: string;
   fgClass: string;
   borderClass: string;
@@ -26,6 +31,7 @@ export const ROOM_STATUS_CONFIG: Record<RoomStatus, StatusStyleConfig> = {
   Kosong: {
     label: "Kosong",
     shortLegend: "0%",
+    shortLegendEn: "0%",
     bgClass: "bg-[#DDF3FD]",
     fgClass: "text-[#0A699E]",
     borderClass: "border-[#B4E1FA]",
@@ -36,6 +42,7 @@ export const ROOM_STATUS_CONFIG: Record<RoomStatus, StatusStyleConfig> = {
   Sepi: {
     label: "Sepi",
     shortLegend: "1-49%",
+    shortLegendEn: "1-49%",
     bgClass: "bg-[#E3F6EE]",
     fgClass: "text-[#146343]",
     borderClass: "border-[#B8E8D4]",
@@ -46,6 +53,7 @@ export const ROOM_STATUS_CONFIG: Record<RoomStatus, StatusStyleConfig> = {
   Ramai: {
     label: "Ramai",
     shortLegend: "50-84%",
+    shortLegendEn: "50-84%",
     bgClass: "bg-[#FFF4D6]",
     fgClass: "text-[#7A4E00]",
     borderClass: "border-[#F7DC9C]",
@@ -56,6 +64,7 @@ export const ROOM_STATUS_CONFIG: Record<RoomStatus, StatusStyleConfig> = {
   Penuh: {
     label: "Penuh",
     shortLegend: "85-100%",
+    shortLegendEn: "85-100%",
     bgClass: "bg-[#FDECEC]",
     fgClass: "text-[#B4232E]",
     borderClass: "border-[#F8C6CA]",
@@ -66,6 +75,7 @@ export const ROOM_STATUS_CONFIG: Record<RoomStatus, StatusStyleConfig> = {
   "Tidak Ada Data Terkini": {
     label: "Tidak Ada Data Terkini",
     shortLegend: "> 15 menit",
+    shortLegendEn: "> 15 min old",
     bgClass: "bg-[#EEF2F6]",
     fgClass: "text-[#475569]",
     borderClass: "border-[#CBD5E1]",
@@ -76,6 +86,7 @@ export const ROOM_STATUS_CONFIG: Record<RoomStatus, StatusStyleConfig> = {
   Tutup: {
     label: "Tutup",
     shortLegend: "di luar jam buka",
+    shortLegendEn: "outside opening hours",
     bgClass: "bg-[#EDF1F5]",
     fgClass: "text-[#3D4A6A]",
     borderClass: "border-[#CBD5E1]",
@@ -94,6 +105,7 @@ export function StatusBadge({
   size?: "sm" | "md";
   className?: string;
 }) {
+  const { language } = useLanguage();
   const cfg = ROOM_STATUS_CONFIG[status] ?? ROOM_STATUS_CONFIG["Tidak Ada Data Terkini"];
   const Icon = cfg.Icon;
 
@@ -109,7 +121,7 @@ export function StatusBadge({
       )}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span>{cfg.label}</span>
+      <span>{roomStatusLabel(cfg.label as RoomStatus, language)}</span>
     </span>
   );
 }
@@ -123,6 +135,7 @@ export function OccupancyBar({
   occupancyPct: number | null;
   className?: string;
 }) {
+  const { language, tr } = useLanguage();
   const cfg = ROOM_STATUS_CONFIG[status];
   const isInactive =
     status === "Tutup" ||
@@ -143,8 +156,10 @@ export function OccupancyBar({
         className
       )}
       role="progressbar"
-      aria-label={`Tingkat keterisian ruang: ${
-        occupancyPct !== null ? `${occupancyPct}%` : cfg.label
+      aria-label={`${tr("Tingkat keterisian ruang", "Room occupancy")}: ${
+        occupancyPct !== null
+          ? `${occupancyPct}%`
+          : roomStatusLabel(cfg.label as RoomStatus, language)
       }`}
       aria-valuemin={0}
       aria-valuemax={100}

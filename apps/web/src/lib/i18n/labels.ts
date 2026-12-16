@@ -155,6 +155,65 @@ export function formatRoomFreshnessLabel(room: Room, language: Language): string
   return `${days} hari lalu`;
 }
 
+/** "12 orang" / "12 people" (bentuk tunggal untuk 1 di bahasa Inggris). */
+export function peopleCount(count: number, language: Language): string {
+  if (language === "en") return count === 1 ? "1 person" : `${count} people`;
+  return `${count} orang`;
+}
+
+const FACILITY_EN: Record<string, string> = {
+  "wi-fi": "Wi-Fi",
+  stopkontak: "Power outlets",
+  ac: "AC",
+  "meja diskusi": "Discussion tables",
+  "area diskusi": "Discussion area",
+  diskusi: "Discussion area",
+  "area tenang": "Quiet zone",
+  "papan tulis": "Whiteboard",
+  "layar proyektor": "Projector screen",
+  "monitor eksternal": "External monitor",
+  loker: "Lockers",
+};
+
+/**
+ * Nama fasilitas untuk tampilan. Nilai yang tersimpan di database tetap
+ * berbahasa Indonesia; nama yang tidak dikenali ditampilkan apa adanya.
+ */
+export function facilityLabel(facility: string, language: Language): string {
+  if (language === "id") return facility;
+  return FACILITY_EN[facility.trim().toLowerCase()] ?? facility;
+}
+
+function describeProgram(rest: string): string {
+  // "Pascasarjana UI" -> "UI graduate", "Vokasi ITPLN" -> "ITPLN vocational"
+  const grad = rest.match(/^Pascasarjana\s+(.+)$/);
+  if (grad) return `${grad[1]} graduate`;
+  const voc = rest.match(/^Vokasi\s+(.+)$/);
+  if (voc) return `${voc[1]} vocational`;
+  return rest;
+}
+
+/**
+ * Peran yang boleh mengakses ruang (mis. "Mahasiswa UI" -> "UI students").
+ * Peran yang tidak dikenali ditampilkan apa adanya.
+ */
+export function roleLabel(role: string, language: Language): string {
+  if (language === "id") return role;
+  const text = role.trim();
+  const exact: Record<string, string> = {
+    "Dosen & Tendik": "Faculty & staff",
+    "Tamu Terdaftar": "Registered guests",
+    Mahasiswa: "Students",
+    Dosen: "Lecturers",
+  };
+  if (exact[text]) return exact[text];
+  const student = text.match(/^Mahasiswa\s+(.+)$/);
+  if (student) return `${describeProgram(student[1])} students`;
+  const lecturer = text.match(/^Dosen\s+(.+)$/);
+  if (lecturer) return `${lecturer[1]} lecturers`;
+  return role;
+}
+
 const DAY_GROUP_EN: Record<string, string> = {
   "Senin - Jumat": "Monday – Friday",
   Sabtu: "Saturday",
