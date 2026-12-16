@@ -14,6 +14,7 @@ import type {
   RoomAccessGate,
   RoomsListPayload,
 } from "./types";
+import { trClient } from "@/lib/i18n/config";
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
@@ -190,7 +191,7 @@ export async function fetchPortalData(): Promise<{
     ]);
 
     if (roomQuery.error) {
-      throw new Error(`Gagal memuat data ruang: ${roomQuery.error.message}`);
+      throw new Error(trClient(`Gagal memuat data ruang: ${roomQuery.error.message}`, `Couldn't load room data: ${roomQuery.error.message}`));
     }
 
     const campusesMap = new Map<string, Campus>();
@@ -237,7 +238,7 @@ export async function fetchPortalData(): Promise<{
 
       if (facQuery.error) {
         throw new Error(
-          `Gagal memuat daftar fakultas: ${facQuery.error.message}`
+          trClient(`Gagal memuat daftar fakultas: ${facQuery.error.message}`, `Couldn't load the faculty list: ${facQuery.error.message}`)
         );
       }
 
@@ -366,7 +367,7 @@ export async function fetchPortalData(): Promise<{
   }
 
   throw new Error(
-    "Konfigurasi koneksi belum ditemukan. Periksa variabel lingkungan Supabase atau jalankan server API."
+    trClient("Konfigurasi koneksi belum ditemukan. Periksa variabel lingkungan Supabase atau jalankan server API.", "Connection settings not found. Check the Supabase environment variables or start the API server.")
   );
 }
 
@@ -429,7 +430,7 @@ export async function submitRoomConditionReport(
 
   const supabase = createClient();
   if (!supabase) {
-    throw new Error("Koneksi penyimpanan laporan belum tersedia.");
+    throw new Error(trClient("Koneksi penyimpanan laporan belum tersedia.", "Report storage isn't available yet."));
   }
 
   const payload: Record<string, unknown> = {
@@ -446,6 +447,6 @@ export async function submitRoomConditionReport(
 
   const { error } = await supabase.from("room_reports").insert(payload);
   if (error) {
-    throw new Error(`Laporan gagal dikirim: ${error.message}`);
+    throw new Error(trClient(`Laporan gagal dikirim: ${error.message}`, `Couldn't send the report: ${error.message}`));
   }
 }

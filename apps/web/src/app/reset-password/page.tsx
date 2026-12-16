@@ -17,16 +17,20 @@ import { useSelat } from "@/context/selat-context";
 import { evaluatePasswordStrength } from "@/lib/password-strength";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n/language-context";
+
+type ResetErrorCode = "no_service" | "invalid_link" | "expired_link";
 
 function ResetPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { updateStudentPassword } = useSelat();
+  const { language, tr } = useLanguage();
 
   const [sessionState, setSessionState] = useState<
     "checking" | "ready" | "invalid"
   >("checking");
-  const [errorReason, setErrorReason] = useState<string | null>(null);
+  const [errorReason, setErrorReason] = useState<ResetErrorCode | null>(null);
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -35,9 +39,25 @@ function ResetPasswordContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const passwordStrength = useMemo(
-    () => evaluatePasswordStrength(newPassword),
-    [newPassword]
+    () => evaluatePasswordStrength(newPassword, language),
+    [newPassword, language]
   );
+
+  const errorReasonText =
+    errorReason === "no_service"
+      ? tr(
+          "Layanan autentikasi belum terhubung.",
+          "The sign-in service isn't connected yet."
+        )
+      : errorReason === "expired_link"
+        ? tr(
+            "Tautan atur ulang kata sandi sudah kedaluwarsa atau pernah digunakan. Silakan minta link baru.",
+            "This password reset link has expired or was already used. Please request a new one."
+          )
+        : tr(
+            "Tautan atur ulang kata sandi tidak valid atau sudah kedaluwarsa.",
+            "This password reset link is invalid or has expired."
+          );
 
   useEffect(() => {
     let isMounted = true;
@@ -45,7 +65,7 @@ function ResetPasswordContent() {
 
     if (!supabase) {
       setSessionState("invalid");
-      setErrorReason("Layanan autentikasi belum terhubung.");
+      setErrorReason("no_service");
       return;
     }
 
@@ -62,9 +82,7 @@ function ResetPasswordContent() {
       if (urlErr) {
         if (isMounted) {
           setSessionState("invalid");
-          setErrorReason(
-            "Tautan atur ulang kata sandi tidak valid atau sudah kedaluwarsa."
-          );
+          setErrorReason("invalid_link");
         }
         return;
       }
@@ -113,9 +131,7 @@ function ResetPasswordContent() {
           setSessionState("ready");
         } else {
           setSessionState("invalid");
-          setErrorReason(
-            "Tautan atur ulang kata sandi sudah kedaluwarsa atau pernah digunakan. Silakan minta link baru."
-          );
+          setErrorReason("expired_link");
         }
       }, 900);
     }
@@ -133,24 +149,34 @@ function ResetPasswordContent() {
     setFormError(null);
 
     if (newPassword.length < 6) {
-      setFormError("Kata sandi baru minimal 6 karakter.");
+      setFormError(
+        tr(
+          "Kata sandi baru minimal 6 karakter.",
+          "Your new password must be at least 6 characters."
+        )
+      );
       return;
     }
     if (newPassword !== confirmPassword) {
-      setFormError("Konfirmasi kata sandi tidak sama.");
+      setFormError(tr("Konfirmasi kata sandi tidak sama.", "Passwords don't match."));
       return;
     }
 
     setIsSubmitting(true);
     try {
       await updateStudentPassword(newPassword);
-      toast.success("Kata sandi berhasil diperbarui. Selamat datang kembali!");
+      toast.success(
+        tr(
+          "Kata sandi berhasil diperbarui. Selamat datang kembali!",
+          "Password updated. Welcome back!"
+        )
+      );
       router.replace("/");
     } catch (err) {
       setFormError(
         err instanceof Error
           ? err.message
-          : "Gagal menyimpan kata sandi baru."
+          : tr("Gagal menyimpan kata sandi baru.", "Couldn't save your new password.")
       );
     } finally {
       setIsSubmitting(false);
@@ -181,7 +207,7 @@ function ResetPasswordContent() {
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-2.5 text-sm font-semibold text-selat-navy transition-colors hover:bg-white/70"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Kembali ke Masuk</span>
+            <span>{tr("Kembali ke Masuk", "Back to sign in")}</span>
           </Link>
         </div>
 
@@ -191,7 +217,7 @@ function ResetPasswordContent() {
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EBF6FD]">
                 <Image
                   src="/brand/selat-logo-mark.svg"
-                  alt="Logo SELAT"
+                  alt={tr("Logo SELAT", "SELAT logo")}
                   width={30}
                   height={18}
                   priority
@@ -199,16 +225,19 @@ function ResetPasswordContent() {
               </div>
               <div>
                 <h1 className="text-xl font-extrabold tracking-tight text-selat-navy">
-                  Buat Kata Sandi Baru
+                  {tr("Buat Kata Sandi Baru", "Create a New Password")}
                 </h1>
                 <p className="text-xs font-medium text-selat-muted">
-                  Atur ulang kata sandi akun mahasiswa SELAT
+                  {tr(
+                    "Atur ulang kata sandi akun mahasiswa SELAT",
+                    "Reset the password for your SELAT student account"
+                  )}
                 </p>
               </div>
             </div>
             <Image
               src="/brand/sely-senyum.svg"
-              alt="Maskot Sely"
+              alt={tr("Maskot Sely", "Sely the mascot")}
               width={52}
               height={57}
               priority
@@ -220,7 +249,10 @@ function ResetPasswordContent() {
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#BFE6FA] border-t-[#0C7BB8]" />
               <p className="text-sm font-semibold text-selat-muted">
-                Memverifikasi tautan atur ulang kata sandi...
+                {tr(
+                  "Memverifikasi tautan atur ulang kata sandi...",
+                  "Checking your password reset link..."
+                )}
               </p>
             </div>
           ) : sessionState === "invalid" ? (
@@ -231,15 +263,14 @@ function ResetPasswordContent() {
                   aria-hidden="true"
                 />
                 <p>
-                  {errorReason ||
-                    "Tautan atur ulang kata sandi tidak valid atau sudah kedaluwarsa."}
+                  {errorReasonText}
                 </p>
               </div>
               <Link
                 href="/masuk?tab=lupa"
                 className="selat-btn-primary inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold"
               >
-                Minta Link Reset Baru
+                {tr("Minta Link Reset Baru", "Request a New Reset Link")}
               </Link>
             </div>
           ) : (
@@ -250,7 +281,7 @@ function ResetPasswordContent() {
                     htmlFor="new-password"
                     className="mb-1.5 block text-sm font-semibold text-selat-navy"
                   >
-                    Kata sandi baru
+                    {tr("Kata sandi baru", "New password")}
                   </label>
                   <div className="relative">
                     <Lock
@@ -261,7 +292,7 @@ function ResetPasswordContent() {
                       id="new-password"
                       type={showPassword ? "text" : "password"}
                       autoComplete="new-password"
-                      placeholder="Minimal 6 karakter"
+                      placeholder={tr("Minimal 6 karakter", "At least 6 characters")}
                       value={newPassword}
                       onChange={(e) => {
                         setNewPassword(e.target.value);
@@ -274,8 +305,8 @@ function ResetPasswordContent() {
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={
                         showPassword
-                          ? "Sembunyikan kata sandi"
-                          : "Tampilkan kata sandi"
+                          ? tr("Sembunyikan kata sandi", "Hide password")
+                          : tr("Tampilkan kata sandi", "Show password")
                       }
                       className="absolute top-1/2 right-1 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-selat-subtle hover:bg-white/70 hover:text-selat-navy"
                     >
@@ -293,7 +324,7 @@ function ResetPasswordContent() {
                     htmlFor="confirm-new-password"
                     className="mb-1.5 block text-sm font-semibold text-selat-navy"
                   >
-                    Konfirmasi kata sandi
+                    {tr("Konfirmasi kata sandi", "Confirm password")}
                   </label>
                   <div className="relative">
                     <Lock
@@ -304,7 +335,7 @@ function ResetPasswordContent() {
                       id="confirm-new-password"
                       type={showPassword ? "text" : "password"}
                       autoComplete="new-password"
-                      placeholder="Ulangi kata sandi baru"
+                      placeholder={tr("Ulangi kata sandi baru", "Re-enter your new password")}
                       value={confirmPassword}
                       onChange={(e) => {
                         setConfirmPassword(e.target.value);
@@ -335,7 +366,7 @@ function ResetPasswordContent() {
                 <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                   {passwordStrength.level > 0 ? (
                     <span className="font-medium text-selat-muted">
-                      Keamanan:{" "}
+                      {tr("Keamanan:", "Strength:")}{" "}
                       <strong
                         className={cn("font-bold", passwordStrength.textColor)}
                       >
@@ -344,7 +375,7 @@ function ResetPasswordContent() {
                     </span>
                   ) : (
                     <span className="font-medium text-selat-muted">
-                      Tingkat keamanan kata sandi
+                      {tr("Tingkat keamanan kata sandi", "Password strength")}
                     </span>
                   )}
                   <span className="font-medium text-selat-subtle">
@@ -370,8 +401,8 @@ function ResetPasswordContent() {
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 <span>
                   {isSubmitting
-                    ? "Menyimpan kata sandi..."
-                    : "Simpan & Masuk ke Beranda"}
+                    ? tr("Menyimpan kata sandi...", "Saving password...")
+                    : tr("Simpan & Masuk ke Beranda", "Save & Go to Home")}
                 </span>
               </button>
             </form>
