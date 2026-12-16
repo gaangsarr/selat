@@ -19,6 +19,34 @@ import {
 } from "@/components/status-badge";
 import type { RoomStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import type { Language } from "@/lib/i18n/config";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { facilityLabel, translateEngineLabel } from "@/lib/i18n/labels";
+
+/** Nama ruang & lokasi contoh pada demo, versi bahasa Inggris. */
+const DEMO_TEXT_EN: Record<string, string> = {
+  "Ruang Baca Lantai 2": "Reading Room, Level 2",
+  "Ruang Baca Lt 2": "Reading Room L2",
+  "Study Area Gedung Baru": "New Building Study Area",
+  "Ruang Baca Fasilkom": "Fasilkom Reading Room",
+  "Ruang Belajar Teknik": "Engineering Study Room",
+  "Fasilkom Lt 2": "Fasilkom, Level 2",
+  "Perpustakaan Pusat": "Main Library",
+  "Gedung B FMIPA Lt 1": "FMIPA Building B, Level 1",
+};
+
+function demoText(text: string, language: Language): string {
+  if (language === "id") return text;
+  return DEMO_TEXT_EN[text] ?? text;
+}
+
+/** "Area tenang · Stopkontak · Wi-Fi" -> "Quiet zone · Power outlets · Wi-Fi" */
+function facilityList(meta: string, language: Language): string {
+  return meta
+    .split(" · ")
+    .map((fac) => facilityLabel(fac, language))
+    .join(" · ");
+}
 
 function useShowcaseStep(
   stepCount: number,
@@ -70,6 +98,7 @@ const OCCUPANCY_FRAMES: {
   pct: number;
   status: RoomStatus;
   freshness: string;
+  freshnessEn: string;
 }[] = [
   {
     count: 12,
@@ -77,6 +106,7 @@ const OCCUPANCY_FRAMES: {
     pct: 30,
     status: "Sepi",
     freshness: "Diperbarui 1 menit lalu",
+    freshnessEn: "Updated 1 min ago",
   },
   {
     count: 26,
@@ -84,6 +114,7 @@ const OCCUPANCY_FRAMES: {
     pct: 65,
     status: "Ramai",
     freshness: "Diperbarui baru saja",
+    freshnessEn: "Updated just now",
   },
   {
     count: 0,
@@ -91,6 +122,7 @@ const OCCUPANCY_FRAMES: {
     pct: 0,
     status: "Kosong",
     freshness: "Diperbarui 2 menit lalu",
+    freshnessEn: "Updated 2 min ago",
   },
 ];
 
@@ -101,6 +133,7 @@ function LiveOccupancyPreview({ paused }: { paused: boolean }) {
     paused
   );
   const frame = OCCUPANCY_FRAMES[step];
+  const { language, tr } = useLanguage();
 
   return (
     <div
@@ -113,10 +146,13 @@ function LiveOccupancyPreview({ paused }: { paused: boolean }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-base font-extrabold tracking-tight text-selat-navy sm:text-lg">
-              Ruang Baca Lantai 2
+              {demoText("Ruang Baca Lantai 2", language)}
             </p>
             <p className="mt-0.5 text-xs font-medium text-selat-muted">
-              Perpustakaan Pusat · Kapasitas {frame.capacity} kursi
+              {tr(
+                `Perpustakaan Pusat · Kapasitas ${frame.capacity} kursi`,
+                `Main Library · ${frame.capacity} seats`
+              )}
             </p>
           </div>
           <StatusBadge status={frame.status} />
@@ -126,11 +162,11 @@ function LiveOccupancyPreview({ paused }: { paused: boolean }) {
           <p className="text-3xl font-extrabold tracking-tight text-selat-navy transition-all duration-300 sm:text-[34px]">
             {frame.count}
             <span className="text-lg font-semibold text-selat-subtle">
-              /{frame.capacity} orang
+              /{frame.capacity} {tr("orang", "people")}
             </span>
           </p>
           <span className="text-xs font-semibold text-selat-subtle">
-            {frame.freshness}
+            {tr(frame.freshness, frame.freshnessEn)}
           </span>
         </div>
 
@@ -142,8 +178,13 @@ function LiveOccupancyPreview({ paused }: { paused: boolean }) {
         <SegmentedOccupancyMeter status={frame.status} className="mt-2.5" />
 
         <div className="mt-4 flex items-center justify-between border-t border-[#EBF3FA] pt-3.5 text-xs font-semibold text-selat-muted">
-          <span>{frame.pct}% terisi</span>
-          <span>{frame.capacity - frame.count} kursi tersisa</span>
+          <span>{tr(`${frame.pct}% terisi`, `${frame.pct}% full`)}</span>
+          <span>
+            {tr(
+              `${frame.capacity - frame.count} kursi tersisa`,
+              `${frame.capacity - frame.count} seats left`
+            )}
+          </span>
         </div>
       </div>
     </div>
@@ -217,6 +258,7 @@ function SmartDiscoveryPreview({ paused }: { paused: boolean }) {
     paused
   );
   const current = DISCOVERY_STEPS[step];
+  const { language } = useLanguage();
 
   return (
     <div
@@ -229,7 +271,7 @@ function SmartDiscoveryPreview({ paused }: { paused: boolean }) {
       <div className="flex items-center gap-2.5 rounded-2xl border border-[#CBE4F8] bg-white px-4 py-3 shadow-2xs">
         <Search className="h-4 w-4 shrink-0 text-[#0A699E]" />
         <span className="text-sm font-semibold text-selat-navy transition-opacity duration-300">
-          {current.query}
+          {facilityLabel(current.query, language)}
         </span>
       </div>
 
@@ -248,7 +290,7 @@ function SmartDiscoveryPreview({ paused }: { paused: boolean }) {
               )}
             >
               {isSelected && <Check className="h-3.5 w-3.5" />}
-              <span>{filter}</span>
+              <span>{facilityLabel(filter, language)}</span>
             </span>
           );
         })}
@@ -272,10 +314,10 @@ function SmartDiscoveryPreview({ paused }: { paused: boolean }) {
             >
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-selat-navy">
-                  {room.name}
+                  {demoText(room.name, language)}
                 </p>
                 <p className="truncate text-xs font-medium text-selat-muted">
-                  {room.meta}
+                  {facilityList(room.meta, language)}
                 </p>
               </div>
               <StatusBadge status={room.status} size="sm" />
@@ -297,7 +339,7 @@ const COMPARISON_PAIRS = [
       {
         name: "Ruang Baca Lt 2",
         pct: 25,
-        seatsLeft: "30 kursi tersisa",
+        seatsLeft: 30,
         status: "Sepi" as RoomStatus,
         hours: "07.00 - 21.00",
         facilities: ["Wi-Fi", "AC", "Stopkontak"],
@@ -305,7 +347,7 @@ const COMPARISON_PAIRS = [
       {
         name: "Ruang Belajar Teknik",
         pct: 95,
-        seatsLeft: "2 kursi tersisa",
+        seatsLeft: 2,
         status: "Penuh" as RoomStatus,
         hours: "07.00 - 22.00",
         facilities: ["Wi-Fi", "AC", "Stopkontak"],
@@ -318,7 +360,7 @@ const COMPARISON_PAIRS = [
       {
         name: "Study Space FIB",
         pct: 70,
-        seatsLeft: "12 kursi tersisa",
+        seatsLeft: 12,
         status: "Ramai" as RoomStatus,
         hours: "07.00 - 21.00",
         facilities: ["Wi-Fi", "Stopkontak", "Diskusi"],
@@ -326,7 +368,7 @@ const COMPARISON_PAIRS = [
       {
         name: "Science Hub FMIPA",
         pct: 0,
-        seatsLeft: "32 kursi tersisa",
+        seatsLeft: 32,
         status: "Kosong" as RoomStatus,
         hours: "07.00 - 21.00",
         facilities: ["Wi-Fi", "Stopkontak", "Papan tulis"],
@@ -342,6 +384,7 @@ function SpaceComparisonPreview({ paused }: { paused: boolean }) {
     paused
   );
   const pair = COMPARISON_PAIRS[step];
+  const { language, tr } = useLanguage();
 
   return (
     <div
@@ -365,7 +408,7 @@ function SpaceComparisonPreview({ paused }: { paused: boolean }) {
             >
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm font-extrabold text-selat-navy">
-                  {room.name}
+                  {demoText(room.name, language)}
                 </p>
                 <StatusBadge status={room.status} size="sm" />
               </div>
@@ -379,7 +422,10 @@ function SpaceComparisonPreview({ paused }: { paused: boolean }) {
                 {room.pct}%
               </p>
               <p className="mt-0.5 text-xs font-semibold text-selat-muted">
-                {room.seatsLeft}
+                {tr(
+                  `${room.seatsLeft} kursi tersisa`,
+                  room.seatsLeft === 1 ? "1 seat left" : `${room.seatsLeft} seats left`
+                )}
               </p>
 
               <OccupancyBar
@@ -390,8 +436,10 @@ function SpaceComparisonPreview({ paused }: { paused: boolean }) {
 
               <div className="mt-4 space-y-2 border-t border-[#EBF3FA] pt-3.5 text-xs font-medium text-selat-muted">
                 <div className="flex items-center justify-between">
-                  <span>Jam buka</span>
-                  <span className="font-bold text-selat-navy">{room.hours}</span>
+                  <span>{tr("Jam buka", "Hours")}</span>
+                  <span className="font-bold text-selat-navy">
+                    {translateEngineLabel(room.hours, language)}
+                  </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {room.facilities.map((fac) => (
@@ -400,7 +448,7 @@ function SpaceComparisonPreview({ paused }: { paused: boolean }) {
                       className="inline-flex items-center gap-1 rounded-lg bg-[#F1F8FD] px-2 py-0.5 text-[11px] font-semibold text-selat-navy"
                     >
                       <Check className="h-3 w-3 text-[#146343]" />
-                      <span>{fac}</span>
+                      <span>{facilityLabel(fac, language)}</span>
                     </span>
                   ))}
                 </div>
@@ -420,25 +468,29 @@ const FAVORITE_SPOTS: {
   name: string;
   location: string;
   status: RoomStatus;
-  ratio: string;
+  occupied: number;
+  capacity: number;
 }[] = [
   {
     name: "Study Area Gedung Baru",
     location: "Fasilkom Lt 2",
     status: "Sepi",
-    ratio: "12/36 orang",
+    occupied: 12,
+    capacity: 36,
   },
   {
     name: "Ruang Baca Lantai 2",
     location: "Perpustakaan Pusat",
     status: "Sepi",
-    ratio: "10/40 orang",
+    occupied: 10,
+    capacity: 40,
   },
   {
     name: "Science Hub",
     location: "Gedung B FMIPA Lt 1",
     status: "Kosong",
-    ratio: "0/32 orang",
+    occupied: 0,
+    capacity: 32,
   },
 ];
 
@@ -448,6 +500,7 @@ function PersonalFavoritesPreview({ paused }: { paused: boolean }) {
     2400,
     paused
   );
+  const { language, tr } = useLanguage();
 
   return (
     <div
@@ -458,10 +511,10 @@ function PersonalFavoritesPreview({ paused }: { paused: boolean }) {
     >
       <div className="flex items-center justify-between pb-3.5">
         <p className="text-sm font-extrabold text-selat-navy">
-          Ruang favorit tersimpan
+          {tr("Ruang favorit tersimpan", "Saved rooms")}
         </p>
         <span className="text-xs font-semibold text-selat-subtle">
-          3 ruang dipantau
+          {tr("3 ruang dipantau", "Watching 3 rooms")}
         </span>
       </div>
 
@@ -491,10 +544,11 @@ function PersonalFavoritesPreview({ paused }: { paused: boolean }) {
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-selat-navy">
-                    {spot.name}
+                    {demoText(spot.name, language)}
                   </p>
                   <p className="truncate text-xs font-medium text-selat-muted">
-                    {spot.location} · {spot.ratio}
+                    {demoText(spot.location, language)} · {spot.occupied}/
+                    {spot.capacity} {tr("orang", "people")}
                   </p>
                 </div>
               </div>
@@ -513,28 +567,37 @@ function PersonalFavoritesPreview({ paused }: { paused: boolean }) {
 const SPACE_INFO_ROWS = [
   {
     Icon: Clock,
-    label: "Jam buka hari ini",
-    value: "07.00 - 21.00 WIB",
+    label: { id: "Jam buka hari ini", en: "Today's hours" },
+    value: { id: "07.00 - 21.00 WIB", en: "07:00 – 21:00 WIB" },
   },
   {
     Icon: MapPin,
-    label: "Lokasi ruang",
-    value: "Perpustakaan Pusat Lt 2",
+    label: { id: "Lokasi ruang", en: "Location" },
+    value: { id: "Perpustakaan Pusat Lt 2", en: "Main Library, Level 2" },
   },
   {
     Icon: Users,
-    label: "Kapasitas ruang",
-    value: "40 kursi · Mahasiswa, Dosen, Staf",
+    label: { id: "Kapasitas ruang", en: "Capacity" },
+    value: {
+      id: "40 kursi · Mahasiswa, Dosen, Staf",
+      en: "40 seats · Students, lecturers, staff",
+    },
   },
   {
     Icon: DoorOpen,
-    label: "Cara masuk",
-    value: "Tap KTM di gerbang pintu masuk",
+    label: { id: "Cara masuk", en: "How to get in" },
+    value: {
+      id: "Tap KTM di gerbang pintu masuk",
+      en: "Tap your student ID at the entrance gate",
+    },
   },
   {
     Icon: Wifi,
-    label: "Fasilitas tersedia",
-    value: "Wi-Fi kampus, Stopkontak, AC, Area tenang",
+    label: { id: "Fasilitas tersedia", en: "Facilities" },
+    value: {
+      id: "Wi-Fi kampus, Stopkontak, AC, Area tenang",
+      en: "Campus Wi-Fi, power outlets, AC, quiet zone",
+    },
   },
 ] as const;
 
@@ -544,6 +607,7 @@ function SpaceInformationPreview({ paused }: { paused: boolean }) {
     2100,
     paused
   );
+  const { language, tr } = useLanguage();
 
   return (
     <div
@@ -555,10 +619,13 @@ function SpaceInformationPreview({ paused }: { paused: boolean }) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EBF3FA] pb-4">
         <div>
           <p className="text-base font-extrabold text-selat-navy sm:text-lg">
-            Ruang Baca Lantai 2
+            {demoText("Ruang Baca Lantai 2", language)}
           </p>
           <p className="text-xs font-medium text-selat-muted">
-            Informasi lengkap sebelum berkunjung
+            {tr(
+              "Informasi lengkap sebelum berkunjung",
+              "Everything you need to know before you go"
+            )}
           </p>
         </div>
         <StatusBadge status="Sepi" size="sm" />
@@ -569,7 +636,7 @@ function SpaceInformationPreview({ paused }: { paused: boolean }) {
           const active = idx === step;
           return (
             <div
-              key={label}
+              key={label.id}
               className={cn(
                 "flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 transition-colors duration-400",
                 active ? "bg-[#EEF8FE]" : "bg-transparent"
@@ -587,10 +654,10 @@ function SpaceInformationPreview({ paused }: { paused: boolean }) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-semibold text-selat-subtle">
-                  {label}
+                  {label[language]}
                 </p>
                 <p className="truncate text-sm font-bold text-selat-navy">
-                  {value}
+                  {value[language]}
                 </p>
               </div>
             </div>
@@ -605,6 +672,9 @@ function SpaceInformationPreview({ paused }: { paused: boolean }) {
 /* Main Feature Showcase Section                                              */
 /* -------------------------------------------------------------------------- */
 export function FeatureShowcase() {
+  const { language } = useLanguage();
+  const isEn = language === "en";
+
   return (
     <section
       id="fitur-selat"
@@ -618,12 +688,22 @@ export function FeatureShowcase() {
             id="heading-fitur-selat"
             className="text-[28px] leading-[1.16] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
           >
-            Kampusmu, ruang belajarmu,{" "}
-            <span className="text-[#0A699E]">caramu sendiri.</span>
+            {isEn ? (
+              <>
+                Your campus, your study space,{" "}
+                <span className="text-[#0A699E]">your way.</span>
+              </>
+            ) : (
+              <>
+                Kampusmu, ruang belajarmu,{" "}
+                <span className="text-[#0A699E]">caramu sendiri.</span>
+              </>
+            )}
           </h2>
           <p className="mt-3 text-[15px] leading-[1.68] font-medium text-selat-muted sm:text-base">
-            Dari mengecek kursi kosong sampai membandingkan fasilitas, semua
-            dirancang agar memilih tempat belajar jadi jauh lebih ringkas.
+            {isEn
+              ? "From checking for empty seats to comparing facilities, everything is designed to make picking a place to study a lot simpler."
+              : "Dari mengecek kursi kosong sampai membandingkan fasilitas, semua dirancang agar memilih tempat belajar jadi jauh lebih ringkas."}
           </p>
         </ScrollReveal>
 
@@ -633,15 +713,17 @@ export function FeatureShowcase() {
           <ScrollReveal className="grid grid-cols-1 items-center gap-8 pb-14 lg:grid-cols-12 lg:gap-12 lg:pb-20">
             <div className="lg:col-span-5">
               <p className="text-xs font-bold text-[#0A699E]">
-                Okupansi terkini
+                {isEn ? "Live occupancy" : "Okupansi terkini"}
               </p>
               <h3 className="mt-2 text-2xl leading-[1.2] font-bold tracking-[-0.02em] text-selat-navy sm:text-[28px]">
-                Tahu kondisinya sebelum berangkat.
+                {isEn
+                  ? "Know what it's like before you go."
+                  : "Tahu kondisinya sebelum berangkat."}
               </h3>
               <p className="mt-3 text-sm leading-[1.7] font-medium text-selat-muted sm:text-[15px]">
-                Lihat seberapa ramai sebuah ruang belajar sebelum kamu berjalan
-                ke sana. Angka keterisian diperbarui berkala langsung dari
-                perangkat lokal kampus.
+                {isEn
+                  ? "See how busy a study space is before you walk over. Occupancy numbers refresh regularly, straight from devices on campus."
+                  : "Lihat seberapa ramai sebuah ruang belajar sebelum kamu berjalan ke sana. Angka keterisian diperbarui berkala langsung dari perangkat lokal kampus."}
               </p>
             </div>
             <div className="lg:col-span-7">
@@ -656,15 +738,17 @@ export function FeatureShowcase() {
             </div>
             <div className="lg:col-span-5">
               <p className="text-xs font-bold text-[#0A699E]">
-                Pencarian dan filter
+                {isEn ? "Search and filters" : "Pencarian dan filter"}
               </p>
               <h3 className="mt-2 text-2xl leading-[1.2] font-bold tracking-[-0.02em] text-selat-navy sm:text-[28px]">
-                Temukan ruang yang cocok dengan kebutuhanmu.
+                {isEn
+                  ? "Find a room that fits what you need."
+                  : "Temukan ruang yang cocok dengan kebutuhanmu."}
               </h3>
               <p className="mt-3 text-sm leading-[1.7] font-medium text-selat-muted sm:text-[15px]">
-                Butuh sudut tenang, banyak stopkontak, atau meja untuk diskusi
-                kelompok? Saring daftar ruang berdasarkan fasilitas, fakultas,
-                dan status ketersediaan saat ini.
+                {isEn
+                  ? "Need a quiet corner, plenty of power outlets, or a table for group work? Filter rooms by facilities, faculty, and how busy they are right now."
+                  : "Butuh sudut tenang, banyak stopkontak, atau meja untuk diskusi kelompok? Saring daftar ruang berdasarkan fasilitas, fakultas, dan status ketersediaan saat ini."}
               </p>
             </div>
           </ScrollReveal>
@@ -673,15 +757,17 @@ export function FeatureShowcase() {
           <ScrollReveal className="grid grid-cols-1 items-center gap-8 py-14 lg:grid-cols-12 lg:gap-12 lg:py-20">
             <div className="lg:col-span-5">
               <p className="text-xs font-bold text-[#0A699E]">
-                Bandingkan ruang
+                {isEn ? "Compare rooms" : "Bandingkan ruang"}
               </p>
               <h3 className="mt-2 text-2xl leading-[1.2] font-bold tracking-[-0.02em] text-selat-navy sm:text-[28px]">
-                Pilihan jelas, keputusan lebih cepat.
+                {isEn
+                  ? "Clear options, quicker decisions."
+                  : "Pilihan jelas, keputusan lebih cepat."}
               </h3>
               <p className="mt-3 text-sm leading-[1.7] font-medium text-selat-muted sm:text-[15px]">
-                Bandingkan sampai 3 ruang belajar secara berdampingan, mulai
-                dari persentase keterisian, estimasi kursi kosong, fasilitas,
-                hingga jam tutupnya.
+                {isEn
+                  ? "Put up to 3 study spaces side by side and compare how full they are, roughly how many seats are free, their facilities, and when they close."
+                  : "Bandingkan sampai 3 ruang belajar secara berdampingan, mulai dari persentase keterisian, estimasi kursi kosong, fasilitas, hingga jam tutupnya."}
               </p>
             </div>
             <div className="lg:col-span-7">
@@ -695,14 +781,18 @@ export function FeatureShowcase() {
               <PersonalFavoritesPreview paused={false} />
             </div>
             <div className="lg:col-span-5 lg:col-start-8">
-              <p className="text-xs font-bold text-[#0A699E]">Ruang favorit</p>
+              <p className="text-xs font-bold text-[#0A699E]">
+                {isEn ? "Saved rooms" : "Ruang favorit"}
+              </p>
               <h3 className="mt-2 text-2xl leading-[1.2] font-bold tracking-[-0.02em] text-selat-navy sm:text-[28px]">
-                Tempat andalanmu selalu dalam jangkauan.
+                {isEn
+                  ? "Your go-to spots, always within reach."
+                  : "Tempat andalanmu selalu dalam jangkauan."}
               </h3>
               <p className="mt-3 text-sm leading-[1.7] font-medium text-selat-muted sm:text-[15px]">
-                Simpan ruang belajar langgananmu ke daftar favorit agar setiap
-                kali mau belajar lagi, kamu bisa langsung melihat kondisi
-                terkininya tanpa mencari ulang.
+                {isEn
+                  ? "Save your regular study spaces so that whenever you're ready to study again, you can check how they look right now without searching all over again."
+                  : "Simpan ruang belajar langgananmu ke daftar favorit agar setiap kali mau belajar lagi, kamu bisa langsung melihat kondisi terkininya tanpa mencari ulang."}
               </p>
             </div>
           </ScrollReveal>
@@ -711,15 +801,17 @@ export function FeatureShowcase() {
           <ScrollReveal className="grid grid-cols-1 items-center gap-8 pt-14 lg:grid-cols-12 lg:gap-12 lg:pt-20">
             <div className="lg:col-span-5">
               <p className="text-xs font-bold text-[#0A699E]">
-                Informasi ruang lengkap
+                {isEn ? "Complete room info" : "Informasi ruang lengkap"}
               </p>
               <h3 className="mt-2 text-2xl leading-[1.2] font-bold tracking-[-0.02em] text-selat-navy sm:text-[28px]">
-                Tidak ada lagi kejutan saat tiba di lokasi.
+                {isEn
+                  ? "No more surprises when you get there."
+                  : "Tidak ada lagi kejutan saat tiba di lokasi."}
               </h3>
               <p className="mt-3 text-sm leading-[1.7] font-medium text-selat-muted sm:text-[15px]">
-                Kenali setiap detail ruang sebelum berkunjung, termasuk jam buka
-                WIB, lokasi lantai, kapasitas kursi, fasilitas, dan aturan masuk
-                KTM dari pengelola fakultas.
+                {isEn
+                  ? "Get every detail before you visit: opening hours (WIB), floor, seat capacity, facilities, and the faculty's student-ID entry rules."
+                  : "Kenali setiap detail ruang sebelum berkunjung, termasuk jam buka WIB, lokasi lantai, kapasitas kursi, fasilitas, dan aturan masuk KTM dari pengelola fakultas."}
               </p>
             </div>
             <div className="lg:col-span-7">

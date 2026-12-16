@@ -1,26 +1,45 @@
 import React from "react";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
+import { getServerLanguage } from "@/lib/i18n/server";
 
 const BENEFITS = [
   {
-    title: "Tidak lagi keliling sia-sia",
-    description: "Tahu ruang mana yang masih lega sebelum berangkat.",
+    title: {
+      id: "Tidak lagi keliling sia-sia",
+      en: "No more wandering around",
+    },
+    description: {
+      id: "Tahu ruang mana yang masih lega sebelum berangkat.",
+      en: "Know which rooms still have space before you leave.",
+    },
   },
   {
-    title: "Lebih banyak waktu belajar",
-    description: "Pakai jeda kuliah untuk fokus, bukan mencari kursi.",
+    title: { id: "Lebih banyak waktu belajar", en: "More time to study" },
+    description: {
+      id: "Pakai jeda kuliah untuk fokus, bukan mencari kursi.",
+      en: "Spend the gap between classes focusing, not hunting for a seat.",
+    },
   },
   {
-    title: "Pilihan ruang lebih pas",
-    description: "Sesuaikan dengan kebutuhan, dari area tenang hingga diskusi.",
+    title: { id: "Pilihan ruang lebih pas", en: "A room that fits" },
+    description: {
+      id: "Sesuaikan dengan kebutuhan, dari area tenang hingga diskusi.",
+      en: "Match it to what you need, from quiet zones to group discussion.",
+    },
   },
   {
-    title: "Kenali sudut belajar baru",
-    description: "Temukan ruang di fakultas lain yang belum pernah kamu coba.",
+    title: { id: "Kenali sudut belajar baru", en: "Discover new study spots" },
+    description: {
+      id: "Temukan ruang di fakultas lain yang belum pernah kamu coba.",
+      en: "Find rooms in other faculties you've never tried.",
+    },
   },
 ] as const;
 
-export function StudentContrastSection() {
+export async function StudentContrastSection() {
+  const language = await getServerLanguage();
+  const isEn = language === "en";
+
   return (
     <section
       id="mengapa-selat"
@@ -34,8 +53,17 @@ export function StudentContrastSection() {
             id="heading-mengapa-selat"
             className="text-[28px] leading-[1.16] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
           >
-            Mencari tempat belajar seharusnya tidak lebih sulit dari{" "}
-            <span className="text-[#0A699E]">belajarnya sendiri.</span>
+            {isEn ? (
+              <>
+                Finding a place to study shouldn&rsquo;t be harder than{" "}
+                <span className="text-[#0A699E]">the studying itself.</span>
+              </>
+            ) : (
+              <>
+                Mencari tempat belajar seharusnya tidak lebih sulit dari{" "}
+                <span className="text-[#0A699E]">belajarnya sendiri.</span>
+              </>
+            )}
           </h2>
         </ScrollReveal>
 
@@ -44,9 +72,9 @@ export function StudentContrastSection() {
           className="text-[15px] leading-[1.7] font-medium text-selat-muted sm:text-base lg:col-span-5 lg:col-start-8"
         >
           <p>
-            Jangan habiskan waktu istirahat cuma buat keliling mencari kursi
-            kosong. SELAT menyatukan info ruang belajar kampus dalam satu tempat
-            agar kamu tahu tujuan sebelum melangkah.
+            {isEn
+              ? "Don't burn your break walking around looking for an empty seat. SELAT brings campus study space info into one place, so you know where you're headed before you set off."
+              : "Jangan habiskan waktu istirahat cuma buat keliling mencari kursi kosong. SELAT menyatukan info ruang belajar kampus dalam satu tempat agar kamu tahu tujuan sebelum melangkah."}
           </p>
         </ScrollReveal>
       </div>
@@ -55,12 +83,12 @@ export function StudentContrastSection() {
       <div className="mt-14 border-t border-[#D3E7F7] pt-10 sm:mt-16 sm:pt-12">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-10">
           {BENEFITS.map((item, idx) => (
-            <ScrollReveal key={item.title} delayMs={idx * 70}>
+            <ScrollReveal key={item.title.id} delayMs={idx * 70}>
               <h3 className="text-base font-bold tracking-[-0.015em] text-selat-navy sm:text-[17px]">
-                {item.title}
+                {item.title[language]}
               </h3>
               <p className="mt-2.5 text-sm leading-[1.65] font-medium text-selat-muted">
-                {item.description}
+                {item.description[language]}
               </p>
             </ScrollReveal>
           ))}
