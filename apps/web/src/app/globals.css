@@ -70,7 +70,43 @@
 }
 
 html {
+  color-scheme: light;
   scroll-behavior: smooth;
+}
+
+/* Global SELAT-styled scrollbars (light sky palette across all scrollable containers) */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #EEF7FD;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #9BCBEB;
+  border-radius: 9999px;
+  border: 2px solid #EEF7FD;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: #4EA8DE;
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: #0C7BB8;
+}
+
+*::-webkit-scrollbar-corner {
+  background: #EEF7FD;
+}
+
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #9BCBEB #EEF7FD;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
