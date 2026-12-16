@@ -38,7 +38,7 @@ export function RoomCard({ room }: { room: Room }) {
   return (
     <article
       className={cn(
-        "selat-card group relative flex flex-col justify-between rounded-[20px] p-5 transition-all duration-150 hover:border-selat-border-strong",
+        "selat-card group relative flex cursor-pointer flex-col justify-between rounded-[20px] p-5 transition-all duration-150 hover:border-selat-border-strong active:scale-[0.995] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-[#0C7BB8]",
         inCompare && "ring-2 ring-[#0C7BB8]"
       )}
     >
@@ -48,7 +48,7 @@ export function RoomCard({ room }: { room: Room }) {
           <div className="min-w-0 flex-1">
             <Link
               href={`/ruang/${room.id}`}
-              className="block rounded-md focus:outline-none"
+              className="block rounded-md after:absolute after:inset-0 after:z-0 after:rounded-[20px] after:content-[''] focus-visible:outline-none"
             >
               <h3 className="truncate text-base font-bold tracking-tight text-selat-navy transition-colors group-hover:text-selat-link sm:text-[17px]">
                 {room.name}
@@ -56,10 +56,11 @@ export function RoomCard({ room }: { room: Room }) {
             </Link>
             <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-selat-muted">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-selat-subtle" aria-hidden />
-              <span className="truncate">{room.building_location}</span>
-              <span aria-hidden="true">·</span>
-              <span className="shrink-0 font-semibold text-selat-navy">
-                {room.faculty_short_name}
+              <span className="truncate">
+                {room.building_location},{" "}
+                <span className="font-semibold text-selat-navy">
+                  {room.faculty_short_name}
+                </span>
               </span>
             </p>
           </div>
@@ -126,7 +127,7 @@ export function RoomCard({ room }: { room: Room }) {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="relative z-10 flex shrink-0 items-center gap-1">
           {showFavoriteButton && (
             <button
               type="button"

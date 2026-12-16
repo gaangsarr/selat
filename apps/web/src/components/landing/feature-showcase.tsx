@@ -5,6 +5,7 @@ import {
   Bookmark,
   Check,
   Clock,
+  Columns2,
   DoorOpen,
   MapPin,
   Search,
@@ -40,12 +41,12 @@ function demoText(text: string, language: Language): string {
   return DEMO_TEXT_EN[text] ?? text;
 }
 
-/** "Area tenang · Stopkontak · Wi-Fi" -> "Quiet zone · Power outlets · Wi-Fi" */
+/** "Area tenang · Stopkontak · Wi-Fi" -> "Quiet zone, Power outlets, Wi-Fi" */
 function facilityList(meta: string, language: Language): string {
   return meta
     .split(" · ")
     .map((fac) => facilityLabel(fac, language))
-    .join(" · ");
+    .join(", ");
 }
 
 function useShowcaseStep(
@@ -150,8 +151,8 @@ function LiveOccupancyPreview({ paused }: { paused: boolean }) {
             </p>
             <p className="mt-0.5 text-xs font-medium text-selat-muted">
               {tr(
-                `Perpustakaan Pusat · Kapasitas ${frame.capacity} kursi`,
-                `Main Library · ${frame.capacity} seats`
+                `Perpustakaan Pusat, kapasitas ${frame.capacity} kursi`,
+                `Main Library, ${frame.capacity} seats`
               )}
             </p>
           </div>
@@ -547,7 +548,7 @@ function PersonalFavoritesPreview({ paused }: { paused: boolean }) {
                     {demoText(spot.name, language)}
                   </p>
                   <p className="truncate text-xs font-medium text-selat-muted">
-                    {demoText(spot.location, language)} · {spot.occupied}/
+                    {demoText(spot.location, language)}, {spot.occupied}/
                     {spot.capacity} {tr("orang", "people")}
                   </p>
                 </div>
@@ -579,8 +580,8 @@ const SPACE_INFO_ROWS = [
     Icon: Users,
     label: { id: "Kapasitas ruang", en: "Capacity" },
     value: {
-      id: "40 kursi · Mahasiswa, Dosen, Staf",
-      en: "40 seats · Students, lecturers, staff",
+      id: "40 kursi (Mahasiswa, Dosen, Staf)",
+      en: "40 seats (Students, lecturers, staff)",
     },
   },
   {
@@ -671,22 +672,100 @@ function SpaceInformationPreview({ paused }: { paused: boolean }) {
 /* -------------------------------------------------------------------------- */
 /* Main Feature Showcase Section                                              */
 /* -------------------------------------------------------------------------- */
+const MOBILE_FEATURES = [
+  {
+    key: "occupancy",
+    kicker: { id: "Okupansi terkini", en: "Live occupancy" },
+    title: {
+      id: "Tahu kondisinya sebelum berangkat",
+      en: "Know how busy it is before you go",
+    },
+    desc: {
+      id: "Angka keterisian ruang diperbarui berkala langsung dari perangkat lokal kampus.",
+      en: "Headcount updates refresh regularly straight from on-campus devices.",
+    },
+    Icon: Users,
+    featured: true,
+  },
+  {
+    key: "filters",
+    kicker: { id: "Pencarian dan filter", en: "Search and filters" },
+    title: {
+      id: "Cari sesuai kebutuhan belajarmu",
+      en: "Find a room that fits your study style",
+    },
+    desc: {
+      id: "Saring berdasarkan stopkontak, area tenang, fakultas, dan status ruang.",
+      en: "Filter by power outlets, quiet zones, faculty, and live availability.",
+    },
+    Icon: Search,
+    featured: false,
+  },
+  {
+    key: "compare",
+    kicker: { id: "Bandingkan ruang", en: "Compare rooms" },
+    title: {
+      id: "Bandingkan hingga 3 ruang sekaligus",
+      en: "Compare up to 3 spaces side by side",
+    },
+    desc: {
+      id: "Lihat sisa kursi, fasilitas, dan jam tutup berdampingan supaya cepat memilih.",
+      en: "Check free seats, facilities, and closing hours together to decide faster.",
+    },
+    Icon: Columns2,
+    featured: false,
+  },
+  {
+    key: "favorites",
+    kicker: { id: "Ruang favorit", en: "Saved rooms" },
+    title: {
+      id: "Tempat andalan langsung di jangkauan",
+      en: "Your regular spots, one tap away",
+    },
+    desc: {
+      id: "Simpan ruang favoritmu untuk langsung cek kondisinya tanpa mencari ulang.",
+      en: "Bookmark your go-to rooms to check them instantly next time.",
+    },
+    Icon: Bookmark,
+    featured: false,
+  },
+  {
+    key: "info",
+    kicker: { id: "Informasi ruang lengkap", en: "Complete room info" },
+    title: {
+      id: "Detail jam buka dan aturan masuk jelas",
+      en: "Clear hours and entry rules upfront",
+    },
+    desc: {
+      id: "Cek jam operasional WIB, lantai gedung, kapasitas, dan akses KTM sebelum datang.",
+      en: "See opening hours (WIB), floor, capacity, and student-ID rules before visiting.",
+    },
+    Icon: Clock,
+    featured: false,
+  },
+] as const;
+
 export function FeatureShowcase() {
   const { language } = useLanguage();
   const isEn = language === "en";
+  const featuredMobile = MOBILE_FEATURES[0];
+  const secondaryMobile = MOBILE_FEATURES.slice(1);
 
   return (
     <section
       id="fitur-selat"
       aria-labelledby="heading-fitur-selat"
-      className="py-16 sm:py-24 lg:py-28"
+      className="py-12 sm:py-16 lg:py-28"
     >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         {/* Section Header */}
         <ScrollReveal className="max-w-2xl">
+          <p className="text-xs font-bold text-[#0A699E] lg:hidden">
+            {isEn ? "Key features" : "Fitur utama"}
+          </p>
           <h2
             id="heading-fitur-selat"
-            className="text-[28px] leading-[1.16] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
+            className="mt-1.5 text-[26px] leading-[1.18] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:mt-0 lg:text-[42px]"
           >
             {isEn ? (
               <>
@@ -700,15 +779,60 @@ export function FeatureShowcase() {
               </>
             )}
           </h2>
-          <p className="mt-3 text-[15px] leading-[1.68] font-medium text-selat-muted sm:text-base">
+          <p className="mt-2.5 text-sm leading-[1.68] font-medium text-selat-muted sm:mt-3 sm:text-base">
             {isEn
               ? "From checking for empty seats to comparing facilities, everything is designed to make picking a place to study a lot simpler."
               : "Dari mengecek kursi kosong sampai membandingkan fasilitas, semua dirancang agar memilih tempat belajar jadi jauh lebih ringkas."}
           </p>
         </ScrollReveal>
 
-        {/* 5 Varied Showcase Rows */}
-        <div className="mt-14 divide-y divide-[#E4F0FA] sm:mt-16">
+        {/* Mobile & Tablet (< 1024px): Highlighted Milky Container with Flagship Feature + Scannable List */}
+        <div className="mt-7 rounded-[26px] border border-[#CBE4F8] bg-white p-4 shadow-[0_14px_34px_-18px_rgba(30,43,79,0.12)] sm:mt-9 sm:p-6 lg:hidden">
+          {/* Flagship Feature Highlight */}
+          <div className="rounded-2xl bg-[#EEF8FE] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[#0A699E]">
+                {featuredMobile.kicker[language]}
+              </p>
+              <StatusBadge status="Sepi" size="sm" />
+            </div>
+            <h3 className="mt-2 text-lg leading-[1.26] font-bold tracking-[-0.02em] text-selat-navy sm:text-xl">
+              {featuredMobile.title[language]}
+            </h3>
+            <p className="mt-1.5 text-sm leading-[1.6] font-medium text-selat-muted">
+              {featuredMobile.desc[language]}
+            </p>
+            <SegmentedOccupancyMeter status="Sepi" className="mt-3.5" />
+          </div>
+
+          {/* Supporting Features List */}
+          <div className="mt-2 divide-y divide-[#E4F0FA] sm:mt-5 sm:grid sm:grid-cols-2 sm:gap-x-6 sm:gap-y-5 sm:divide-y-0">
+            {secondaryMobile.map(({ key, kicker, title, desc, Icon }) => (
+              <div
+                key={key}
+                className="flex items-start gap-3.5 py-4 last:pb-1 sm:py-0"
+              >
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF6FD] text-[#0A699E]">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-bold text-[#0A699E]">
+                    {kicker[language]}
+                  </p>
+                  <h3 className="mt-0.5 text-[15px] leading-snug font-bold tracking-[-0.01em] text-selat-navy">
+                    {title[language]}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed font-medium text-selat-muted sm:text-[13px]">
+                    {desc[language]}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Desktop (>= 1024px): 5 Varied Showcase Rows with Interactive Previews */}
+        <div className="mt-16 hidden divide-y divide-[#E4F0FA] lg:block">
           {/* Row 1: Live Occupancy (Wide Stage Right) */}
           <ScrollReveal className="grid grid-cols-1 items-center gap-8 pb-14 lg:grid-cols-12 lg:gap-12 lg:pb-20">
             <div className="lg:col-span-5">

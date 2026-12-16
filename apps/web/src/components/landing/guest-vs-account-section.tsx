@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUp, Check } from "lucide-react";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { cn } from "@/lib/utils";
 
 const GUEST_CAPABILITIES = [
   {
@@ -47,12 +48,19 @@ const ACCOUNT_CAPABILITIES = [
 
 export function GuestVsAccountSection() {
   const { language, tr } = useLanguage();
+  const [mobileMode, setMobileMode] = useState<"account" | "guest">("account");
 
   function handleJumpToSearch() {
     if (typeof window === "undefined") return;
     const input = document.getElementById(
       "hero-campus-search"
     ) as HTMLInputElement | null;
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      input?.focus({ preventScroll: true });
+      return;
+    }
 
     const startY = window.scrollY;
     const distance = -startY;
@@ -86,14 +94,14 @@ export function GuestVsAccountSection() {
     <section
       id="tamu-atau-akun"
       aria-labelledby="heading-tamu-atau-akun"
-      className="mx-auto max-w-[1280px] px-4 py-16 sm:px-6 sm:py-24 lg:py-28"
+      className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 sm:py-18 lg:py-28"
     >
-      <div className="border-t border-[#D3E7F7] pt-14 sm:pt-18">
+      <div className="border-t border-[#D3E7F7] pt-10 sm:pt-16 lg:pt-18">
         {/* Section Heading */}
         <ScrollReveal className="max-w-2xl">
           <h2
             id="heading-tamu-atau-akun"
-            className="text-[28px] leading-[1.16] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
+            className="text-[26px] leading-[1.18] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
           >
             {tr("Bebas cek dulu.", "Look around first.")}{" "}
             <span className="text-[#0A699E]">
@@ -103,7 +111,7 @@ export function GuestVsAccountSection() {
               )}
             </span>
           </h2>
-          <p className="mt-3 text-[15px] leading-[1.68] font-medium text-selat-muted sm:text-base">
+          <p className="mt-2.5 text-sm leading-[1.68] font-medium text-selat-muted sm:mt-3 sm:text-base">
             {tr(
               "Kamu tidak wajib membuat akun untuk mulai mencari ruang publik. Tetapi dengan akun email kampus terverifikasi, semua fitur personal dan ruang khusus sivitas langsung terbuka.",
               "You don't need an account to start browsing public rooms. But with a verified campus email account, every personal feature and members-only room opens up right away."
@@ -111,8 +119,147 @@ export function GuestVsAccountSection() {
           </p>
         </ScrollReveal>
 
-        {/* Asymmetric Split: Open Guest Column vs Elevated Campus Account Card */}
-        <div className="mt-12 grid grid-cols-1 items-start gap-10 lg:mt-14 lg:grid-cols-12 lg:gap-12">
+        {/* Mobile & Tablet (< 1024px): Compact Interactive 2-Tab Comparison Card */}
+        <div className="mt-7 rounded-[26px] border border-[#BFE3FA] bg-white p-4 shadow-[0_16px_38px_-20px_rgba(12,123,184,0.16)] sm:mt-9 sm:p-6 lg:hidden">
+          <div
+            role="tablist"
+            aria-label={tr("Bandingkan mode akses SELAT", "Compare SELAT access modes")}
+            className="grid grid-cols-2 gap-1 rounded-2xl bg-[#EDF5FB] p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="tab-mobile-account"
+              aria-selected={mobileMode === "account"}
+              aria-controls="panel-mobile-access"
+              onClick={() => setMobileMode("account")}
+              className={cn(
+                "min-h-[44px] cursor-pointer rounded-xl px-3 text-xs font-bold transition-all sm:text-sm",
+                mobileMode === "account"
+                  ? "bg-white text-selat-navy shadow-xs"
+                  : "text-selat-muted hover:text-selat-navy"
+              )}
+            >
+              {tr("Akun kampus (.ac.id)", "Campus account")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-mobile-guest"
+              aria-selected={mobileMode === "guest"}
+              aria-controls="panel-mobile-access"
+              onClick={() => setMobileMode("guest")}
+              className={cn(
+                "min-h-[44px] cursor-pointer rounded-xl px-3 text-xs font-bold transition-all sm:text-sm",
+                mobileMode === "guest"
+                  ? "bg-white text-selat-navy shadow-xs"
+                  : "text-selat-muted hover:text-selat-navy"
+              )}
+            >
+              {tr("Tanpa akun", "Guest mode")}
+            </button>
+          </div>
+
+          <div
+            id="panel-mobile-access"
+            role="tabpanel"
+            aria-labelledby={
+              mobileMode === "account" ? "tab-mobile-account" : "tab-mobile-guest"
+            }
+            className="mt-5"
+          >
+            {mobileMode === "account" ? (
+              <div>
+                <h3 className="text-lg leading-snug font-bold tracking-[-0.02em] text-selat-navy sm:text-xl">
+                  {tr(
+                    "Biar makin pas untuk keseharianmu.",
+                    "Made to fit your everyday routine."
+                  )}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed font-medium text-selat-muted sm:text-sm">
+                  {tr(
+                    "Gratis dengan verifikasi sekali lewat OTP email resmi .ac.id.",
+                    "Free with a one-time OTP check on your official .ac.id email."
+                  )}
+                </p>
+
+                <ul className="mt-4 space-y-2.5 border-t border-[#E8F2FA] pt-4">
+                  {ACCOUNT_CAPABILITIES.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-start gap-2.5 text-xs leading-relaxed font-semibold text-selat-navy sm:text-sm"
+                    >
+                      <Check
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[#0C7BB8]"
+                        aria-hidden="true"
+                      />
+                      <span>{item[language]}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Link
+                    href="/masuk?tab=daftar"
+                    className="selat-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-transform active:scale-[0.98] sm:w-auto"
+                  >
+                    <span>
+                      {tr("Daftar akun kampus", "Create a campus account")}
+                    </span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/masuk?tab=masuk"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 py-2 text-xs font-semibold text-selat-link transition-colors hover:bg-[#EBF6FD] hover:text-selat-action-hover sm:w-auto sm:text-sm"
+                  >
+                    {tr("Sudah punya akun? Masuk", "Already have an account? Sign in")}
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <h3 className="text-lg leading-snug font-bold tracking-[-0.02em] text-selat-navy sm:text-xl">
+                  {tr("Cuma mau lihat dulu?", "Just looking for now?")}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed font-medium text-selat-muted sm:text-sm">
+                  {tr(
+                    "Langsung cek ruang belajar publik di kampusmu tanpa login.",
+                    "Browse public study spaces on your campus with no sign-in needed."
+                  )}
+                </p>
+
+                <ul className="mt-4 space-y-2.5 border-t border-[#E8F2FA] pt-4">
+                  {GUEST_CAPABILITIES.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-start gap-2.5 text-xs leading-relaxed font-medium text-selat-navy sm:text-sm"
+                    >
+                      <Check
+                        className="mt-0.5 h-4 w-4 shrink-0 text-selat-subtle"
+                        aria-hidden="true"
+                      />
+                      <span>{item[language]}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-5">
+                  <button
+                    type="button"
+                    onClick={handleJumpToSearch}
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-selat-border bg-[#F7FBFE] px-5 py-2.5 text-sm font-semibold text-selat-navy transition-colors hover:border-selat-border-strong hover:bg-[#EBF6FD] active:scale-[0.98] sm:w-auto"
+                  >
+                    <span>{tr("Cari ruang sekarang", "Find a room now")}</span>
+                    <ArrowUp className="h-4 w-4 text-[#0A699E]" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Desktop (>= 1024px): Asymmetric Split: Open Guest Column vs Elevated Campus Account Card */}
+        <div className="mt-14 hidden grid-cols-12 items-start gap-12 lg:grid">
           {/* Left: Guest Mode (Open on Canvas, No Box) */}
           <ScrollReveal className="flex flex-col justify-between lg:col-span-5 lg:pt-4">
             <div>

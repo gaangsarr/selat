@@ -20,11 +20,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { ReportConditionDialog } from "@/components/report-dialog";
-import {
-  OccupancyBar,
-  SegmentedOccupancyMeter,
-  StatusBadge,
-} from "@/components/status-badge";
+import { OccupancyBar, StatusBadge } from "@/components/status-badge";
 import { useSelat } from "@/context/selat-context";
 import { fetchRoomAccessGate } from "@/lib/api";
 import { formatScheduleBreakdown, formatWibTime } from "@/lib/status-engine";
@@ -276,21 +272,23 @@ export default function RoomDetailPage() {
             <div>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <span className="inline-block rounded-lg bg-[#EBF6FD] px-2.5 py-1 text-xs font-bold text-[#0A699E]">
-                    {room.faculty_name}
-                  </span>
                   <h1
                     id="detail-room-title"
-                    className="mt-2 text-2xl leading-tight font-extrabold tracking-tight text-selat-navy sm:text-[26px]"
+                    className="text-2xl leading-tight font-extrabold tracking-tight text-selat-navy sm:text-[26px]"
                   >
                     {room.name}
                   </h1>
-                  <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-selat-muted">
+                  <p className="mt-1 flex items-start gap-1.5 text-sm font-medium text-selat-muted">
                     <MapPin
-                      className="h-4 w-4 shrink-0 text-selat-subtle"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-selat-subtle"
                       aria-hidden
                     />
-                    <span>{room.building_location}</span>
+                    <span>
+                      {room.building_location},{" "}
+                      <span className="font-semibold text-selat-navy">
+                        {room.faculty_name}
+                      </span>
+                    </span>
                   </p>
                 </div>
 
@@ -336,13 +334,8 @@ export default function RoomDetailPage() {
                   className="mt-3 h-2.5"
                 />
 
-                <SegmentedOccupancyMeter
-                  status={room.status}
-                  className="mt-2"
-                />
-
-                {/* 3 Stat Tiles */}
-                <dl className="mt-3.5 grid grid-cols-3 gap-2.5 border-t border-[#E1F0FC] pt-3">
+                {/* 2 Stat Tiles */}
+                <dl className="mt-3.5 grid grid-cols-2 gap-2.5 border-t border-[#E1F0FC] pt-3">
                   <div>
                     <dt className="text-xs font-medium text-selat-subtle">
                       {tr("Terisi", "Occupied")}
@@ -359,14 +352,6 @@ export default function RoomDetailPage() {
                     </dt>
                     <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
                       {formatWibTime(room.last_captured_at)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs font-medium text-selat-subtle">
-                      {tr("Sumber", "Source")}
-                    </dt>
-                    <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
-                      Edge Agent
                     </dd>
                   </div>
                 </dl>

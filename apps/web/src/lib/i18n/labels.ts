@@ -125,17 +125,11 @@ export function translateEngineLabel(
   return label;
 }
 
-/** Versi dua bahasa dari `formatRoomFreshness` di status-engine. */
-export function formatRoomFreshnessLabel(room: Room, language: Language): string {
-  if (room.status === "Tutup") {
-    if (room.is_temporarily_closed) {
-      return language === "en" ? "Temporarily closed" : "Tutup sementara";
-    }
-    const { nextOpenLabel } = evaluateOpeningHours(room.opening_hours);
-    if (nextOpenLabel) return translateEngineLabel(nextOpenLabel, language);
-    return language === "en" ? "Outside opening hours" : "Di luar jam buka";
-  }
-
+/** Waktu asli terakhir data ruang diperbarui (tanpa diganti label jam buka saat tutup). */
+export function formatRoomLastUpdatedLabel(
+  room: Room,
+  language: Language
+): string {
   const mins = room.minutes_since_update;
   if (mins === null) {
     return language === "en" ? "No updates yet" : "Belum ada kiriman";
@@ -153,6 +147,20 @@ export function formatRoomFreshnessLabel(room: Room, language: Language): string
   const days = Math.floor(hours / 24);
   if (language === "en") return days === 1 ? "1 day ago" : `${days} days ago`;
   return `${days} hari lalu`;
+}
+
+/** Versi dua bahasa dari `formatRoomFreshness` di status-engine. */
+export function formatRoomFreshnessLabel(room: Room, language: Language): string {
+  if (room.status === "Tutup") {
+    if (room.is_temporarily_closed) {
+      return language === "en" ? "Temporarily closed" : "Tutup sementara";
+    }
+    const { nextOpenLabel } = evaluateOpeningHours(room.opening_hours);
+    if (nextOpenLabel) return translateEngineLabel(nextOpenLabel, language);
+    return language === "en" ? "Outside opening hours" : "Di luar jam buka";
+  }
+
+  return formatRoomLastUpdatedLabel(room, language);
 }
 
 /** "12 orang" / "12 people" (bentuk tunggal untuk 1 di bahasa Inggris). */

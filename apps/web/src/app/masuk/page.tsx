@@ -1,6 +1,13 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -144,10 +151,38 @@ function MasukPageContent() {
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const hasRedirectedRef = useRef(false);
+  const fallbackTimerRef = useRef<number | null>(null);
 
   const passwordStrength = useMemo(
     () => evaluatePasswordStrength(password, language),
     [password, language]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (fallbackTimerRef.current !== null) {
+        window.clearTimeout(fallbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerPostLoginRedirect = useCallback(
+    (destination: string) => {
+      if (hasRedirectedRef.current) return;
+      hasRedirectedRef.current = true;
+      setIsRedirecting(true);
+      router.replace(destination);
+      if (typeof window !== "undefined") {
+        fallbackTimerRef.current = window.setTimeout(() => {
+          if (window.location.pathname.startsWith("/masuk")) {
+            window.location.replace(destination);
+          }
+        }, 1200);
+      }
+    },
+    [router]
   );
 
   useEffect(() => {
@@ -162,24 +197,31 @@ function MasukPageContent() {
   }, [searchParams]);
 
   useEffect(() => {
-    if (isHydrated && session.mode === "student") {
-      router.replace(
-        resolvePostLoginPath(
-          explicitNextPath,
-          session.email,
-          campuses,
-          targetCampus?.slug
-        )
-      );
+    if (
+      !isHydrated ||
+      session.mode !== "student" ||
+      isSubmitting ||
+      hasRedirectedRef.current
+    ) {
+      return;
     }
+    triggerPostLoginRedirect(
+      resolvePostLoginPath(
+        explicitNextPath,
+        session.email,
+        campuses,
+        targetCampus?.slug
+      )
+    );
   }, [
     campuses,
     explicitNextPath,
     isHydrated,
-    router,
+    isSubmitting,
     session.email,
     session.mode,
     targetCampus?.slug,
+    triggerPostLoginRedirect,
   ]);
 
   function switchTab(nextTab: "masuk" | "daftar") {
@@ -278,7 +320,7 @@ function MasukPageContent() {
     try {
       await signInWithEmailPassword(cleanedEmail, password);
       toast.success(tr("Berhasil masuk ke SELAT.", "You're signed in to SELAT."));
-      router.replace(
+      triggerPostLoginRedirect(
         resolvePostLoginPath(
           explicitNextPath,
           cleanedEmail,
@@ -340,7 +382,7 @@ function MasukPageContent() {
       const res = await registerWithEmailPassword(cleanedEmail, password);
       if (!res.needsOtp) {
         toast.success(tr("Akun berhasil dibuat.", "Your account has been created."));
-        router.replace(
+        triggerPostLoginRedirect(
           resolvePostLoginPath(
             explicitNextPath,
             cleanedEmail,
@@ -391,7 +433,7 @@ function MasukPageContent() {
           "Campus email verified. Welcome to SELAT!"
         )
       );
-      router.replace(
+      triggerPostLoginRedirect(
         resolvePostLoginPath(
           explicitNextPath,
           email,
@@ -430,6 +472,28 @@ function MasukPageContent() {
     } finally {
       setIsResending(false);
     }
+  }
+
+  if (isRedirecting) {
+    return (
+      <div className="selat-hero-gradient flex min-h-screen items-center justify-center px-6">
+        <div className="selat-card flex max-w-sm flex-col items-center gap-3 rounded-3xl px-8 py-7 text-center">
+          <div
+            className="h-9 w-9 animate-spin rounded-full border-3 border-[#BFE6FA] border-t-[#0C7BB8]"
+            aria-hidden="true"
+          />
+          <p className="text-sm font-bold text-selat-navy">
+            {tr("Berhasil masuk ke SELAT", "Signed in to SELAT")}
+          </p>
+          <p className="text-xs font-medium text-selat-muted">
+            {tr(
+              "Mengalihkan ke portal ruang belajar...",
+              "Taking you to the study space portal..."
+            )}
+          </p>
+        </div>
+      </div>
+    );
   }
 
   return (

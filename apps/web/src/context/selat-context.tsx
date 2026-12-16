@@ -163,6 +163,7 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
 
   const facultiesRef = useRef<Faculty[]>([]);
   facultiesRef.current = faculties;
+  const inFlightRefreshRef = useRef<Promise<void> | null>(null);
 
   const triggerWelcomeOnce = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -188,26 +189,39 @@ export function SelatProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshRooms = useCallback(async () => {
-    try {
-      setError(null);
-      const {
-        campuses: nextCampuses,
-        faculties: nextFaculties,
-        roomsPayload,
-      } = await fetchPortalData();
-      setCampuses(nextCampuses);
-      setFaculties(nextFaculties);
-      setRooms(roomsPayload.rooms);
-      setDataSource(roomsPayload.source);
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : trClient("Gagal menyambungkan data ruang belajar.", "Couldn't load study space data.");
-      setError(message);
-    } finally {
-      setIsLoading(false);
+    if (inFlightRefreshRef.current) {
+      return inFlightRefreshRef.current;
     }
+
+    const request = (async () => {
+      try {
+        setError(null);
+        const {
+          campuses: nextCampuses,
+          faculties: nextFaculties,
+          roomsPayload,
+        } = await fetchPortalData();
+        setCampuses(nextCampuses);
+        setFaculties(nextFaculties);
+        setRooms(roomsPayload.rooms);
+        setDataSource(roomsPayload.source);
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : trClient(
+                "Gagal menyambungkan data ruang belajar.",
+                "Couldn't load study space data."
+              );
+        setError(message);
+      } finally {
+        setIsLoading(false);
+        inFlightRefreshRef.current = null;
+      }
+    })();
+
+    inFlightRefreshRef.current = request;
+    return request;
   }, []);
 
   // Load local favorites for an email key

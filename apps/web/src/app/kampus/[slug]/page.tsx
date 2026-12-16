@@ -296,33 +296,16 @@ function CampusPortalContent() {
       <div className="selat-hero-gradient pt-16 md:pt-24">
         <div className="mx-auto max-w-[1320px] px-4 pt-5 pb-6 sm:px-6 sm:pt-6">
           {/* Campus Title */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-3xl">
-                {campus.name}
-              </h1>
-              <p className="mt-1 text-sm font-medium text-selat-muted">
-                {tr(
-                  `${campusFaculties.length} fakultas dan unit terdaftar`,
-                  `${campusFaculties.length} ${campusFaculties.length === 1 ? "faculty or unit" : "faculties and units"} registered`
-                )}
-              </p>
-            </div>
-
-            {!isVerifiedForCampus && lockedFaculties.length > 0 && (
-              <Link
-                href={loginHref}
-                className="inline-flex min-h-[44px] items-center gap-2 self-start rounded-xl border border-[#B4E1FA] bg-white px-4 py-2 text-xs font-bold text-[#0A699E] shadow-2xs transition-colors hover:bg-[#EBF6FD] sm:self-auto"
-              >
-                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {tr(
-                    `${lockedFaculties.length} unit privat · Masuk @${campus.email_domain}`,
-                    `${lockedFaculties.length} private ${lockedFaculties.length === 1 ? "unit" : "units"} · Sign in with @${campus.email_domain}`
-                  )}
-                </span>
-              </Link>
-            )}
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-3xl">
+              {campus.name}
+            </h1>
+            <p className="mt-1 text-sm font-medium text-selat-muted">
+              {tr(
+                `${campusFaculties.length} fakultas dan unit terdaftar`,
+                `${campusFaculties.length} ${campusFaculties.length === 1 ? "faculty or unit" : "faculties and units"} registered`
+              )}
+            </p>
           </div>
 
           {/* 3-Column Summary Strip (shown when there are visible rooms) */}
@@ -502,7 +485,7 @@ function CampusPortalContent() {
           </div>
         ) : (
           <>
-            {/* Private Faculties Notice Banner (Mixed campus: some public, some private) */}
+            {/* Private Faculties Notice Banner (Mixed campus: single compact strip) */}
             {lockedFaculties.length > 0 && selectedFaculty === "all" && (
               <div
                 role="region"
@@ -510,73 +493,49 @@ function CampusPortalContent() {
                   "Unit fakultas dengan akses khusus sivitas kampus",
                   "Faculty units restricted to campus members"
                 )}
-                className="mb-6 rounded-2xl border border-[#B4E1FA] bg-[#EEF8FE] p-4 sm:p-5"
+                className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#B4E1FA] bg-[#EEF8FE] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#0A699E] shadow-2xs">
-                      <Lock className="h-5 w-5" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <h2 className="text-sm font-extrabold text-selat-navy sm:text-[15px]">
-                        {tr(
-                          `${lockedFaculties.length} unit di ${campus.name} membatasi daftar ruang khusus sivitas @${campus.email_domain}`,
-                          `${lockedFaculties.length} ${lockedFaculties.length === 1 ? "unit" : "units"} at ${campus.name} only show their rooms to @${campus.email_domain} members`
-                        )}
-                      </h2>
-                      <p className="mt-1 text-xs leading-relaxed font-medium text-selat-muted">
-                        {tr("Unit terdaftar:", "Registered units:")}{" "}
-                        <strong className="font-bold text-selat-navy">
-                          {lockedFaculties.map((f) => f.short_name).join(", ")}
-                        </strong>
-                        .{" "}
-                        {isWrongCampusStudent
-                          ? tr(
-                              `Anda saat ini masuk dengan ${session.email}.`,
-                              `You're currently signed in as ${session.email}.`
-                            )
-                          : tr(
-                              `Masuk atau daftar dengan email @${campus.email_domain} untuk membuka daftar ruang unit tersebut.`,
-                              `Sign in or sign up with an @${campus.email_domain} email to see their rooms.`
-                            )}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {isWrongCampusStudent ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleSwitchCampusAccount()}
-                        className="selat-btn-primary inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold"
-                      >
-                        <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          {tr(
-                            `Ganti ke @${campus.email_domain}`,
-                            `Switch to @${campus.email_domain}`
-                          )}
-                        </span>
-                      </button>
-                    ) : (
-                      <>
-                        <Link
-                          href={loginHref}
-                          className="selat-btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
-                        >
-                          <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{tr("Masuk", "Sign in")}</span>
-                        </Link>
-                        <Link
-                          href={registerHref}
-                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-selat-border bg-white px-4 py-2 text-xs font-semibold text-selat-navy hover:bg-[#F7FBFE]"
-                        >
-                          <span>{tr("Daftar akun kampus", "Create a campus account")}</span>
-                        </Link>
-                      </>
+                <div className="flex items-start gap-2.5 sm:items-center">
+                  <Lock
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#0A699E] sm:mt-0"
+                    aria-hidden="true"
+                  />
+                  <p className="text-xs leading-relaxed font-medium text-selat-navy sm:text-sm">
+                    {tr(
+                      `${lockedFaculties.length} unit privat (${lockedFaculties.map((f) => f.short_name).join(", ")}) khusus sivitas @${campus.email_domain}.`,
+                      `${lockedFaculties.length} private ${lockedFaculties.length === 1 ? "unit" : "units"} (${lockedFaculties.map((f) => f.short_name).join(", ")}) for @${campus.email_domain} members only.`
                     )}
-                  </div>
+                  </p>
                 </div>
+
+                {isWrongCampusStudent ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleSwitchCampusAccount()}
+                    className="selat-btn-primary inline-flex min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold sm:w-auto"
+                  >
+                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {tr(
+                        `Ganti ke @${campus.email_domain}`,
+                        `Switch to @${campus.email_domain}`
+                      )}
+                    </span>
+                  </button>
+                ) : (
+                  <Link
+                    href={loginHref}
+                    className="selat-btn-primary inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold sm:w-auto"
+                  >
+                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {tr(
+                        `Masuk @${campus.email_domain}`,
+                        `Sign in @${campus.email_domain}`
+                      )}
+                    </span>
+                  </Link>
+                )}
               </div>
             )}
 

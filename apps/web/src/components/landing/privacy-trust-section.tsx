@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { Check } from "lucide-react";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { useLanguage } from "@/lib/i18n/language-context";
 
@@ -87,6 +88,11 @@ const TOTAL_IGNORED_COUNT = IGNORED_HEAD_BOXES.length;
 const PRIVACY_PILLARS = [
   {
     title: { id: "Privasi sejak rancangan", en: "Private by design" },
+    shortLead: { id: "Tanpa pengenalan wajah", en: "No facial recognition" },
+    shortDesc: {
+      id: "tidak melacak identitas siapa pun.",
+      en: "never tracks anyone's identity.",
+    },
     description: {
       id: "Tidak ada pengenalan wajah ataupun pelacakan identitas siapa pun.",
       en: "No facial recognition, and no tracking of anyone's identity.",
@@ -97,6 +103,11 @@ const PRIVACY_PILLARS = [
       id: "Diproses lokal dengan zona hitung (ROI)",
       en: "Processed locally, with a counting zone (ROI)",
     },
+    shortLead: { id: "Diproses lokal + ROI", en: "Processed locally + ROI" },
+    shortDesc: {
+      id: "gambar langsung dihapus dari memori, area luar zona belajar diabaikan.",
+      en: "frames are wiped right away and areas outside study zones are ignored.",
+    },
     description: {
       id: "Gambar diolah di jaringan kampus lalu langsung dihapus dari memori. Operator bisa membatasi poligon area agar podium atau koridor tidak ikut terhitung.",
       en: "Frames are processed on the campus network and wiped from memory right away. Operators can draw a polygon so podiums or hallways aren't counted.",
@@ -104,6 +115,11 @@ const PRIVACY_PILLARS = [
   },
   {
     title: { id: "Hanya data yang diperlukan", en: "Only the data that's needed" },
+    shortLead: { id: "Hanya kirim angka", en: "Numbers only" },
+    shortDesc: {
+      id: "server cuma menerima perkiraan jumlah orang dan waktu pembaruan.",
+      en: "the server only gets an estimated headcount and a timestamp.",
+    },
     description: {
       id: "Yang dikirim ke server hanyalah angka perkiraan jumlah orang dan waktu pembaruan.",
       en: "All that's sent to the server is an estimated headcount and a timestamp.",
@@ -139,6 +155,13 @@ export function PrivacyTrustSection() {
   }, []);
 
   useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setRoiActive(true);
+      return;
+    }
     if (!isVisible || isHovered) return;
 
     const durationMs = roiActive ? 4200 : 2800;
@@ -155,14 +178,14 @@ export function PrivacyTrustSection() {
     <section
       id="privasi-teknologi"
       aria-labelledby="heading-privasi-teknologi"
-      className="mx-auto max-w-[1280px] px-4 py-16 sm:px-6 sm:py-24 lg:py-28"
+      className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 sm:py-18 lg:py-28"
     >
-      <div className="border-t border-[#D3E7F7] pt-14 sm:pt-18">
+      <div className="border-t border-[#D3E7F7] pt-10 sm:pt-16 lg:pt-18">
         {/* Section Heading */}
         <ScrollReveal className="max-w-2xl">
           <h2
             id="heading-privasi-teknologi"
-            className="text-[28px] leading-[1.16] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
+            className="text-[26px] leading-[1.18] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
           >
             {isEn ? (
               <>
@@ -176,7 +199,7 @@ export function PrivacyTrustSection() {
               </>
             )}
           </h2>
-          <p className="mt-3 text-[15px] leading-[1.68] font-medium text-selat-muted sm:text-base">
+          <p className="mt-2.5 text-sm leading-[1.68] font-medium text-selat-muted sm:mt-3 sm:text-base">
             {tr(
               "SELAT memanfaatkan infrastruktur kamera yang sudah ada di kampus menjadi informasi kepadatan ruang, lengkap dengan batas zona hitung (ROI) agar hanya area belajar yang dihitung.",
               "SELAT turns the cameras campuses already have into room occupancy info, with a counting zone (ROI) so only study areas are counted."
@@ -185,26 +208,23 @@ export function PrivacyTrustSection() {
         </ScrollReveal>
 
         {/* Real Detection + Automated ROI Polygon -> Privacy Boundary -> Single Count */}
-        <ScrollReveal delayMs={80} className="mt-12 sm:mt-14">
+        <ScrollReveal delayMs={80} className="mt-8 sm:mt-12 lg:mt-14">
           <div
             ref={containerRef}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
-            className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[1.15fr_auto_0.85fr] lg:gap-12"
+            className="grid grid-cols-1 items-center gap-4 sm:gap-6 lg:grid-cols-[1.15fr_auto_0.85fr] lg:gap-12"
           >
             {/* Left: Actual Local Detection Frame with Automated ROI Polygon Showcase */}
             <div>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs font-bold sm:mb-3">
                 <span className="text-selat-navy">
                   {tr("Di dalam jaringan lokal kampus", "Inside the campus network")}
                 </span>
-                <span className="font-mono text-[#0A699E] transition-colors duration-500">
+                <span className="font-mono whitespace-nowrap text-[#0A699E] transition-colors duration-500">
                   {roiActive
-                    ? tr(
-                        "Poligon ROI aktif · podium diabaikan",
-                        "ROI polygon on · podium ignored"
-                      )
-                    : tr("Semua area kamera aktif", "Full camera view")}
+                    ? tr("Poligon ROI aktif", "ROI polygon on")
+                    : tr("Semua area kamera", "Full camera view")}
                 </span>
               </div>
 
@@ -344,7 +364,13 @@ export function PrivacyTrustSection() {
                 />
               </div>
 
-              <p className="mt-2.5 text-xs font-medium text-selat-subtle">
+              <p className="mt-2 text-xs font-medium text-selat-subtle sm:hidden">
+                {tr(
+                  "Uji lokal 960 px: hanya menghitung kursi belajar, gambar tidak disimpan.",
+                  "Local 960 px test: counts study seats only, no images are saved."
+                )}
+              </p>
+              <p className="mt-2.5 hidden text-xs font-medium text-selat-subtle sm:block">
                 {tr(
                   "Hasil uji lokal model deteksi kepala SELAT (input 960 px): poligon ROI hanya menghitung kursi mahasiswa, mengabaikan area podium depan, dan tidak menyimpan gambar ke disk.",
                   "Local test of SELAT's head-detection model (960 px input): the ROI polygon counts only student seats, ignores the podium at the front, and never saves images to disk."
@@ -355,7 +381,7 @@ export function PrivacyTrustSection() {
             {/* Center: Privacy Boundary Line */}
             <div
               aria-hidden="true"
-              className="flex items-center gap-4 lg:flex-col lg:py-2"
+              className="flex items-center gap-3 py-0.5 lg:flex-col lg:gap-4 lg:py-2"
             >
               <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[#0C7BB8]/55 to-transparent lg:h-28 lg:w-px lg:bg-gradient-to-b" />
               <span className="shrink-0 font-mono text-[11px] font-bold tracking-tight text-[#0A699E] lg:[writing-mode:vertical-rl]">
@@ -364,39 +390,70 @@ export function PrivacyTrustSection() {
               <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[#0C7BB8]/55 to-transparent lg:h-28 lg:w-px lg:bg-gradient-to-b" />
             </div>
 
-            {/* Right: Pure Open Space Receiving Only the Number */}
-            <div className="flex flex-col items-start justify-center py-2 lg:items-center lg:text-center">
-              <p className="text-xs font-bold text-selat-subtle">
+            {/* Right: Compact Horizontal Strip on Mobile (< lg), Open Centered Number on Desktop (>= lg) */}
+            <div className="flex items-center gap-4 rounded-2xl border border-[#D4E9F8] bg-white px-4 py-3.5 shadow-[0_10px_26px_-18px_rgba(30,43,79,0.14)] sm:gap-5 sm:px-5 sm:py-4 lg:flex-col lg:items-center lg:justify-center lg:gap-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:py-2 lg:text-center lg:shadow-none">
+              <p className="hidden text-xs font-bold text-selat-subtle lg:block">
                 {tr("Yang keluar ke server SELAT", "What leaves for the SELAT server")}
               </p>
               <p
                 aria-live="polite"
-                className="mt-3 text-[80px] leading-none font-bold tracking-[-0.05em] text-[#0A699E] tabular-nums sm:text-[104px]"
+                className="min-w-[68px] shrink-0 text-center text-[52px] leading-none font-bold tracking-[-0.05em] text-[#0A699E] tabular-nums sm:min-w-[80px] sm:text-[64px] lg:mt-3 lg:min-w-0 lg:text-[104px]"
               >
                 {activeCount}
               </p>
-              <p className="mt-3 text-base font-bold text-selat-navy">
-                {tr("orang terdeteksi", "people detected")}
-              </p>
-              <p className="mt-1 font-mono text-xs font-medium text-selat-muted">
-                {tr("0 foto · 0 video · 0 identitas", "0 photos · 0 videos · 0 identities")}
-              </p>
-              <p
-                className={`mt-2 min-h-[18px] font-mono text-[11px] font-semibold text-[#0A699E] transition-opacity duration-500 ${
-                  roiActive ? "opacity-100" : "opacity-0"
-                }`}
-              >
-                {tr(
-                  `${TOTAL_IGNORED_COUNT} di luar zona ROI diabaikan`,
-                  `${TOTAL_IGNORED_COUNT} outside the ROI ignored`
-                )}
-              </p>
+              <div className="min-w-0 flex-1 lg:flex-none">
+                <p className="text-[11px] font-bold text-selat-subtle lg:hidden">
+                  {tr("Yang keluar ke server SELAT", "What leaves for the SELAT server")}
+                </p>
+                <p className="mt-0.5 text-sm font-bold text-selat-navy sm:text-base lg:mt-3">
+                  {tr("orang terdeteksi", "people detected")}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] font-medium text-selat-muted sm:text-xs lg:mt-1">
+                  {tr(
+                    "0 foto, 0 video, 0 identitas",
+                    "0 photos, 0 videos, 0 identities"
+                  )}
+                </p>
+                <p
+                  className={`mt-1 min-h-[16px] font-mono text-[11px] font-semibold text-[#0A699E] transition-opacity duration-500 lg:mt-2 lg:min-h-[18px] ${
+                    roiActive ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  {tr(
+                    `${TOTAL_IGNORED_COUNT} di luar zona ROI diabaikan`,
+                    `${TOTAL_IGNORED_COUNT} outside the ROI ignored`
+                  )}
+                </p>
+              </div>
             </div>
           </div>
         </ScrollReveal>
 
-        {/* 3 Clean Open Typographic Privacy Pillars */}
-        <div className="mt-14 grid grid-cols-1 gap-8 border-t border-[#D3E7F7] pt-10 md:grid-cols-3 md:gap-10">
+        {/* Mobile (< md): Compact Integrated 3-Point Privacy Summary */}
+        <ul className="mt-5 space-y-2.5 md:hidden">
+          {PRIVACY_PILLARS.map((pillar) => (
+            <li
+              key={pillar.title.id}
+              className="flex items-start gap-2.5 text-xs leading-relaxed font-medium text-selat-muted"
+            >
+              <span
+                className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[#DDF3FD] text-[#0A699E]"
+                aria-hidden="true"
+              >
+                <Check className="h-3 w-3" />
+              </span>
+              <span>
+                <strong className="font-bold text-selat-navy">
+                  {pillar.shortLead[language]}:
+                </strong>{" "}
+                {pillar.shortDesc[language]}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        {/* Tablet & Desktop (>= md): 3 Clean Open Typographic Privacy Pillars */}
+        <div className="mt-14 hidden grid-cols-3 gap-10 border-t border-[#D3E7F7] pt-10 md:grid">
           {PRIVACY_PILLARS.map((pillar, idx) => (
             <ScrollReveal key={pillar.title.id} delayMs={idx * 70}>
               <h3 className="text-base font-bold tracking-[-0.015em] text-selat-navy sm:text-[17px]">

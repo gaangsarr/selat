@@ -17,11 +17,14 @@ const FULL_LABEL: Record<Language, string> = {
  */
 export function LanguageSwitcher({
   className,
+  size = "compact",
 }: {
   className?: string;
   showIcon?: boolean;
+  size?: "compact" | "touch";
 }) {
   const { language, setLanguage, tr } = useLanguage();
+  const isTouch = size === "touch";
 
   return (
     <div
@@ -46,10 +49,13 @@ export function LanguageSwitcher({
               if (!active) setLanguage(code);
             }}
             className={cn(
-              "inline-flex min-h-[30px] min-w-[38px] flex-1 cursor-pointer items-center justify-center rounded-full px-2.5 text-xs font-bold tracking-wide transition-colors",
+              "relative inline-flex flex-1 cursor-pointer items-center justify-center rounded-full px-2.5 text-xs font-bold tracking-wide transition-colors",
+              isTouch
+                ? "min-h-[32px] min-w-[40px] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
+                : "min-h-[30px] min-w-[38px]",
               active
                 ? "bg-[#DDF3FD] text-[#0A699E]"
-                : "text-selat-muted hover:text-selat-navy"
+                : "text-selat-muted hover:text-selat-navy active:bg-[#EBF6FD]"
             )}
           >
             {SHORT_LABEL[code]}

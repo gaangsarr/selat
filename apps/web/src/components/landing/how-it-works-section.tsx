@@ -61,6 +61,20 @@ export function HowItWorksSection() {
 
   useEffect(() => {
     if (!inView) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      if (desktopBarRef.current) {
+        desktopBarRef.current.style.transform = "scaleX(1)";
+        desktopBarRef.current.style.opacity = "1";
+      }
+      if (mobileBarRef.current) {
+        mobileBarRef.current.style.transform = "scaleY(1)";
+        mobileBarRef.current.style.opacity = "1";
+      }
+      return;
+    }
 
     let rafId: number;
     let lastTime = performance.now();
@@ -134,6 +148,12 @@ export function HowItWorksSection() {
       "hero-campus-search"
     ) as HTMLInputElement | null;
 
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      input?.focus({ preventScroll: true });
+      return;
+    }
+
     const startY = window.scrollY;
     const distance = -startY;
     const durationMs = 560;
@@ -166,16 +186,16 @@ export function HowItWorksSection() {
     <section
       id="cara-pakai"
       aria-labelledby="heading-cara-pakai"
-      className="mx-auto max-w-[1280px] px-4 py-16 sm:px-6 sm:py-24 lg:py-28"
+      className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 sm:py-18 lg:py-28"
     >
       <div
         ref={sectionRef}
-        className="border-t border-[#D3E7F7] pt-14 sm:pt-18"
+        className="border-t border-[#D3E7F7] pt-10 sm:pt-16 lg:pt-18"
       >
         <ScrollReveal className="max-w-2xl">
           <h2
             id="heading-cara-pakai"
-            className="text-[28px] leading-[1.16] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
+            className="text-[26px] leading-[1.18] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
           >
             {language === "en" ? (
               <>
@@ -199,7 +219,7 @@ export function HowItWorksSection() {
           onMouseLeave={() => {
             hoveredRef.current = false;
           }}
-          className="relative mt-12 md:mt-14"
+          className="relative mt-10 md:mt-14"
         >
           {/* Desktop Single Continuous Horizontal Rail */}
           <div
@@ -265,7 +285,7 @@ export function HowItWorksSection() {
         {/* Honest Bottom Note + Functional Jump-to-Search CTA */}
         <ScrollReveal
           delayMs={120}
-          className="mt-12 flex flex-col gap-5 rounded-3xl border border-[#DCEBF7] bg-white/85 px-5 py-5 sm:mt-16 sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6"
+          className="mt-10 flex flex-col gap-4 rounded-3xl border border-[#DCEBF7] bg-white/85 px-5 py-5 sm:mt-16 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-7 sm:py-6"
         >
           <p className="max-w-2xl text-sm leading-relaxed font-medium text-selat-muted sm:text-[15px]">
             {tr(
@@ -277,7 +297,7 @@ export function HowItWorksSection() {
           <button
             type="button"
             onClick={handleJumpToSearch}
-            className="selat-btn-primary inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 self-start rounded-xl px-5 py-2.5 text-sm font-semibold transition-transform active:scale-[0.98] sm:self-auto"
+            className="selat-btn-primary inline-flex min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-transform active:scale-[0.98] sm:w-auto"
           >
             <span>{tr("Cari kampus sekarang", "Find your campus now")}</span>
             <ArrowUp className="h-4 w-4" aria-hidden="true" />

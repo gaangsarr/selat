@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Bookmark,
   Building2,
+  ChevronDown,
   Columns2,
   LogIn,
   LogOut,
+  Menu,
+  X,
 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { useSelat } from "@/context/selat-context";
@@ -83,8 +86,17 @@ const GUEST_NAV_ITEMS = [
 
 function smoothScrollToY(targetY: number) {
   if (typeof window === "undefined") return;
+  const clampedTarget = Math.max(0, targetY);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    window.scrollTo({
+      top: clampedTarget,
+      behavior: "instant" as ScrollBehavior,
+    });
+    return;
+  }
+
   const startY = window.scrollY;
-  const distance = Math.max(0, targetY) - startY;
+  const distance = clampedTarget - startY;
   if (Math.abs(distance) < 4) return;
 
   const durationMs = 520;
@@ -119,6 +131,8 @@ export function StudentNavbar() {
   } = useSelat();
   const { language, tr } = useLanguage();
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -133,6 +147,36 @@ export function StudentNavbar() {
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setIsMobileMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+
+    const mediaQuery = window.matchMedia("(min-width: 768px)");
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    mediaQuery.addEventListener("change", handleViewportChange);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      mediaQuery.removeEventListener("change", handleViewportChange);
+    };
+  }, [isMobileMenuOpen]);
 
   const isStudent = session.mode === "student";
   const campusInfo = isStudent ? detectCampusFromEmail(session.email, language) : null;
@@ -200,6 +244,7 @@ export function StudentNavbar() {
     e: React.MouseEvent<HTMLAnchorElement>,
     sectionId: string
   ) {
+    setIsMobileMenuOpen(false);
     if (pathname !== "/") return;
     e.preventDefault();
     if (sectionId === "cari-kampus") {
@@ -217,7 +262,9 @@ export function StudentNavbar() {
       <header
         className={cn(
           "fixed left-0 z-50 flex w-full justify-center transition-[top,padding] duration-500 ease-in-out",
-          isScrolled ? "top-3 px-3 sm:top-4 sm:px-5 md:top-5 md:px-6" : "top-0 px-0"
+          isScrolled
+            ? "top-3 px-2.5 sm:top-4 sm:px-5 md:top-5 md:px-6"
+            : "top-0 px-0"
         )}
       >
         <div
@@ -225,13 +272,14 @@ export function StudentNavbar() {
             "relative flex h-14 w-full items-center justify-between gap-2 backdrop-blur-md transition-[max-width,border-radius,padding,box-shadow,background-color] duration-500 ease-in-out md:h-16 md:gap-3",
             isScrolled
               ? "max-w-[1320px] rounded-2xl border border-white/90 bg-white/90 px-3 shadow-[0_10px_28px_-10px_rgba(30,43,79,0.14)] md:px-5"
-              : "max-w-full rounded-none border-b border-white/70 bg-white/82 px-4 shadow-2xs sm:px-6 md:px-8"
+              : "max-w-full rounded-none border-b border-white/70 bg-white/82 px-3.5 shadow-2xs sm:px-6 md:px-8"
           )}
         >
           {/* Brand Lockup */}
           <Link
             href={isStudent ? `/kampus/${preferredCampusSlug}` : "/"}
-            className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-xl pr-1 transition-opacity hover:opacity-90 md:gap-3 md:px-1"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-xl pr-1 transition-opacity hover:opacity-90 md:max-w-[190px] md:gap-2.5 md:px-1 lg:max-w-none lg:gap-3"
           >
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EBF6FD] md:h-10 md:w-10 md:rounded-xl">
               <Image
@@ -244,17 +292,10 @@ export function StudentNavbar() {
               />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="block text-sm leading-tight font-extrabold tracking-tight text-selat-navy md:text-base">
-                  SELAT
-                </span>
-                {campusInfo && (
-                  <span className="rounded-full bg-[#E3F6EE] px-1.5 py-0.5 text-[10px] font-bold text-[#146343] md:hidden">
-                    {campusInfo.shortName}
-                  </span>
-                )}
-              </div>
-              <p className="truncate text-[10px] leading-tight font-medium text-selat-muted sm:text-xs">
+              <span className="block text-sm leading-tight font-extrabold tracking-tight text-selat-navy md:text-base">
+                SELAT
+              </span>
+              <p className="truncate text-[10px] leading-tight font-medium tracking-[-0.01em] text-selat-muted sm:text-xs sm:tracking-normal">
                 {campusInfo
                   ? campusInfo.fullName
                   : tr(
@@ -265,7 +306,7 @@ export function StudentNavbar() {
             </div>
           </Link>
 
-          {/* Center Navigation Links (Desktop >= 768px) */}
+          {/* Center Navigation Links (Tablet & Desktop >= 768px) */}
           {isStudent ? (
             <nav
               aria-label={tr("Navigasi utama", "Main navigation")}
@@ -306,14 +347,14 @@ export function StudentNavbar() {
           ) : (
             <nav
               aria-label={tr("Navigasi landing page", "Landing page navigation")}
-              className="hidden items-center gap-1 md:absolute md:left-1/2 md:flex md:-translate-x-1/2 lg:gap-2"
+              className="hidden items-center gap-0.5 md:flex lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:gap-2"
             >
               {GUEST_NAV_ITEMS.map(({ href, sectionId, label }) => (
                 <Link
                   key={sectionId}
                   href={href}
                   onClick={(e) => handleGuestNavClick(e, sectionId)}
-                  className="inline-flex min-h-[44px] items-center rounded-[14px] px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-selat-muted transition-colors hover:bg-[#F1F8FD] hover:text-[#0A699E]"
+                  className="inline-flex min-h-[44px] items-center rounded-[14px] px-2.5 py-2 text-xs font-semibold whitespace-nowrap text-selat-muted transition-colors hover:bg-[#F1F8FD] hover:text-[#0A699E] lg:px-3.5 lg:text-sm"
                 >
                   {label[language]}
                 </Link>
@@ -321,13 +362,12 @@ export function StudentNavbar() {
             </nav>
           )}
 
-          {/* Account Actions */}
-          <div className="flex shrink-0 items-center gap-1.5 md:gap-2 lg:gap-3">
-            <LanguageSwitcher showIcon={false} className="md:hidden" />
-            <LanguageSwitcher className="hidden md:inline-flex" />
+          {/* Account Actions (Tablet & Desktop >= 768px) */}
+          <div className="hidden shrink-0 items-center gap-2 md:flex lg:gap-3">
+            <LanguageSwitcher />
             {isStudent ? (
               <>
-                <div className="hidden items-center gap-2.5 md:flex">
+                <div className="flex items-center gap-2.5">
                   <div
                     className="flex h-9 w-9 items-center justify-center rounded-full bg-[#DDF3FD] text-xs font-extrabold text-[#0A699E]"
                     aria-hidden="true"
@@ -344,47 +384,229 @@ export function StudentNavbar() {
                   </div>
                 </div>
                 <div
-                  className="hidden h-6 w-px bg-selat-border md:block"
+                  className="h-6 w-px bg-selat-border"
                   aria-hidden="true"
                 />
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-selat-muted transition-colors hover:bg-[#EBF6FD] hover:text-selat-navy md:rounded-[14px] md:border md:border-selat-border md:bg-[#F7FBFE] md:px-3.5 md:text-selat-navy"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[14px] border border-selat-border bg-[#F7FBFE] px-3.5 text-xs font-semibold text-selat-navy transition-colors hover:bg-[#EBF6FD]"
                 >
-                  <span className="max-w-[96px] truncate font-semibold text-selat-navy md:hidden">
-                    {session.displayName}
-                  </span>
-                  <LogOut
-                    className="h-4 w-4 shrink-0 md:h-3.5 md:w-3.5"
-                    aria-hidden="true"
-                  />
-                  <span className="hidden md:inline">{tr("Keluar", "Sign out")}</span>
+                  <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{tr("Keluar", "Sign out")}</span>
                 </button>
               </>
             ) : (
-              <div className="flex items-center gap-1.5 md:gap-2">
+              <div className="flex items-center gap-1.5 lg:gap-2">
                 <Link
                   href="/masuk?tab=masuk"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-selat-border bg-[#F7FBFE] px-3 py-2 text-xs font-semibold text-selat-navy transition-colors hover:bg-[#EBF6FD] md:rounded-[14px] md:px-3.5"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[14px] border border-selat-border bg-[#F7FBFE] px-3 py-2 text-xs font-semibold text-selat-navy transition-colors hover:bg-[#EBF6FD] lg:px-3.5"
                 >
-                  <LogIn
-                    className="hidden h-3.5 w-3.5 md:inline"
-                    aria-hidden="true"
-                  />
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{tr("Masuk", "Sign in")}</span>
                 </Link>
                 <Link
                   href="/masuk?tab=daftar"
-                  className="selat-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all md:rounded-[14px] md:px-4"
+                  className="selat-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-xs font-semibold transition-all lg:px-4"
                 >
                   <span>{tr("Daftar", "Sign up")}</span>
                 </Link>
               </div>
             )}
           </div>
+
+          {/* Mobile Actions: Profile Avatar (student) or Masuk + Hamburger (guest) (< 768px) */}
+          <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+            {isStudent ? (
+              <button
+                ref={menuButtonRef}
+                type="button"
+                aria-expanded={isMobileMenuOpen}
+                aria-controls="selat-mobile-nav-sheet"
+                aria-label={
+                  isMobileMenuOpen
+                    ? tr("Tutup menu akun", "Close account menu")
+                    : tr("Buka menu akun", "Open account menu")
+                }
+                onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+                className={cn(
+                  "inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1 rounded-full border py-1 pr-2 pl-1.5 transition-colors active:scale-[0.98]",
+                  isMobileMenuOpen
+                    ? "border-[#8CC9EE] bg-[#DDF3FD] text-[#0A699E]"
+                    : "border-selat-border bg-[#F7FBFE] text-selat-navy hover:bg-[#EBF6FD]"
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold transition-colors",
+                    isMobileMenuOpen
+                      ? "bg-[#0C7BB8] text-white"
+                      : "bg-[#DDF3FD] text-[#0A699E]"
+                  )}
+                  aria-hidden="true"
+                >
+                  {(session.displayName || "M").slice(0, 1).toUpperCase()}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "h-3.5 w-3.5 shrink-0 text-selat-muted transition-transform duration-200",
+                    isMobileMenuOpen && "rotate-180 text-[#0A699E]"
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            ) : (
+              <>
+                <Link
+                  href="/masuk?tab=masuk"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="selat-btn-primary inline-flex min-h-[44px] items-center justify-center rounded-xl px-3 text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.98]"
+                >
+                  <span>{tr("Masuk", "Sign in")}</span>
+                </Link>
+                <button
+                  ref={menuButtonRef}
+                  type="button"
+                  aria-expanded={isMobileMenuOpen}
+                  aria-controls="selat-mobile-nav-sheet"
+                  aria-label={
+                    isMobileMenuOpen
+                      ? tr("Tutup menu navigasi", "Close navigation menu")
+                      : tr("Buka menu navigasi", "Open navigation menu")
+                  }
+                  onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+                  className={cn(
+                    "inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-colors active:scale-[0.98]",
+                    isMobileMenuOpen
+                      ? "border-[#8CC9EE] bg-[#DDF3FD] text-[#0A699E]"
+                      : "border-selat-border bg-[#F7FBFE] text-selat-navy hover:bg-[#EBF6FD]"
+                  )}
+                >
+                  {isMobileMenuOpen ? (
+                    <X className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Menu className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  )}
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </header>
+
+      {/* Mobile Floating Dropdown Sheet (< 768px) */}
+      {isMobileMenuOpen && (
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="fixed inset-0 z-40 bg-[#1E2B4F]/25 md:hidden"
+          />
+          <div
+            id="selat-mobile-nav-sheet"
+            className={cn(
+              "selat-animate-popover fixed right-2.5 left-2.5 z-50 max-h-[calc(100dvh-5.75rem)] overflow-y-auto rounded-[20px] border border-[#BFE6FA] bg-white/98 p-4 shadow-[0_18px_40px_-14px_rgba(30,43,79,0.22)] sm:right-5 sm:left-5 md:hidden",
+              isScrolled ? "top-[76px]" : "top-[64px]"
+            )}
+          >
+            {isStudent ? (
+              <div className="flex flex-col">
+                <div className="flex items-center gap-3 rounded-2xl bg-[#F7FBFE] px-3.5 py-3">
+                  <div
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#DDF3FD] text-sm font-extrabold text-[#0A699E]"
+                    aria-hidden="true"
+                  >
+                    {(session.displayName || "M").slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-selat-navy">
+                      {session.displayName}
+                    </p>
+                    <p className="truncate text-xs font-medium text-selat-muted">
+                      {session.email}
+                    </p>
+                    {campusInfo && (
+                      <p className="mt-0.5 truncate text-xs font-semibold text-[#146343]">
+                        {campusInfo.fullName}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="my-3.5 border-t border-[#E1F0FA]" />
+
+                <div className="flex items-center justify-between gap-3 px-1">
+                  <span className="text-sm font-semibold text-selat-muted">
+                    {tr("Bahasa", "Language")}
+                  </span>
+                  <LanguageSwitcher size="touch" />
+                </div>
+
+                <div className="my-3.5 border-t border-[#E1F0FA]" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    void signOut();
+                  }}
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#F5C2C7] bg-[#FDECEC] px-4 py-2.5 text-sm font-semibold text-[#B4232E] transition-colors hover:bg-[#FADADA] active:bg-[#F7C6C9]"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{tr("Keluar dari akun", "Sign out")}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col">
+                <nav
+                  aria-label={tr("Navigasi seluler", "Mobile navigation")}
+                  className="flex flex-col gap-1"
+                >
+                  {GUEST_NAV_ITEMS.map(({ href, sectionId, label }) => (
+                    <Link
+                      key={sectionId}
+                      href={href}
+                      onClick={(e) => handleGuestNavClick(e, sectionId)}
+                      className="flex min-h-[44px] items-center rounded-xl px-3.5 py-2.5 text-sm font-semibold text-selat-navy transition-colors hover:bg-[#F1F8FD] hover:text-[#0A699E] active:bg-[#DDF3FD]"
+                    >
+                      {label[language]}
+                    </Link>
+                  ))}
+                </nav>
+
+                <div className="my-3.5 border-t border-[#E1F0FA]" />
+
+                <div className="flex items-center justify-between gap-3 px-1">
+                  <span className="text-sm font-semibold text-selat-muted">
+                    {tr("Bahasa", "Language")}
+                  </span>
+                  <LanguageSwitcher size="touch" />
+                </div>
+
+                <div className="my-3.5 border-t border-[#E1F0FA]" />
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Link
+                    href="/masuk?tab=masuk"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-selat-border bg-[#F7FBFE] px-3 py-2.5 text-sm font-semibold text-selat-navy transition-colors hover:bg-[#EBF6FD] active:bg-[#DDF3FD]"
+                  >
+                    <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{tr("Masuk", "Sign in")}</span>
+                  </Link>
+                  <Link
+                    href="/masuk?tab=daftar"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="selat-btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all active:scale-[0.98]"
+                  >
+                    <span>{tr("Daftar", "Sign up")}</span>
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
       {/* Mobile Fixed Bottom Tab Bar (< 768px, only when signed in as student) */}
       {isStudent && (

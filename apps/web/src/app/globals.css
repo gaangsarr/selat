@@ -112,7 +112,12 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse,
   .animate-bounce,
-  .selat-sely-float {
+  .selat-sely-float,
+  .selat-animate-hero,
+  .selat-animate-hero-delay,
+  .selat-animate-popover,
+  .selat-animate-panel,
+  .selat-marquee-track {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
