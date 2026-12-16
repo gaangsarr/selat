@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { Check, Save } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AdminRoomUpsertInput, Room } from "@/lib/types";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { facilityLabel, roleLabel } from "@/lib/i18n/labels";
 
 const FACILITY_OPTIONS = [
   "Wi-Fi",
@@ -34,6 +36,7 @@ export function AdminRoomForm({
   onSave: (input: AdminRoomUpsertInput) => Promise<void>;
   onCancel: () => void;
 }) {
+  const { language, tr } = useLanguage();
   const isEditing = Boolean(initialRoom);
 
   const [name, setName] = useState<string>(initialRoom?.name ?? "");
@@ -120,12 +123,22 @@ export function AdminRoomForm({
     setGeneralError(null);
 
     if (name.trim().length < 2) {
-      setGeneralError("Nama ruang wajib diisi minimal 2 karakter.");
+      setGeneralError(
+        tr(
+          "Nama ruang wajib diisi minimal 2 karakter.",
+          "Room name must be at least 2 characters."
+        )
+      );
       return;
     }
 
     if (building.trim().length < 2) {
-      setGeneralError("Nama gedung atau lokasi ruang wajib diisi.");
+      setGeneralError(
+        tr(
+          "Nama gedung atau lokasi ruang wajib diisi.",
+          "Please enter the building or room location."
+        )
+      );
       return;
     }
 
@@ -137,7 +150,10 @@ export function AdminRoomForm({
       parsedCap > 2000
     ) {
       setCapacityError(
-        "Masukkan angka kapasitas bulat antara 1 sampai 2.000 orang."
+        tr(
+          "Masukkan angka kapasitas bulat antara 1 sampai 2.000 orang.",
+          "Enter a whole number between 1 and 2,000 people."
+        )
       );
       return;
     }
@@ -168,7 +184,9 @@ export function AdminRoomForm({
       await onSave(payload);
     } catch (err) {
       setGeneralError(
-        err instanceof Error ? err.message : "Gagal menyimpan data ruang."
+        err instanceof Error
+          ? err.message
+          : tr("Gagal menyimpan data ruang.", "Couldn't save the room.")
       );
     } finally {
       setIsSaving(false);
@@ -180,11 +198,13 @@ export function AdminRoomForm({
       {!isEditing && (
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
-            Tambah ruang belajar
+            {tr("Tambah ruang belajar", "Add a study space")}
           </h1>
           <p className="mt-1 text-sm font-medium text-selat-muted">
-            Daftarkan ruang belajar di {facultyShortName}. Setelah disimpan,
-            ruang siap dipilih langsung dari aplikasi Selat Edge Agent.
+            {tr(
+              `Daftarkan ruang belajar di ${facultyShortName}. Setelah disimpan, ruang siap dipilih langsung dari aplikasi Selat Edge Agent.`,
+              `Register a study space at ${facultyShortName}. Once saved, it can be selected right away in the Selat Edge Agent app.`
+            )}
           </p>
         </div>
       )}
@@ -206,12 +226,15 @@ export function AdminRoomForm({
               htmlFor="room-name"
               className="mb-1.5 block text-[13px] font-semibold text-selat-navy"
             >
-              Nama ruang
+              {tr("Nama ruang", "Room name")}
             </label>
             <input
               id="room-name"
               type="text"
-              placeholder="Contoh: Ruang Kolaborasi Gedung Baru"
+              placeholder={tr(
+                "Contoh: Ruang Kolaborasi Gedung Baru",
+                "e.g. New Building Collaboration Room"
+              )}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="min-h-[44px] w-full rounded-[10px] border border-selat-border bg-white px-3.5 text-base font-medium text-selat-navy placeholder:text-selat-subtle/70 focus:border-selat-action"
@@ -230,7 +253,9 @@ export function AdminRoomForm({
                 htmlFor="room-building"
                 className="mb-1.5 block text-[13px] font-semibold text-selat-navy"
               >
-                {isEditing ? "Lokasi gedung & lantai" : "Gedung"}
+                {isEditing
+                  ? tr("Lokasi gedung & lantai", "Building & floor")
+                  : tr("Gedung", "Building")}
               </label>
               <input
                 id="room-building"
@@ -252,12 +277,12 @@ export function AdminRoomForm({
                   htmlFor="room-floor"
                   className="mb-1.5 block text-[13px] font-semibold text-selat-navy"
                 >
-                  Lantai
+                  {tr("Lantai", "Floor")}
                 </label>
                 <input
                   id="room-floor"
                   type="text"
-                  placeholder="Lt 3"
+                  placeholder={tr("Lt 3", "Floor 3")}
                   value={floor}
                   onChange={(e) => setFloor(e.target.value)}
                   className="min-h-[44px] w-full rounded-[10px] border border-selat-border bg-white px-3.5 text-base font-medium text-selat-navy placeholder:text-selat-subtle/70 focus:border-selat-action"
@@ -272,7 +297,7 @@ export function AdminRoomForm({
               htmlFor="room-capacity"
               className="mb-1.5 block text-[13px] font-semibold text-selat-navy"
             >
-              Kapasitas (orang)
+              {tr("Kapasitas (orang)", "Capacity (people)")}
             </label>
             <input
               id="room-capacity"
@@ -303,8 +328,10 @@ export function AdminRoomForm({
               </p>
             ) : (
               <p className="mt-1.5 text-xs font-medium text-selat-muted">
-                Jumlah orang yang bisa belajar nyaman di ruang ini. Dipakai
-                untuk menghitung persentase dan status.
+                {tr(
+                  "Jumlah orang yang bisa belajar nyaman di ruang ini. Dipakai untuk menghitung persentase dan status.",
+                  "How many people can study here comfortably. Used to calculate the occupancy percentage and status."
+                )}
               </p>
             )}
           </div>
@@ -313,7 +340,7 @@ export function AdminRoomForm({
           <fieldset className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <legend className="text-[13px] font-semibold text-selat-navy">
-                Jam buka operasional (WIB)
+                {tr("Jam buka operasional (WIB)", "Opening hours (WIB)")}
               </legend>
               <button
                 type="button"
@@ -330,7 +357,10 @@ export function AdminRoomForm({
                 }}
                 className="cursor-pointer rounded-lg bg-[#EBF6FD] px-2.5 py-1 text-xs font-bold text-[#0A699E] hover:bg-[#DDF0FC]"
               >
-                Setel buka 24 jam (00:00 - 23:59)
+                {tr(
+                  "Setel buka 24 jam (00:00 - 23:59)",
+                  "Set open 24 hours (00:00 - 23:59)"
+                )}
               </button>
             </div>
 
@@ -343,21 +373,21 @@ export function AdminRoomForm({
                   onChange={(e) => setMonFriOpen(e.target.checked)}
                   className="h-4 w-4 accent-[#0C7BB8]"
                 />
-                <span>Senin - Jumat</span>
+                <span>{tr("Senin - Jumat", "Monday - Friday")}</span>
               </label>
               {monFriOpen ? (
                 <div className="flex items-center gap-2 text-xs font-semibold">
                   <input
                     type="time"
-                    aria-label="Jam buka Senin sampai Jumat"
+                    aria-label={tr("Jam buka Senin sampai Jumat", "Opening time, Monday to Friday")}
                     value={monFriStart}
                     onChange={(e) => setMonFriStart(e.target.value)}
                     className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
                   />
-                  <span>sampai</span>
+                  <span>{tr("sampai", "to")}</span>
                   <input
                     type="time"
-                    aria-label="Jam tutup Senin sampai Jumat"
+                    aria-label={tr("Jam tutup Senin sampai Jumat", "Closing time, Monday to Friday")}
                     value={monFriEnd}
                     onChange={(e) => setMonFriEnd(e.target.value)}
                     className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
@@ -365,7 +395,7 @@ export function AdminRoomForm({
                 </div>
               ) : (
                 <span className="text-xs font-semibold text-selat-subtle">
-                  Tutup
+                  {tr("Tutup", "Closed")}
                 </span>
               )}
             </div>
@@ -379,21 +409,21 @@ export function AdminRoomForm({
                   onChange={(e) => setSatOpen(e.target.checked)}
                   className="h-4 w-4 accent-[#0C7BB8]"
                 />
-                <span>Sabtu</span>
+                <span>{tr("Sabtu", "Saturday")}</span>
               </label>
               {satOpen ? (
                 <div className="flex items-center gap-2 text-xs font-semibold">
                   <input
                     type="time"
-                    aria-label="Jam buka Sabtu"
+                    aria-label={tr("Jam buka Sabtu", "Opening time, Saturday")}
                     value={satStart}
                     onChange={(e) => setSatStart(e.target.value)}
                     className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
                   />
-                  <span>sampai</span>
+                  <span>{tr("sampai", "to")}</span>
                   <input
                     type="time"
-                    aria-label="Jam tutup Sabtu"
+                    aria-label={tr("Jam tutup Sabtu", "Closing time, Saturday")}
                     value={satEnd}
                     onChange={(e) => setSatEnd(e.target.value)}
                     className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
@@ -401,7 +431,7 @@ export function AdminRoomForm({
                 </div>
               ) : (
                 <span className="text-xs font-semibold text-selat-subtle">
-                  Tutup
+                  {tr("Tutup", "Closed")}
                 </span>
               )}
             </div>
@@ -415,21 +445,21 @@ export function AdminRoomForm({
                   onChange={(e) => setSunOpen(e.target.checked)}
                   className="h-4 w-4 accent-[#0C7BB8]"
                 />
-                <span>Minggu & libur nasional</span>
+                <span>{tr("Minggu & libur nasional", "Sunday & public holidays")}</span>
               </label>
               {sunOpen ? (
                 <div className="flex items-center gap-2 text-xs font-semibold">
                   <input
                     type="time"
-                    aria-label="Jam buka Minggu"
+                    aria-label={tr("Jam buka Minggu", "Opening time, Sunday")}
                     value={sunStart}
                     onChange={(e) => setSunStart(e.target.value)}
                     className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
                   />
-                  <span>sampai</span>
+                  <span>{tr("sampai", "to")}</span>
                   <input
                     type="time"
-                    aria-label="Jam tutup Minggu"
+                    aria-label={tr("Jam tutup Minggu", "Closing time, Sunday")}
                     value={sunEnd}
                     onChange={(e) => setSunEnd(e.target.value)}
                     className="min-h-[38px] rounded-lg border border-selat-border bg-white px-2.5"
@@ -437,7 +467,7 @@ export function AdminRoomForm({
                 </div>
               ) : (
                 <span className="text-xs font-semibold text-selat-subtle">
-                  Tutup
+                  {tr("Tutup", "Closed")}
                 </span>
               )}
             </div>
@@ -446,7 +476,7 @@ export function AdminRoomForm({
           {/* Fasilitas Chips */}
           <div>
             <p className="mb-2 text-[13px] font-semibold text-selat-navy">
-              Fasilitas ruang
+              {tr("Fasilitas ruang", "Facilities")}
             </p>
             <div className="flex flex-wrap gap-2">
               {FACILITY_OPTIONS.map((fac) => {
@@ -465,7 +495,7 @@ export function AdminRoomForm({
                     )}
                   >
                     {active && <Check className="h-3.5 w-3.5" aria-hidden />}
-                    <span>{fac}</span>
+                    <span>{facilityLabel(fac, language)}</span>
                   </button>
                 );
               })}
@@ -476,7 +506,7 @@ export function AdminRoomForm({
           <div className="space-y-3 border-t border-[#EBF3FA] pt-4">
             <div>
               <p className="mb-2 text-[13px] font-semibold text-selat-navy">
-                Siapa yang boleh masuk
+                {tr("Siapa yang boleh masuk", "Who can enter")}
               </p>
               <div className="flex flex-wrap gap-2">
                 {ROLE_OPTIONS.map((role) => {
@@ -497,7 +527,7 @@ export function AdminRoomForm({
                       )}
                     >
                       {active && <Check className="h-3.5 w-3.5" aria-hidden />}
-                      <span>{role}</span>
+                      <span>{roleLabel(role, language)}</span>
                     </button>
                   );
                 })}
@@ -510,7 +540,7 @@ export function AdminRoomForm({
                   htmlFor="room-access-method"
                   className="mb-1 block text-xs font-semibold text-selat-navy"
                 >
-                  Cara masuk
+                  {tr("Cara masuk", "How to get in")}
                 </label>
                 <input
                   id="room-access-method"
@@ -525,7 +555,7 @@ export function AdminRoomForm({
                   htmlFor="room-access-note"
                   className="mb-1 block text-xs font-semibold text-selat-navy"
                 >
-                  Catatan akses (opsional)
+                  {tr("Catatan akses (opsional)", "Access note (optional)")}
                 </label>
                 <input
                   id="room-access-note"
@@ -545,7 +575,10 @@ export function AdminRoomForm({
                 className="h-4 w-4 accent-[#0C7BB8]"
               />
               <span>
-                Tandai ruang ini sedang Tutup Sementara di Portal Mahasiswa
+                {tr(
+                  "Tandai ruang ini sedang Tutup Sementara di Portal Mahasiswa",
+                  "Mark this room as Temporarily Closed on the Student Portal"
+                )}
               </span>
             </label>
           </div>
@@ -565,7 +598,7 @@ export function AdminRoomForm({
               onClick={onCancel}
               className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-selat-border bg-white px-5 py-2.5 text-sm font-semibold text-selat-navy hover:bg-selat-input"
             >
-              Batal
+              {tr("Batal", "Cancel")}
             </button>
             <button
               type="submit"
@@ -575,10 +608,10 @@ export function AdminRoomForm({
               <Save className="h-4 w-4" aria-hidden />
               <span>
                 {isSaving
-                  ? "Menyimpan..."
+                  ? tr("Menyimpan...", "Saving...")
                   : isEditing
-                    ? "Simpan perubahan ruang"
-                    : "Simpan ruang belajar"}
+                    ? tr("Simpan perubahan ruang", "Save changes")
+                    : tr("Simpan ruang belajar", "Save study space")}
               </span>
             </button>
           </div>
@@ -588,7 +621,7 @@ export function AdminRoomForm({
         {!isEditing && (
           <aside className="selat-card space-y-3.5 rounded-2xl p-6">
             <h2 className="text-base font-bold text-selat-navy">
-              Setelah disimpan
+              {tr("Setelah disimpan", "After you save")}
             </h2>
             <ol className="space-y-3">
               <li className="flex items-start gap-3">
@@ -596,10 +629,12 @@ export function AdminRoomForm({
                   1
                 </span>
                 <p className="text-[13px] leading-relaxed font-medium text-selat-muted">
-                  Ruang baru langsung masuk ke daftar {facultyShortName} dengan
-                  indikator{" "}
+                  {tr(
+                    `Ruang baru langsung masuk ke daftar ${facultyShortName} dengan indikator `,
+                    `The new room appears in the ${facultyShortName} list right away, marked `
+                  )}
                   <strong className="font-semibold text-selat-navy">
-                    Belum terhubung CCTV
+                    {tr("Belum terhubung CCTV", "CCTV not connected yet")}
                   </strong>
                   .
                 </p>
@@ -609,8 +644,10 @@ export function AdminRoomForm({
                   2
                 </span>
                 <p className="text-[13px] leading-relaxed font-medium text-selat-muted">
-                  Buka aplikasi Selat Edge Agent di komputer kamera, tempel
-                  Kunci API Fakultas {facultyShortName}, lalu pilih ruang ini.
+                  {tr(
+                    `Buka aplikasi Selat Edge Agent di komputer kamera, tempel Kunci API Fakultas ${facultyShortName}, lalu pilih ruang ini.`,
+                    `Open the Selat Edge Agent app on the camera computer, paste the ${facultyShortName} Faculty API Key, then select this room.`
+                  )}
                 </p>
               </li>
               <li className="flex items-start gap-3">
@@ -618,8 +655,10 @@ export function AdminRoomForm({
                   3
                 </span>
                 <p className="text-[13px] leading-relaxed font-medium text-selat-muted">
-                  Begitu agen mengirim hitungan pertama, status ruang otomatis
-                  tampil aktif di Portal Mahasiswa.
+                  {tr(
+                    "Begitu agen mengirim hitungan pertama, status ruang otomatis tampil aktif di Portal Mahasiswa.",
+                    "As soon as the agent sends its first count, the room's live status shows up on the Student Portal."
+                  )}
                 </p>
               </li>
             </ol>

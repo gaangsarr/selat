@@ -18,6 +18,9 @@ import { toast } from "sonner";
 import { ConnectionBadge } from "@/components/admin/connection-badge";
 import { rotateFacultyApiKey } from "@/lib/admin-api";
 import { formatWibTime } from "@/lib/status-engine";
+import { LOCALE_TAG, type Language } from "@/lib/i18n/config";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { peopleCount, translateEngineLabel } from "@/lib/i18n/labels";
 import type {
   AdminOperatorSession,
   FacultyApiKeyCreated,
@@ -25,10 +28,10 @@ import type {
   Room,
 } from "@/lib/types";
 
-function formatShortDate(iso: string): string {
+function formatShortDate(iso: string, language: Language): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return "--";
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat(LOCALE_TAG[language], {
     timeZone: "Asia/Jakarta",
     day: "numeric",
     month: "short",
@@ -63,6 +66,7 @@ export function AdminKeysAndRoomsPanel({
   const [confirmText, setConfirmText] = useState<string>("");
   const [isRotating, setIsRotating] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+  const { language, tr } = useLanguage();
 
   const activeKey = apiKeys.find((k) => k.is_active) ?? null;
   const requiredConfirmWord = admin.faculty.short_name;
@@ -80,11 +84,16 @@ export function AdminKeysAndRoomsPanel({
       setConfirmResetOpen(false);
       setConfirmText("");
       toast.success(
-        `Kunci API ${admin.faculty.short_name} baru berhasil dibuat. Simpan sekarang sebelum ditutup.`
+        tr(
+          `Kunci API ${admin.faculty.short_name} baru berhasil dibuat. Simpan sekarang sebelum ditutup.`,
+          `New ${admin.faculty.short_name} API key created. Save it now before you close this.`
+        )
       );
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Gagal mereset kunci API fakultas."
+        err instanceof Error
+          ? err.message
+          : tr("Gagal mereset kunci API fakultas.", "Couldn't reset the faculty API key.")
       );
     } finally {
       setIsRotating(false);
@@ -95,10 +104,20 @@ export function AdminKeysAndRoomsPanel({
     try {
       await navigator.clipboard.writeText(key);
       setCopied(true);
-      toast.success("Kunci API fakultas berhasil disalin ke papan klip.");
+      toast.success(
+        tr(
+          "Kunci API fakultas berhasil disalin ke papan klip.",
+          "Faculty API key copied to clipboard."
+        )
+      );
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      toast.error("Gagal menyalin otomatis. Salin teks kunci secara manual.");
+      toast.error(
+        tr(
+          "Gagal menyalin otomatis. Salin teks kunci secara manual.",
+          "Couldn't copy automatically. Please copy the key manually."
+        )
+      );
     }
   }
 
@@ -108,15 +127,20 @@ export function AdminKeysAndRoomsPanel({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
-            Ruang & kunci API
+            {tr("Ruang & kunci API", "Rooms & API keys")}
           </h1>
           <p className="mt-1 max-w-2xl text-sm font-medium text-selat-muted">
-            Satu Kunci API Fakultas mewakili identitas{" "}
+            {tr(
+              "Satu Kunci API Fakultas mewakili identitas",
+              "A single Faculty API Key represents"
+            )}{" "}
             <strong className="font-bold text-selat-navy">
               {admin.faculty.name} ({admin.faculty.short_name})
             </strong>{" "}
-            di seluruh komputer Edge Agent CCTV. Kunci lengkap hanya ditampilkan
-            satu kali saat dibuat.
+            {tr(
+              "di seluruh komputer Edge Agent CCTV. Kunci lengkap hanya ditampilkan satu kali saat dibuat.",
+              "on every CCTV Edge Agent computer. The full key is shown only once, when it's created."
+            )}
           </p>
         </div>
 
@@ -126,14 +150,14 @@ export function AdminKeysAndRoomsPanel({
           className="selat-btn-primary inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
         >
           <Plus className="h-4 w-4" aria-hidden />
-          <span>Tambah ruang</span>
+          <span>{tr("Tambah ruang", "Add room")}</span>
         </button>
       </div>
 
       {/* Figma A-02K: One-Time Plaintext Key Reveal Card when newly generated */}
       {newlyCreatedKey && (
         <section
-          aria-label="Kunci API baru ditampilkan satu kali"
+          aria-label={tr("Kunci API baru ditampilkan satu kali", "New API key, shown once")}
           className="selat-card rounded-2xl border-2 border-[#0C7BB8] p-6 sm:p-7"
         >
           <div className="flex items-center gap-2 text-sm font-semibold text-[#146343]">
@@ -142,18 +166,21 @@ export function AdminKeysAndRoomsPanel({
               aria-hidden="true"
             />
             <span>
-              Kunci API Fakultas {newlyCreatedKey.faculty_short_name} berhasil
-              diterbitkan
+              {tr(
+                `Kunci API Fakultas ${newlyCreatedKey.faculty_short_name} berhasil diterbitkan`,
+                `${newlyCreatedKey.faculty_short_name} Faculty API key issued`
+              )}
             </span>
           </div>
 
           <h2 className="mt-2 text-xl font-bold text-selat-navy sm:text-2xl">
-            Simpan kunci API fakultas ini sekarang
+            {tr("Simpan kunci API fakultas ini sekarang", "Save this faculty API key now")}
           </h2>
           <p className="mt-1 text-sm font-medium text-selat-muted">
-            Tempel kunci ini di aplikasi Selat Edge Agent pada PC yang terhubung
-            ke kamera ruang {admin.faculty.short_name}. Edge Agent akan otomatis
-            mengenali daftar ruang fakultas Anda.
+            {tr(
+              `Tempel kunci ini di aplikasi Selat Edge Agent pada PC yang terhubung ke kamera ruang ${admin.faculty.short_name}. Edge Agent akan otomatis mengenali daftar ruang fakultas Anda.`,
+              `Paste this key into the Selat Edge Agent app on the PC connected to the ${admin.faculty.short_name} room cameras. The Edge Agent will pick up your faculty's room list automatically.`
+            )}
           </p>
 
           <div className="mt-4 flex flex-col gap-2.5 rounded-xl border border-selat-border bg-[#F7FBFE] p-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -170,12 +197,12 @@ export function AdminKeysAndRoomsPanel({
               {copied ? (
                 <>
                   <Check className="h-4 w-4" aria-hidden />
-                  <span>Tersalin</span>
+                  <span>{tr("Tersalin", "Copied")}</span>
                 </>
               ) : (
                 <>
                   <Copy className="h-4 w-4" aria-hidden />
-                  <span>Salin kunci</span>
+                  <span>{tr("Salin kunci", "Copy key")}</span>
                 </>
               )}
             </button>
@@ -184,12 +211,13 @@ export function AdminKeysAndRoomsPanel({
           {/* Amber Warning Box verbatim from Figma A-02K (#406:3552) */}
           <div className="mt-4 rounded-xl border border-[#F7DC9C] bg-[#FFF4D6] px-4 py-3.5">
             <p className="text-sm font-bold text-[#7A4E00]">
-              Kunci hanya ditampilkan sekali
+              {tr("Kunci hanya ditampilkan sekali", "This key is shown only once")}
             </p>
             <p className="mt-0.5 text-[13px] leading-relaxed font-medium text-[#7A4E00]">
-              Setelah kotak ini ditutup, kunci lengkap tidak bisa dilihat lagi
-              karena server hanya menyimpan nilai hash SHA-256. Jika hilang,
-              buat kunci baru lewat tombol Reset kunci di bawah.
+              {tr(
+                "Setelah kotak ini ditutup, kunci lengkap tidak bisa dilihat lagi karena server hanya menyimpan nilai hash SHA-256. Jika hilang, buat kunci baru lewat tombol Reset kunci di bawah.",
+                "Once you close this box, the full key can't be viewed again because the server only stores its SHA-256 hash. If you lose it, create a new one with the Reset key button below."
+              )}
             </p>
           </div>
 
@@ -199,7 +227,7 @@ export function AdminKeysAndRoomsPanel({
               onClick={onDismissCreatedKey}
               className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-selat-border bg-white px-4 py-2 text-sm font-semibold text-selat-navy hover:bg-selat-input"
             >
-              Saya sudah menyimpan kunci
+              {tr("Saya sudah menyimpan kunci", "I've saved the key")}
             </button>
           </div>
         </section>
@@ -218,15 +246,18 @@ export function AdminKeysAndRoomsPanel({
                 id="heading-kunci-fakultas"
                 className="text-base font-extrabold text-selat-navy"
               >
-                Kunci API Fakultas {admin.faculty.short_name}
+                {tr(
+                  `Kunci API Fakultas ${admin.faculty.short_name}`,
+                  `${admin.faculty.short_name} Faculty API Key`
+                )}
               </h2>
               {activeKey ? (
                 <span className="rounded-full bg-[#E3F6EE] px-2.5 py-0.5 text-xs font-bold text-[#146343]">
-                  Aktif
+                  {tr("Aktif", "Active")}
                 </span>
               ) : (
                 <span className="rounded-full bg-[#FFF4D6] px-2.5 py-0.5 text-xs font-bold text-[#7A4E00]">
-                  Belum dibuat
+                  {tr("Belum dibuat", "Not created yet")}
                 </span>
               )}
             </div>
@@ -237,19 +268,22 @@ export function AdminKeysAndRoomsPanel({
                   {activeKey.key_masked}
                 </p>
                 <p className="text-xs font-medium text-selat-muted">
-                  Dibuat {formatShortDate(activeKey.created_at)} · Terakhir
-                  dipakai Edge Agent:{" "}
+                  {tr("Dibuat", "Created")}{" "}
+                  {formatShortDate(activeKey.created_at, language)} ·{" "}
+                  {tr("Terakhir dipakai Edge Agent:", "Last used by Edge Agent:")}{" "}
                   <strong className="font-semibold text-selat-navy">
                     {activeKey.last_used_at
                       ? formatWibTime(activeKey.last_used_at)
-                      : "Belum pernah dipakai"}
+                      : tr("Belum pernah dipakai", "Never used")}
                   </strong>
                 </p>
               </>
             ) : (
               <p className="text-sm font-medium text-selat-muted">
-                Belum ada kunci API aktif untuk {admin.faculty.name}. Buat kunci
-                sekarang untuk menghubungkan Edge Agent CCTV.
+                {tr(
+                  `Belum ada kunci API aktif untuk ${admin.faculty.name}. Buat kunci sekarang untuk menghubungkan Edge Agent CCTV.`,
+                  `${admin.faculty.name} doesn't have an active API key yet. Create one now to connect the CCTV Edge Agent.`
+                )}
               </p>
             )}
           </div>
@@ -262,7 +296,7 @@ export function AdminKeysAndRoomsPanel({
                 className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[#F8C6CA] bg-[#FDECEC] px-4 py-2 text-xs font-bold text-[#B4232E] transition-colors hover:bg-[#FAD8DB]"
               >
                 <RotateCw className="h-4 w-4" aria-hidden />
-                <span>Reset kunci fakultas</span>
+                <span>{tr("Reset kunci fakultas", "Reset faculty key")}</span>
               </button>
             ) : (
               <button
@@ -273,7 +307,9 @@ export function AdminKeysAndRoomsPanel({
               >
                 <KeyRound className="h-4 w-4" aria-hidden />
                 <span>
-                  {isRotating ? "Membuat kunci..." : "Buat kunci API fakultas"}
+                  {isRotating
+                    ? tr("Membuat kunci...", "Creating key...")
+                    : tr("Buat kunci API fakultas", "Create faculty API key")}
                 </span>
               </button>
             )}
@@ -287,7 +323,10 @@ export function AdminKeysAndRoomsPanel({
           id="heading-tabel-koneksi-ruang"
           className="mb-3 text-base font-extrabold text-selat-navy"
         >
-          Daftar ruang & status pasangan kamera ({rooms.length} ruang)
+          {tr(
+            `Daftar ruang & status pasangan kamera (${rooms.length} ruang)`,
+            `Rooms & camera pairing status (${rooms.length} ${rooms.length === 1 ? "room" : "rooms"})`
+          )}
         </h2>
 
         <div className="selat-card hidden overflow-hidden rounded-2xl md:block">
@@ -295,11 +334,11 @@ export function AdminKeysAndRoomsPanel({
             <table className="w-full min-w-[740px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[#EBF3FA] bg-[#F7FBFE] text-xs font-bold text-selat-muted">
-                  <th className="px-5 py-3.5">Ruang</th>
-                  <th className="px-4 py-3.5">Kapasitas & jam hari ini</th>
-                  <th className="px-4 py-3.5">Status CCTV / Edge Agent</th>
-                  <th className="px-4 py-3.5">Kiriman terakhir</th>
-                  <th className="px-5 py-3.5 text-right">Aksi</th>
+                  <th className="px-5 py-3.5">{tr("Ruang", "Room")}</th>
+                  <th className="px-4 py-3.5">{tr("Kapasitas & jam hari ini", "Capacity & today's hours")}</th>
+                  <th className="px-4 py-3.5">{tr("Status CCTV / Edge Agent", "CCTV / Edge Agent status")}</th>
+                  <th className="px-4 py-3.5">{tr("Kiriman terakhir", "Last update")}</th>
+                  <th className="px-5 py-3.5 text-right">{tr("Aksi", "Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF2F6] text-sm">
@@ -313,10 +352,13 @@ export function AdminKeysAndRoomsPanel({
                     </td>
                     <td className="px-4 py-3.5">
                       <p className="font-semibold text-selat-navy">
-                        {rm.capacity} orang
+                        {peopleCount(rm.capacity, language)}
                       </p>
                       <p className="text-xs font-medium text-selat-muted">
-                        {rm.today_hours_label || "08.00 - 20.00"}
+                        {translateEngineLabel(
+                          rm.today_hours_label || "08.00 - 20.00",
+                          language
+                        )}
                       </p>
                     </td>
                     <td className="px-4 py-3.5">
@@ -334,12 +376,13 @@ export function AdminKeysAndRoomsPanel({
                           </span>
                           {typeof rm.last_occupancy_count === "number" && (
                             <p className="text-[11px] font-semibold text-[#0A699E]">
-                              Terdeteksi: {rm.last_occupancy_count} orang
+                              {tr("Terdeteksi:", "Detected:")}{" "}
+                              {peopleCount(rm.last_occupancy_count, language)}
                             </p>
                           )}
                         </div>
                       ) : (
-                        "Belum pernah mengirim"
+                        tr("Belum pernah mengirim", "Nothing sent yet")
                       )}
                     </td>
                     <td className="px-5 py-3.5">
@@ -355,7 +398,7 @@ export function AdminKeysAndRoomsPanel({
                                 className="h-3.5 w-3.5 text-[#146343]"
                                 aria-hidden
                               />
-                              <span>Buka ruang</span>
+                              <span>{tr("Buka ruang", "Reopen room")}</span>
                             </>
                           ) : (
                             <>
@@ -363,14 +406,14 @@ export function AdminKeysAndRoomsPanel({
                                 className="h-3.5 w-3.5 text-[#7A4E00]"
                                 aria-hidden
                               />
-                              <span>Tutup sementara</span>
+                              <span>{tr("Tutup sementara", "Close temporarily")}</span>
                             </>
                           )}
                         </button>
                         <button
                           type="button"
                           onClick={() => onEditRoom(rm)}
-                          aria-label={`Edit ${rm.name}`}
+                          aria-label={tr(`Edit ${rm.name}`, `Edit ${rm.name}`)}
                           className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-selat-border bg-white text-selat-navy hover:bg-[#EBF6FD]"
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden />
@@ -378,7 +421,7 @@ export function AdminKeysAndRoomsPanel({
                         <button
                           type="button"
                           onClick={() => onRequestDeleteRoom(rm)}
-                          aria-label={`Hapus ${rm.name}`}
+                          aria-label={tr(`Hapus ${rm.name}`, `Delete ${rm.name}`)}
                           className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-selat-muted hover:bg-[#FDECEC] hover:text-[#B4232E]"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -405,7 +448,7 @@ export function AdminKeysAndRoomsPanel({
                   </p>
                 </div>
                 <span className="shrink-0 text-xs font-bold text-selat-navy">
-                  {rm.capacity} orang
+                  {peopleCount(rm.capacity, language)}
                 </span>
               </div>
 
@@ -418,10 +461,10 @@ export function AdminKeysAndRoomsPanel({
               </div>
 
               <p className="mt-2 text-xs font-medium text-selat-muted">
-                Kiriman terakhir:{" "}
+                {tr("Kiriman terakhir:", "Last update:")}{" "}
                 {rm.last_captured_at
-                  ? `${formatWibTime(rm.last_captured_at)}${typeof rm.last_occupancy_count === "number" ? ` (${rm.last_occupancy_count} orang)` : ""}`
-                  : "Belum pernah mengirim"}
+                  ? `${formatWibTime(rm.last_captured_at)}${typeof rm.last_occupancy_count === "number" ? ` (${peopleCount(rm.last_occupancy_count, language)})` : ""}`
+                  : tr("Belum pernah mengirim", "Nothing sent yet")}
               </p>
 
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#EBF3FA] pt-3">
@@ -436,7 +479,7 @@ export function AdminKeysAndRoomsPanel({
                         className="h-3.5 w-3.5 text-[#146343]"
                         aria-hidden
                       />
-                      <span>Buka ruang</span>
+                      <span>{tr("Buka ruang", "Reopen room")}</span>
                     </>
                   ) : (
                     <>
@@ -444,14 +487,14 @@ export function AdminKeysAndRoomsPanel({
                         className="h-3.5 w-3.5 text-[#7A4E00]"
                         aria-hidden
                       />
-                      <span>Tutup sementara</span>
+                      <span>{tr("Tutup sementara", "Close temporarily")}</span>
                     </>
                   )}
                 </button>
                 <button
                   type="button"
                   onClick={() => onEditRoom(rm)}
-                  aria-label={`Edit ${rm.name}`}
+                  aria-label={tr(`Edit ${rm.name}`, `Edit ${rm.name}`)}
                   className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-selat-border bg-white text-selat-navy"
                 >
                   <Pencil className="h-4 w-4" aria-hidden />
@@ -459,7 +502,7 @@ export function AdminKeysAndRoomsPanel({
                 <button
                   type="button"
                   onClick={() => onRequestDeleteRoom(rm)}
-                  aria-label={`Hapus ${rm.name}`}
+                  aria-label={tr(`Hapus ${rm.name}`, `Delete ${rm.name}`)}
                   className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-selat-muted hover:bg-[#FDECEC] hover:text-[#B4232E]"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
@@ -473,12 +516,13 @@ export function AdminKeysAndRoomsPanel({
       {/* Guidance Note matching Figma A-03 (#406:3660) */}
       <div className="selat-card rounded-xl p-4">
         <p className="text-sm font-bold text-selat-navy">
-          Kapan perlu reset kunci?
+          {tr("Kapan perlu reset kunci?", "When should you reset the key?")}
         </p>
         <p className="mt-1 text-[13px] leading-relaxed font-medium text-selat-muted">
-          Jika kunci API fakultas hilang atau diduga bocor. Kunci lama langsung
-          tidak berlaku, sehingga Edge Agent di komputer CCTV fakultas akan
-          berhenti mengirim data sampai kunci baru ditempel.
+          {tr(
+            "Jika kunci API fakultas hilang atau diduga bocor. Kunci lama langsung tidak berlaku, sehingga Edge Agent di komputer CCTV fakultas akan berhenti mengirim data sampai kunci baru ditempel.",
+            "If the faculty API key is lost or you suspect it has leaked. The old key stops working immediately, so Edge Agents on the faculty's CCTV computers will stop sending data until the new key is pasted in."
+          )}
         </p>
       </div>
 
@@ -498,15 +542,18 @@ export function AdminKeysAndRoomsPanel({
                 <ShieldAlert className="h-5 w-5" aria-hidden />
               </div>
               <Dialog.Title className="text-xl font-bold text-selat-navy">
-                Reset kunci API {admin.faculty.short_name}?
+                {tr(
+                  `Reset kunci API ${admin.faculty.short_name}?`,
+                  `Reset the ${admin.faculty.short_name} API key?`
+                )}
               </Dialog.Title>
             </div>
 
             <Dialog.Description className="mt-3 text-sm leading-relaxed font-medium text-selat-muted">
-              Kunci lama langsung tidak berlaku. Seluruh Edge Agent di{" "}
-              {admin.faculty.name} akan berhenti mengirim data sampai kunci baru
-              ditempel, dan ruang akan tampil sebagai Tidak Ada Data Terkini
-              setelah 15 menit.
+              {tr(
+                `Kunci lama langsung tidak berlaku. Seluruh Edge Agent di ${admin.faculty.name} akan berhenti mengirim data sampai kunci baru ditempel, dan ruang akan tampil sebagai Tidak Ada Data Terkini setelah 15 menit.`,
+                `The old key stops working immediately. Every Edge Agent at ${admin.faculty.name} will stop sending data until the new key is pasted in, and rooms will show as No recent data after 15 minutes.`
+              )}
             </Dialog.Description>
 
             <div className="mt-4">
@@ -514,11 +561,11 @@ export function AdminKeysAndRoomsPanel({
                 htmlFor="confirm-reset-faculty"
                 className="mb-1.5 block text-[13px] font-semibold text-selat-navy"
               >
-                Ketik{" "}
+                {tr("Ketik", "Type")}{" "}
                 <span className="font-mono font-bold text-[#B4232E]">
                   {requiredConfirmWord}
                 </span>{" "}
-                untuk melanjutkan
+                {tr("untuk melanjutkan", "to continue")}
               </label>
               <input
                 id="confirm-reset-faculty"
@@ -536,7 +583,7 @@ export function AdminKeysAndRoomsPanel({
                   type="button"
                   className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-selat-border bg-white px-4 py-2 text-sm font-semibold text-selat-navy hover:bg-selat-input"
                 >
-                  Batal
+                  {tr("Batal", "Cancel")}
                 </button>
               </Dialog.Close>
               <button
@@ -545,7 +592,9 @@ export function AdminKeysAndRoomsPanel({
                 onClick={() => void performRotate()}
                 className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl bg-[#B4232E] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#991B25] disabled:cursor-not-allowed disabled:opacity-45"
               >
-                {isRotating ? "Mereset kunci..." : "Ya, reset & buat kunci baru"}
+                {isRotating
+                  ? tr("Mereset kunci...", "Resetting key...")
+                  : tr("Ya, reset & buat kunci baru", "Yes, reset & create a new key")}
               </button>
             </div>
           </Dialog.Content>

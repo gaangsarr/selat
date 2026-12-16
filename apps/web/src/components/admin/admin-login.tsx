@@ -19,6 +19,8 @@ import {
   signInAdminOperator,
 } from "@/lib/admin-api";
 import type { AdminOperatorSession } from "@/lib/types";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function AdminLoginScreen({
   onAuthenticated,
@@ -32,6 +34,7 @@ export function AdminLoginScreen({
   const [authFailedOpen, setAuthFailedOpen] = useState<boolean>(false);
   const [customError, setCustomError] = useState<string | null>(null);
   const [forgotOpen, setForgotOpen] = useState<boolean>(false);
+  const { tr } = useLanguage();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -88,8 +91,9 @@ export function AdminLoginScreen({
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-2.5 text-sm font-semibold text-selat-navy transition-colors hover:bg-white/70"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
-            <span>Kembali ke Portal Mahasiswa</span>
+            <span>{tr("Kembali ke Portal Mahasiswa", "Back to Student Portal")}</span>
           </Link>
+          <LanguageSwitcher />
         </div>
 
         <section
@@ -102,7 +106,7 @@ export function AdminLoginScreen({
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EBF6FD]">
                 <Image
                   src="/brand/selat-logo-mark.svg"
-                  alt="Logo SELAT"
+                  alt={tr("Logo SELAT", "SELAT logo")}
                   width={30}
                   height={18}
                   priority
@@ -113,16 +117,19 @@ export function AdminLoginScreen({
                   id="admin-login-heading"
                   className="text-xl font-extrabold tracking-tight text-selat-navy"
                 >
-                  Masuk sebagai Operator
+                  {tr("Masuk sebagai Operator", "Operator Sign In")}
                 </h1>
                 <p className="text-xs font-medium text-selat-muted">
-                  Panel Tata Kelola Ruang Belajar Fakultas
+                  {tr(
+                    "Panel Tata Kelola Ruang Belajar Fakultas",
+                    "Faculty Study Space Management Panel"
+                  )}
                 </p>
               </div>
             </div>
             <Image
               src="/brand/sely-senyum.svg"
-              alt="Maskot Sely"
+              alt={tr("Maskot Sely", "Sely the mascot")}
               width={52}
               height={57}
               priority
@@ -131,8 +138,10 @@ export function AdminLoginScreen({
           </div>
 
           <p className="mb-5 text-sm font-medium text-selat-muted">
-            Akun operator dibuat oleh admin kampus untuk masing-masing fakultas
-            atau unit pengelola ruang.
+            {tr(
+              "Akun operator dibuat oleh admin kampus untuk masing-masing fakultas atau unit pengelola ruang.",
+              "Operator accounts are created by the campus admin for each faculty or room-managing unit."
+            )}
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -141,7 +150,7 @@ export function AdminLoginScreen({
                 htmlFor="admin-email"
                 className="mb-1.5 block text-sm font-semibold text-selat-navy"
               >
-                Email operator
+                {tr("Email operator", "Operator email")}
               </label>
               <div className="relative">
                 <Mail
@@ -167,14 +176,14 @@ export function AdminLoginScreen({
                   htmlFor="admin-password"
                   className="block text-sm font-semibold text-selat-navy"
                 >
-                  Kata sandi
+                  {tr("Kata sandi", "Password")}
                 </label>
                 <button
                   type="button"
                   onClick={() => setForgotOpen(true)}
                   className="cursor-pointer text-xs font-bold text-selat-link hover:text-selat-action-hover hover:underline"
                 >
-                  Lupa kata sandi?
+                  {tr("Lupa kata sandi?", "Forgot password?")}
                 </button>
               </div>
               <div className="relative">
@@ -186,7 +195,7 @@ export function AdminLoginScreen({
                   id="admin-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
-                  placeholder="Masukkan kata sandi"
+                  placeholder={tr("Masukkan kata sandi", "Enter your password")}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="min-h-[46px] w-full rounded-xl border border-selat-border bg-selat-input pr-12 pl-10 text-base font-medium text-selat-navy placeholder:text-selat-subtle/75 focus:border-selat-action focus:bg-white"
@@ -196,8 +205,8 @@ export function AdminLoginScreen({
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={
                     showPassword
-                      ? "Sembunyikan kata sandi"
-                      : "Tampilkan kata sandi"
+                      ? tr("Sembunyikan kata sandi", "Hide password")
+                      : tr("Tampilkan kata sandi", "Show password")
                   }
                   className="absolute top-1/2 right-1.5 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-selat-subtle hover:bg-white/70 hover:text-selat-navy"
                 >
@@ -224,7 +233,11 @@ export function AdminLoginScreen({
               disabled={isSubmitting}
               className="selat-btn-primary inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <span>{isSubmitting ? "Memeriksa akun..." : "Masuk"}</span>
+              <span>
+                {isSubmitting
+                  ? tr("Memeriksa akun...", "Checking your account...")
+                  : tr("Masuk", "Sign in")}
+              </span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </form>
@@ -237,7 +250,7 @@ export function AdminLoginScreen({
               className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#EBF6FD] px-3.5 py-2 text-xs font-semibold text-[#0A699E] transition-colors hover:bg-[#DDF0FC]"
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span>Isi cepat akun demo Fasilkom UI</span>
+              <span>{tr("Isi cepat akun demo Fasilkom UI", "Quick-fill the Fasilkom UI demo account")}</span>
             </button>
           </div>
         </section>
@@ -252,18 +265,20 @@ export function AdminLoginScreen({
               <AlertCircle className="h-5 w-5" aria-hidden />
             </div>
             <Dialog.Title className="mt-4 text-xl font-bold text-selat-navy">
-              Email atau kata sandi salah
+              {tr("Email atau kata sandi salah", "Incorrect email or password")}
             </Dialog.Title>
             <Dialog.Description className="mt-2 text-sm leading-relaxed font-medium text-selat-muted">
-              Isianmu tidak dihapus. Periksa huruf besar dan kecil pada kata
-              sandi, lalu coba lagi.
+              {tr(
+                "Isianmu tidak dihapus. Periksa huruf besar dan kecil pada kata sandi, lalu coba lagi.",
+                "What you typed is still there. Check the uppercase and lowercase letters in your password, then try again."
+              )}
             </Dialog.Description>
             <Dialog.Close asChild>
               <button
                 type="button"
                 className="selat-btn-primary mt-5 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold"
               >
-                Coba lagi
+                {tr("Coba lagi", "Try again")}
               </button>
             </Dialog.Close>
           </Dialog.Content>
@@ -276,19 +291,20 @@ export function AdminLoginScreen({
           <Dialog.Overlay className="fixed inset-0 z-50 bg-selat-navy/30 backdrop-blur-[1px]" />
           <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-selat-border bg-white p-7 shadow-xl focus:outline-none">
             <Dialog.Title className="text-lg font-bold text-selat-navy">
-              Pemulihan akun operator fakultas
+              {tr("Pemulihan akun operator fakultas", "Faculty operator account recovery")}
             </Dialog.Title>
             <Dialog.Description className="mt-2 text-sm leading-relaxed font-medium text-selat-muted">
-              Demi keamanan akses kamera dan kebijakan ruang kampus, pemulihan
-              kata sandi operator dilakukan melalui tim TI kampus atau pengelola
-              utama SELAT Universitas Indonesia.
+              {tr(
+                "Demi keamanan akses kamera dan kebijakan ruang kampus, pemulihan kata sandi operator dilakukan melalui tim TI kampus atau pengelola utama SELAT Universitas Indonesia.",
+                "To keep camera access and campus room policies secure, operator passwords are recovered through the campus IT team or SELAT's lead administrator at Universitas Indonesia."
+              )}
             </Dialog.Description>
             <Dialog.Close asChild>
               <button
                 type="button"
                 className="selat-btn-primary mt-5 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold"
               >
-                Mengerti
+                {tr("Mengerti", "Got it")}
               </button>
             </Dialog.Close>
           </Dialog.Content>

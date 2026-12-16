@@ -16,6 +16,7 @@ import type {
   Room,
   RoomReport,
 } from "./types";
+import { trClient } from "@/lib/i18n/config";
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
@@ -75,7 +76,7 @@ async function resolveAdminProfileFromSupabase(
 ): Promise<AdminOperatorSession> {
   const supabase = createClient();
   if (!supabase) {
-    throw new Error("Koneksi Supabase belum dikonfigurasi.");
+    throw new Error(trClient("Koneksi Supabase belum dikonfigurasi.", "Supabase connection isn't configured yet."));
   }
 
   const { data: adminRows, error: adminErr } = await supabase
@@ -84,13 +85,13 @@ async function resolveAdminProfileFromSupabase(
     .limit(1);
 
   if (adminErr) {
-    throw new Error(`Gagal memeriksa hak akses operator: ${adminErr.message}`);
+    throw new Error(trClient(`Gagal memeriksa hak akses operator: ${adminErr.message}`, `Couldn't verify operator access: ${adminErr.message}`));
   }
 
   if (!adminRows || adminRows.length === 0) {
     await supabase.auth.signOut();
     throw new Error(
-      "Akun ini tidak terdaftar sebagai Operator Fakultas di SELAT."
+      trClient("Akun ini tidak terdaftar sebagai Operator Fakultas di SELAT.", "This account isn't registered as a Faculty Operator on SELAT.")
     );
   }
 
@@ -119,7 +120,7 @@ async function resolveAdminProfileFromSupabase(
       .eq("id", adminRow.faculty_id)
       .single();
     if (legacyQuery.error || !legacyQuery.data) {
-      throw new Error("Data unit fakultas operator tidak ditemukan.");
+      throw new Error(trClient("Data unit fakultas operator tidak ditemukan.", "Couldn't find the operator's faculty unit."));
     }
     facRow = legacyQuery.data;
   }
@@ -350,7 +351,7 @@ export async function fetchAdminDashboardData(
   const supabase = createClient();
   if (!supabase) {
     throw new Error(
-      "Server API belum aktif. Jalankan npm run dev:api di terminal Anda."
+      trClient("Server API belum aktif. Jalankan npm run dev:api di terminal Anda.", "The API server isn't running. Run npm run dev:api in your terminal.")
     );
   }
 
@@ -378,7 +379,7 @@ export async function fetchAdminDashboardData(
   ]);
 
   if (roomsQuery.error) {
-    throw new Error(`Gagal memuat ruang fakultas: ${roomsQuery.error.message}`);
+    throw new Error(trClient(`Gagal memuat ruang fakultas: ${roomsQuery.error.message}`, `Couldn't load faculty rooms: ${roomsQuery.error.message}`));
   }
 
   const facultyMap = new Map<string, Faculty>([
@@ -444,7 +445,7 @@ export async function createAdminRoom(
   const supabase = createClient();
   if (!supabase || admin.authMode !== "supabase_jwt") {
     throw new Error(
-      "Gagal menambah ruang. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql."
+      trClient("Gagal menambah ruang. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql.", "Couldn't add the room. Make sure npm run dev:api is running, or run the 003_seed_admin_auth_user.sql migration.")
     );
   }
 
@@ -473,7 +474,7 @@ export async function createAdminRoom(
     .single();
 
   if (error || !data) {
-    throw new Error(`Gagal menyimpan ruang baru: ${error?.message ?? ""}`);
+    throw new Error(trClient(`Gagal menyimpan ruang baru: ${error?.message ?? ""}`, `Couldn't save the new room: ${error?.message ?? ""}`));
   }
 
   const facultyMap = new Map<string, Faculty>([
@@ -511,7 +512,7 @@ export async function updateAdminRoom(
   const supabase = createClient();
   if (!supabase || admin.authMode !== "supabase_jwt") {
     throw new Error(
-      "Gagal memperbarui ruang. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql."
+      trClient("Gagal memperbarui ruang. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql.", "Couldn't update the room. Make sure npm run dev:api is running, or run the 003_seed_admin_auth_user.sql migration.")
     );
   }
 
@@ -526,7 +527,7 @@ export async function updateAdminRoom(
     .single();
 
   if (error || !data) {
-    throw new Error(`Gagal mengubah ruang: ${error?.message ?? ""}`);
+    throw new Error(trClient(`Gagal mengubah ruang: ${error?.message ?? ""}`, `Couldn't update the room: ${error?.message ?? ""}`));
   }
 
   const facultyMap = new Map<string, Faculty>([
@@ -559,7 +560,7 @@ export async function deleteAdminRoom(
   const supabase = createClient();
   if (!supabase || admin.authMode !== "supabase_jwt") {
     throw new Error(
-      "Gagal menghapus ruang. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql."
+      trClient("Gagal menghapus ruang. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql.", "Couldn't delete the room. Make sure npm run dev:api is running, or run the 003_seed_admin_auth_user.sql migration.")
     );
   }
 
@@ -570,7 +571,7 @@ export async function deleteAdminRoom(
     .eq("faculty_id", admin.faculty.id);
 
   if (error) {
-    throw new Error(`Gagal menghapus ruang: ${error.message}`);
+    throw new Error(trClient(`Gagal menghapus ruang: ${error.message}`, `Couldn't delete the room: ${error.message}`));
   }
 }
 
@@ -598,7 +599,7 @@ export async function rotateFacultyApiKey(
   const supabase = createClient();
   if (!supabase || admin.authMode !== "supabase_jwt") {
     throw new Error(
-      "Gagal membuat kunci API baru. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql."
+      trClient("Gagal membuat kunci API baru. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql.", "Couldn't create a new API key. Make sure npm run dev:api is running, or run the 003_seed_admin_auth_user.sql migration.")
     );
   }
 
@@ -626,7 +627,7 @@ export async function rotateFacultyApiKey(
     .single();
 
   if (error || !data) {
-    throw new Error(`Gagal menyimpan kunci API fakultas: ${error?.message ?? ""}`);
+    throw new Error(trClient(`Gagal menyimpan kunci API fakultas: ${error?.message ?? ""}`, `Couldn't save the faculty API key: ${error?.message ?? ""}`));
   }
 
   return {
@@ -673,7 +674,7 @@ export async function updateAdminReportStatus(
   const supabase = createClient();
   if (!supabase || admin.authMode !== "supabase_jwt") {
     throw new Error(
-      "Gagal memperbarui laporan. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql."
+      trClient("Gagal memperbarui laporan. Pastikan npm run dev:api berjalan atau jalankan migrasi 003_seed_admin_auth_user.sql.", "Couldn't update the report. Make sure npm run dev:api is running, or run the 003_seed_admin_auth_user.sql migration.")
     );
   }
 
@@ -691,7 +692,7 @@ export async function updateAdminReportStatus(
     .single();
 
   if (error || !data) {
-    throw new Error(`Gagal menyimpan status laporan: ${error?.message ?? ""}`);
+    throw new Error(trClient(`Gagal menyimpan status laporan: ${error?.message ?? ""}`, `Couldn't save the report status: ${error?.message ?? ""}`));
   }
 
   return {
@@ -739,7 +740,7 @@ export async function updateFacultyPrivacy(
   const supabase = createClient();
   if (!supabase || admin.authMode !== "supabase_jwt") {
     throw new Error(
-      "Pengaturan privasi membutuhkan sesi JWT Admin Supabase aktif. Jalankan migrasi 003 dan 006 di Supabase SQL Editor."
+      trClient("Pengaturan privasi membutuhkan sesi JWT Admin Supabase aktif. Jalankan migrasi 003 dan 006 di Supabase SQL Editor.", "Privacy settings need an active Supabase admin JWT session. Run migrations 003 and 006 in the Supabase SQL Editor.")
     );
   }
 
@@ -753,10 +754,10 @@ export async function updateFacultyPrivacy(
   if (error) {
     if (error.message.toLowerCase().includes("require_campus_login")) {
       throw new Error(
-        "Kolom privasi belum ada di database. Jalankan file supabase/migrations/006_multi_campus_faculty_privacy.sql di Supabase SQL Editor terlebih dahulu."
+        trClient("Kolom privasi belum ada di database. Jalankan file supabase/migrations/006_multi_campus_faculty_privacy.sql di Supabase SQL Editor terlebih dahulu.", "The privacy column doesn't exist in the database yet. Run supabase/migrations/006_multi_campus_faculty_privacy.sql in the Supabase SQL Editor first.")
       );
     }
-    throw new Error(`Gagal menyimpan pengaturan privasi: ${error.message}`);
+    throw new Error(trClient(`Gagal menyimpan pengaturan privasi: ${error.message}`, `Couldn't save privacy settings: ${error.message}`));
   }
 
   return {

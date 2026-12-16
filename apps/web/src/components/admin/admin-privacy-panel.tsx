@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { updateFacultyPrivacy } from "@/lib/admin-api";
 import { cn } from "@/lib/utils";
 import type { AdminOperatorSession, Room } from "@/lib/types";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface AdminPrivacyPanelProps {
   admin: AdminOperatorSession;
@@ -26,6 +27,7 @@ export function AdminPrivacyPanel({
   rooms,
   onPrivacyChanged,
 }: AdminPrivacyPanelProps) {
+  const { tr } = useLanguage();
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -42,14 +44,23 @@ export function AdminPrivacyPanel({
       onPrivacyChanged(result.require_campus_login);
       toast.success(
         result.require_campus_login
-          ? `Mode privat aktif: daftar ruang ${admin.faculty.short_name} kini hanya tampil untuk akun terverifikasi @${domain}.`
-          : `Mode publik aktif: daftar ruang ${admin.faculty.short_name} kembali tampil di pencarian kampus.`
+          ? tr(
+              `Mode privat aktif: daftar ruang ${admin.faculty.short_name} kini hanya tampil untuk akun terverifikasi @${domain}.`,
+              `Private mode is on: ${admin.faculty.short_name} rooms are now visible only to verified @${domain} accounts.`
+            )
+          : tr(
+              `Mode publik aktif: daftar ruang ${admin.faculty.short_name} kembali tampil di pencarian kampus.`,
+              `Public mode is on: ${admin.faculty.short_name} rooms are visible in campus search again.`
+            )
       );
     } catch (err) {
       const message =
         err instanceof Error
           ? err.message
-          : "Gagal memperbarui pengaturan privasi fakultas.";
+          : tr(
+              "Gagal memperbarui pengaturan privasi fakultas.",
+              "Couldn't update the faculty privacy setting."
+            );
       setSaveError(message);
       toast.error(message);
     } finally {
@@ -62,19 +73,21 @@ export function AdminPrivacyPanel({
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[26px]">
-            Privasi dan akses daftar ruang
+            {tr("Privasi dan akses daftar ruang", "Room list privacy & access")}
           </h1>
           <p className="mt-1 max-w-2xl text-sm font-medium text-selat-muted">
-            Atur apakah daftar ruang milik{" "}
+            {tr("Atur apakah daftar ruang milik", "Choose whether the room list for")}{" "}
             <strong className="font-bold text-selat-navy">
               {admin.faculty.name}
             </strong>{" "}
-            dapat dilihat sebelum masuk, atau dibatasi khusus sivitas dengan
-            email terverifikasi{" "}
+            {tr(
+              "dapat dilihat sebelum masuk, atau dibatasi khusus sivitas dengan email terverifikasi",
+              "is visible before signing in, or limited to campus members with a verified"
+            )}{" "}
             <span className="font-mono font-semibold text-selat-navy">
               @{domain}
             </span>
-            .
+            {tr(".", " email.")}
           </p>
         </div>
 
@@ -83,7 +96,7 @@ export function AdminPrivacyPanel({
           target="_blank"
           className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-selat-border bg-white px-4 py-2 text-xs font-semibold text-selat-link transition-colors hover:border-selat-border-strong hover:bg-[#EBF6FD]"
         >
-          <span>Lihat halaman kampus</span>
+          <span>{tr("Lihat halaman kampus", "View campus page")}</span>
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </header>
@@ -95,7 +108,9 @@ export function AdminPrivacyPanel({
         >
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <div>
-            <p className="font-bold">Pengaturan privasi belum tersimpan</p>
+            <p className="font-bold">
+              {tr("Pengaturan privasi belum tersimpan", "Privacy setting wasn't saved")}
+            </p>
             <p className="mt-0.5 text-xs leading-relaxed">{saveError}</p>
           </div>
         </div>
@@ -124,12 +139,12 @@ export function AdminPrivacyPanel({
                 )}
                 <span>
                   {isPrivate
-                    ? "Privat: wajib login kampus"
-                    : "Publik: terbuka di pencarian"}
+                    ? tr("Privat: wajib login kampus", "Private: campus sign-in required")
+                    : tr("Publik: terbuka di pencarian", "Public: visible in search")}
                 </span>
               </span>
               <span className="text-xs font-semibold text-selat-subtle">
-                {rooms.length} ruang terdaftar
+                {tr(`${rooms.length} ruang terdaftar`, `${rooms.length} ${rooms.length === 1 ? "room" : "rooms"} registered`)}
               </span>
             </div>
 
@@ -137,21 +152,27 @@ export function AdminPrivacyPanel({
               id="heading-mode-privasi"
               className="mt-3 text-lg font-extrabold text-selat-navy"
             >
-              Sembunyikan daftar ruang sebelum verifikasi email kampus
+              {tr(
+                "Sembunyikan daftar ruang sebelum verifikasi email kampus",
+                "Hide the room list until campus email is verified"
+              )}
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed font-medium text-selat-muted">
-              Saat aktif, pengunjung di halaman pencarian kampus hanya melihat
-              bahwa unit{" "}
+              {tr(
+                "Saat aktif, pengunjung di halaman pencarian kampus hanya melihat bahwa unit",
+                "When this is on, visitors to the campus search page only see that"
+              )}{" "}
               <strong className="font-bold text-selat-navy">
                 {admin.faculty.short_name}
               </strong>{" "}
-              sudah terdaftar di SELAT beserta tombol Masuk atau Daftar. Daftar
-              ruang dan jumlah okupansi baru terbuka setelah pengguna login
-              dengan akun{" "}
+              {tr(
+                "sudah terdaftar di SELAT beserta tombol Masuk atau Daftar. Daftar ruang dan jumlah okupansi baru terbuka setelah pengguna login dengan akun",
+                "is on SELAT, along with a Sign in or Sign up button. The room list and occupancy only appear after someone signs in with an"
+              )}{" "}
               <span className="font-mono font-semibold text-selat-navy">
                 @{domain}
               </span>
-              .
+              {tr(".", " account.")}
             </p>
           </div>
 
@@ -160,7 +181,10 @@ export function AdminPrivacyPanel({
               type="button"
               role="switch"
               aria-checked={isPrivate}
-              aria-label="Aktifkan wajib verifikasi email kampus untuk melihat daftar ruang"
+              aria-label={tr(
+                "Aktifkan wajib verifikasi email kampus untuk melihat daftar ruang",
+                "Require campus email verification to view the room list"
+              )}
               disabled={isSaving}
               onClick={() => void handleTogglePrivacy(!isPrivate)}
               className={cn(
@@ -178,7 +202,11 @@ export function AdminPrivacyPanel({
               />
             </button>
             <span className="min-w-[68px] text-sm font-bold text-selat-navy">
-              {isSaving ? "Menyimpan..." : isPrivate ? "Aktif" : "Nonaktif"}
+              {isSaving
+                ? tr("Menyimpan...", "Saving...")
+                : isPrivate
+                  ? tr("Aktif", "On")
+                  : tr("Nonaktif", "Off")}
             </span>
           </div>
         </div>
@@ -200,7 +228,7 @@ export function AdminPrivacyPanel({
             <div className="flex w-full items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-sm font-extrabold text-selat-navy">
                 <Globe className="h-4 w-4 text-[#146343]" aria-hidden="true" />
-                <span>Terbuka untuk publik</span>
+                <span>{tr("Terbuka untuk publik", "Open to the public")}</span>
               </span>
               {!isPrivate && (
                 <CheckCircle2
@@ -210,9 +238,10 @@ export function AdminPrivacyPanel({
               )}
             </div>
             <p className="mt-1.5 text-xs leading-relaxed font-medium text-selat-muted">
-              Siapa pun yang mencari {admin.faculty.campus_name} di SELAT dapat
-              langsung melihat daftar ruang dan status keramaian{" "}
-              {admin.faculty.short_name}.
+              {tr(
+                `Siapa pun yang mencari ${admin.faculty.campus_name} di SELAT dapat langsung melihat daftar ruang dan status keramaian ${admin.faculty.short_name}.`,
+                `Anyone who looks up ${admin.faculty.campus_name} on SELAT can see the ${admin.faculty.short_name} room list and how busy each room is.`
+              )}
             </p>
           </button>
 
@@ -231,7 +260,7 @@ export function AdminPrivacyPanel({
             <div className="flex w-full items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-sm font-extrabold text-selat-navy">
                 <Lock className="h-4 w-4 text-[#0C7BB8]" aria-hidden="true" />
-                <span>Khusus sivitas @{domain}</span>
+                <span>{tr(`Khusus sivitas @${domain}`, `@${domain} members only`)}</span>
               </span>
               {isPrivate && (
                 <CheckCircle2
@@ -241,9 +270,10 @@ export function AdminPrivacyPanel({
               )}
             </div>
             <p className="mt-1.5 text-xs leading-relaxed font-medium text-selat-muted">
-              Daftar ruang dikunci di level database (RLS). Hanya akun Supabase
-              Auth terverifikasi dengan email @{domain} dan admin unit ini yang
-              bisa membukanya.
+              {tr(
+                `Daftar ruang dikunci di level database (RLS). Hanya akun Supabase Auth terverifikasi dengan email @${domain} dan admin unit ini yang bisa membukanya.`,
+                `The room list is locked at the database level (RLS). Only verified Supabase Auth accounts with an @${domain} email and this unit's admins can open it.`
+              )}
             </p>
           </button>
         </div>
@@ -261,7 +291,10 @@ export function AdminPrivacyPanel({
               id="heading-pratinjau-pengunjung"
               className="text-base font-extrabold text-selat-navy"
             >
-              Pratinjau tampilan bagi pengunjung belum masuk
+              {tr(
+                "Pratinjau tampilan bagi pengunjung belum masuk",
+                "What signed-out visitors see"
+              )}
             </h2>
             <span className="rounded-lg bg-[#F1F8FD] px-2.5 py-1 text-[11px] font-bold text-selat-muted">
               /kampus/{campusSlug}
@@ -277,20 +310,25 @@ export function AdminPrivacyPanel({
                   </div>
                   <div>
                     <p className="text-sm font-extrabold text-selat-navy">
-                      {admin.faculty.name} terdaftar di SELAT
+                      {tr(
+                        `${admin.faculty.name} terdaftar di SELAT`,
+                        `${admin.faculty.name} is on SELAT`
+                      )}
                     </p>
                     <p className="mt-0.5 text-xs leading-relaxed font-medium text-selat-muted">
-                      Daftar ruang dan okupansi dibatasi khusus sivitas
-                      terverifikasi{" "}
+                      {tr(
+                        "Daftar ruang dan okupansi dibatasi khusus sivitas terverifikasi",
+                        "The room list and occupancy are limited to verified"
+                      )}{" "}
                       <span className="font-mono font-semibold text-selat-navy">
                         @{domain}
                       </span>
-                      .
+                      {tr(".", " members.")}
                     </p>
                   </div>
                 </div>
                 <span className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#0C7BB8] px-3.5 py-2 text-xs font-semibold text-white">
-                  Masuk / Daftar
+                  {tr("Masuk / Daftar", "Sign in / Sign up")}
                 </span>
               </div>
             ) : (
@@ -300,13 +338,19 @@ export function AdminPrivacyPanel({
                     {admin.faculty.name}
                   </p>
                   <span className="rounded-full bg-[#E3F6EE] px-2.5 py-0.5 text-xs font-bold text-[#146343]">
-                    Publik
+                    {tr("Publik", "Public")}
                   </span>
                 </div>
                 <p className="text-xs font-medium text-selat-muted">
                   {rooms.length > 0
-                    ? `${rooms.length} ruang (seperti ${rooms[0].name}) langsung terlihat oleh pengunjung tanpa perlu masuk terlebih dahulu.`
-                    : "Belum ada ruang terdaftar. Tambahkan ruang di menu Tambah ruang untuk mulai menampilkannya."}
+                    ? tr(
+                        `${rooms.length} ruang (seperti ${rooms[0].name}) langsung terlihat oleh pengunjung tanpa perlu masuk terlebih dahulu.`,
+                        `${rooms.length} ${rooms.length === 1 ? "room" : "rooms"} (such as ${rooms[0].name}) ${rooms.length === 1 ? "is" : "are"} visible to visitors without signing in.`
+                      )
+                    : tr(
+                        "Belum ada ruang terdaftar. Tambahkan ruang di menu Tambah ruang untuk mulai menampilkannya.",
+                        "No rooms registered yet. Add one from the Add room menu to start showing it."
+                      )}
                 </p>
               </div>
             )}
@@ -321,36 +365,39 @@ export function AdminPrivacyPanel({
           <div className="flex items-center gap-2 text-selat-navy">
             <ShieldCheck className="h-5 w-5 text-[#146343]" aria-hidden="true" />
             <h2 id="heading-jaminan-rls" className="text-base font-extrabold">
-              Penegakan keamanan data
+              {tr("Penegakan keamanan data", "How data is protected")}
             </h2>
           </div>
 
           <dl className="mt-4 space-y-3 text-xs leading-relaxed">
             <div className="rounded-xl bg-[#F7FBFE] p-3">
               <dt className="font-bold text-selat-navy">
-                Domain akademik yang diterima
+                {tr("Domain akademik yang diterima", "Accepted academic domains")}
               </dt>
               <dd className="mt-0.5 font-mono font-semibold text-[#0A699E]">
-                @{domain} dan *.{domain}
+                @{domain} {tr("dan", "and")} *.{domain}
               </dd>
             </div>
             <div className="rounded-xl bg-[#F7FBFE] p-3">
               <dt className="font-bold text-selat-navy">
-                Perlindungan di level database
+                {tr("Perlindungan di level database", "Database-level protection")}
               </dt>
               <dd className="mt-0.5 font-medium text-selat-muted">
-                Kebijakan Row-Level Security (RLS) memblokir query ke tabel
-                ruang dan log okupansi jika token sesi tidak cocok dengan domain
-                kampus.
+                {tr(
+                  "Kebijakan Row-Level Security (RLS) memblokir query ke tabel ruang dan log okupansi jika token sesi tidak cocok dengan domain kampus.",
+                  "Row-Level Security (RLS) policies block queries to the room and occupancy log tables when the session token doesn't match the campus domain."
+                )}
               </dd>
             </div>
             <div className="rounded-xl bg-[#F7FBFE] p-3">
               <dt className="font-bold text-selat-navy">
-                Edge Agent tetap berjalan normal
+                {tr("Edge Agent tetap berjalan normal", "Edge Agent keeps running as usual")}
               </dt>
               <dd className="mt-0.5 font-medium text-selat-muted">
-                Mengubah mode privasi tidak memutus pengiriman angka dari PC
-                kampus dan berlaku seketika tanpa restart.
+                {tr(
+                  "Mengubah mode privasi tidak memutus pengiriman angka dari PC kampus dan berlaku seketika tanpa restart.",
+                  "Changing the privacy mode doesn't interrupt counts sent from campus PCs, and it takes effect immediately without a restart."
+                )}
               </dd>
             </div>
           </dl>

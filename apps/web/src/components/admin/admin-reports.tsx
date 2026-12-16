@@ -4,11 +4,14 @@ import React, { useMemo, useState } from "react";
 import { CheckCircle2, Clock, Flag, Lock, Unlock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ReportStatus, Room, RoomReport } from "@/lib/types";
+import { LOCALE_TAG, type Language } from "@/lib/i18n/config";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { reportCategoryLabel, reportStatusLabel } from "@/lib/i18n/labels";
 
-function formatReportTimestamp(iso: string): string {
+function formatReportTimestamp(iso: string, language: Language): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return "--";
-  const datePart = new Intl.DateTimeFormat("id-ID", {
+  const datePart = new Intl.DateTimeFormat(LOCALE_TAG[language], {
     timeZone: "Asia/Jakarta",
     day: "numeric",
     month: "short",
@@ -18,10 +21,10 @@ function formatReportTimestamp(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-  })
-    .format(parsed)
-    .replace(":", ".");
-  return `${datePart} · ${timePart}`;
+  }).format(parsed);
+  const normalizedTime =
+    language === "id" ? timePart.replace(":", ".") : timePart.replace(".", ":");
+  return `${datePart} · ${normalizedTime}`;
 }
 
 export function AdminReportsPanel({
@@ -39,6 +42,7 @@ export function AdminReportsPanel({
   ) => Promise<void>;
   onToggleRoomTempClose: (room: Room) => void;
 }) {
+  const { language, tr } = useLanguage();
   const [filter, setFilter] = useState<"all" | ReportStatus>("all");
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -83,25 +87,27 @@ export function AdminReportsPanel({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
-            Laporan kondisi
+            {tr("Laporan kondisi", "Condition reports")}
           </h1>
           <p className="mt-1 max-w-2xl text-sm font-medium text-selat-muted">
-            Laporan dari mahasiswa saat kondisi ruang tidak sesuai dengan Selat.
-            Berguna untuk mengecek posisi kamera atau jadwal yang keliru.
+            {tr(
+              "Laporan dari mahasiswa saat kondisi ruang tidak sesuai dengan Selat. Berguna untuk mengecek posisi kamera atau jadwal yang keliru.",
+              "Reports from students when a room doesn't match what Selat shows. Useful for spotting a misaligned camera or a wrong schedule."
+            )}
           </p>
         </div>
 
         <div
           className="flex flex-wrap items-center gap-1.5"
           role="tablist"
-          aria-label="Filter status laporan"
+          aria-label={tr("Filter status laporan", "Filter reports by status")}
         >
           {(
             [
-              ["all", "Semua", counts.all],
-              ["baru", "Baru", counts.baru],
-              ["diproses", "Diproses", counts.diproses],
-              ["selesai", "Selesai", counts.selesai],
+              ["all", tr("Semua", "All"), counts.all],
+              ["baru", reportStatusLabel("baru", language), counts.baru],
+              ["diproses", reportStatusLabel("diproses", language), counts.diproses],
+              ["selesai", reportStatusLabel("selesai", language), counts.selesai],
             ] as const
           ).map(([key, label, count]) => {
             const active = filter === key;
@@ -137,11 +143,13 @@ export function AdminReportsPanel({
               <CheckCircle2 className="h-5 w-5" aria-hidden />
             </div>
             <p className="mt-3 text-base font-bold text-selat-navy">
-              Tidak ada laporan pada kategori ini
+              {tr("Tidak ada laporan pada kategori ini", "No reports in this category")}
             </p>
             <p className="mt-1 text-xs font-medium text-selat-muted">
-              Laporan baru yang dikirim mahasiswa dari halaman detail ruang akan
-              langsung muncul di sini.
+              {tr(
+                "Laporan baru yang dikirim mahasiswa dari halaman detail ruang akan langsung muncul di sini.",
+                "New reports that students send from a room's detail page will show up here right away."
+              )}
             </p>
           </div>
         ) : (
@@ -151,12 +159,12 @@ export function AdminReportsPanel({
             <table className="w-full min-w-[820px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[#EBF3FA] bg-[#F7FBFE] text-xs font-bold text-selat-muted">
-                  <th className="px-5 py-3.5">Waktu</th>
-                  <th className="px-4 py-3.5">Ruang</th>
-                  <th className="px-4 py-3.5">Laporan</th>
-                  <th className="px-4 py-3.5">Catatan mahasiswa</th>
-                  <th className="px-4 py-3.5">Status tiket</th>
-                  <th className="px-5 py-3.5 text-right">Tindak lanjut cepat</th>
+                  <th className="px-5 py-3.5">{tr("Waktu", "Time")}</th>
+                  <th className="px-4 py-3.5">{tr("Ruang", "Room")}</th>
+                  <th className="px-4 py-3.5">{tr("Laporan", "Report")}</th>
+                  <th className="px-4 py-3.5">{tr("Catatan mahasiswa", "Student note")}</th>
+                  <th className="px-4 py-3.5">{tr("Status tiket", "Ticket status")}</th>
+                  <th className="px-5 py-3.5 text-right">{tr("Tindak lanjut cepat", "Quick actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EDF1F5] text-[13px]">
@@ -167,7 +175,7 @@ export function AdminReportsPanel({
                   return (
                     <tr key={rep.id} className="hover:bg-[#F9FCFF]">
                       <td className="whitespace-nowrap px-5 py-4 font-medium text-selat-navy">
-                        {formatReportTimestamp(rep.created_at)}
+                        {formatReportTimestamp(rep.created_at, language)}
                       </td>
                       <td className="px-4 py-4">
                         <p className="font-bold text-selat-navy">
@@ -175,12 +183,12 @@ export function AdminReportsPanel({
                         </p>
                         {rep.reporter_email && (
                           <p className="text-[11px] font-medium text-selat-subtle">
-                            oleh {rep.reporter_email}
+                            {tr("oleh", "by")} {rep.reporter_email}
                           </p>
                         )}
                       </td>
                       <td className="px-4 py-4 font-semibold text-selat-navy">
-                        {rep.category}
+                        {reportCategoryLabel(rep.category, language)}
                       </td>
                       <td className="max-w-[280px] px-4 py-4 font-medium text-selat-muted">
                         {rep.note?.trim() ? rep.note : "--"}
@@ -204,7 +212,10 @@ export function AdminReportsPanel({
                             />
                           )}
                           <select
-                            aria-label={`Ubah status laporan ${rep.room_name}`}
+                            aria-label={tr(
+                            `Ubah status laporan ${rep.room_name}`,
+                            `Change report status for ${rep.room_name}`
+                          )}
                             disabled={isBusy}
                             value={rep.status}
                             onChange={(e) =>
@@ -222,9 +233,9 @@ export function AdminReportsPanel({
                                   : "border-[#B8E8D4] bg-[#E3F6EE] text-[#146343]"
                             )}
                           >
-                            <option value="baru">Baru</option>
-                            <option value="diproses">Diproses</option>
-                            <option value="selesai">Selesai</option>
+                            <option value="baru">{reportStatusLabel("baru", language)}</option>
+                            <option value="diproses">{reportStatusLabel("diproses", language)}</option>
+                            <option value="selesai">{reportStatusLabel("selesai", language)}</option>
                           </select>
                         </div>
                       </td>
@@ -242,7 +253,7 @@ export function AdminReportsPanel({
                                     className="h-3.5 w-3.5 text-[#146343]"
                                     aria-hidden
                                   />
-                                  <span>Buka ruang</span>
+                                  <span>{tr("Buka ruang", "Reopen room")}</span>
                                 </>
                               ) : (
                                 <>
@@ -250,7 +261,7 @@ export function AdminReportsPanel({
                                     className="h-3.5 w-3.5 text-[#7A4E00]"
                                     aria-hidden
                                   />
-                                  <span>Tutup sementara</span>
+                                  <span>{tr("Tutup sementara", "Close temporarily")}</span>
                                 </>
                               )}
                             </button>
@@ -266,7 +277,7 @@ export function AdminReportsPanel({
                               className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-xl bg-[#E3F6EE] px-3 py-1.5 text-xs font-bold text-[#146343] hover:bg-[#D0F0E2]"
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-                              <span>Tandai selesai</span>
+                              <span>{tr("Tandai selesai", "Mark as resolved")}</span>
                             </button>
                           )}
                         </div>
@@ -291,11 +302,14 @@ export function AdminReportsPanel({
                         {targetRoom?.name || rep.room_name}
                       </p>
                       <p className="text-xs font-medium text-selat-subtle">
-                        {formatReportTimestamp(rep.created_at)}
+                        {formatReportTimestamp(rep.created_at, language)}
                       </p>
                     </div>
                     <select
-                      aria-label={`Ubah status laporan ${rep.room_name}`}
+                      aria-label={tr(
+                            `Ubah status laporan ${rep.room_name}`,
+                            `Change report status for ${rep.room_name}`
+                          )}
                       disabled={isBusy}
                       value={rep.status}
                       onChange={(e) =>
@@ -313,14 +327,14 @@ export function AdminReportsPanel({
                             : "border-[#B8E8D4] bg-[#E3F6EE] text-[#146343]"
                       )}
                     >
-                      <option value="baru">Baru</option>
-                      <option value="diproses">Diproses</option>
-                      <option value="selesai">Selesai</option>
+                      <option value="baru">{reportStatusLabel("baru", language)}</option>
+                      <option value="diproses">{reportStatusLabel("diproses", language)}</option>
+                      <option value="selesai">{reportStatusLabel("selesai", language)}</option>
                     </select>
                   </div>
 
                   <p className="mt-2.5 text-xs font-bold text-selat-navy">
-                    {rep.category}
+                    {reportCategoryLabel(rep.category, language)}
                   </p>
                   {rep.note?.trim() && (
                     <p className="mt-1 text-xs leading-relaxed font-medium text-selat-muted">
@@ -341,7 +355,7 @@ export function AdminReportsPanel({
                               className="h-3.5 w-3.5 text-[#146343]"
                               aria-hidden
                             />
-                            <span>Buka ruang</span>
+                            <span>{tr("Buka ruang", "Reopen room")}</span>
                           </>
                         ) : (
                           <>
@@ -349,7 +363,7 @@ export function AdminReportsPanel({
                               className="h-3.5 w-3.5 text-[#7A4E00]"
                               aria-hidden
                             />
-                            <span>Tutup sementara</span>
+                            <span>{tr("Tutup sementara", "Close temporarily")}</span>
                           </>
                         )}
                       </button>
@@ -363,7 +377,7 @@ export function AdminReportsPanel({
                         className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl bg-[#E3F6EE] px-3 py-1.5 text-xs font-bold text-[#146343]"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-                        <span>Tandai selesai</span>
+                        <span>{tr("Tandai selesai", "Mark as resolved")}</span>
                       </button>
                     )}
                   </div>
@@ -377,8 +391,10 @@ export function AdminReportsPanel({
 
       {/* Verbatim Footer Note from Figma A-04 (#406:4151) */}
       <p className="text-xs font-medium text-selat-subtle">
-        Laporan tidak mengubah angka di Selat secara otomatis. Operator
-        memutuskan tindak lanjutnya.
+        {tr(
+          "Laporan tidak mengubah angka di Selat secara otomatis. Operator memutuskan tindak lanjutnya.",
+          "Reports don't change the numbers in Selat automatically. The operator decides what to do next."
+        )}
       </p>
     </div>
   );
