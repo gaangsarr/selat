@@ -743,19 +743,28 @@
       color: var(--navy);
     }
 
-    /* 4-Segment Occupancy Meter matching DESIGN.md Section 4.4 & Student Portal */
+    /* Continuous Occupancy Progress Bar matching Web OccupancyBar */
     .seg-meter {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 5px;
+      height: 8px;
+      width: 100%;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #E8F1F8;
       margin: 8px 0 7px;
     }
 
+    .seg-meter.is-inactive {
+      border: 1px dashed #CBD5E1;
+      background: #F1F5F9;
+    }
+
     .seg-bar {
-      height: 6px;
+      display: block;
+      height: 100%;
+      width: 0%;
       border-radius: 999px;
-      background: #DCEAF5;
-      transition: background 0.2s ease;
+      background: #159FEA;
+      transition: width 0.3s ease-out, background-color 0.2s ease;
     }
 
     /* Dense Operational Table Mode */
@@ -1219,6 +1228,69 @@
       border-bottom: none;
     }
 
+    /* Language Switcher Pill (matching Web LanguageSwitcher) */
+    .lang-switcher-row {
+      margin-top: 12px;
+      padding: 6px 8px 6px 12px;
+      border-radius: 12px;
+      background: #F6FBFF;
+      border: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .lang-switcher-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .lang-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-surface);
+    }
+
+    .lang-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      min-width: 44px;
+      padding: 0 10px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .lang-btn::before {
+      content: "";
+      position: absolute;
+      inset: -4px 0;
+    }
+
+    .lang-btn:hover {
+      color: var(--navy);
+    }
+
+    .lang-btn.active {
+      background: var(--bg-sky);
+      color: var(--action-text);
+    }
+
     /* Responsive Collapse (< 960px) */
     @media (max-width: 960px) {
       .app-shell {
@@ -1284,7 +1356,43 @@
           </div>
         </div>
 
-        <div id="sidebarProfileCard" class="sidebar-profile-card disconnected" aria-label="Profil fakultas dan universitas terhubung">
+        <div class="lang-switcher-row">
+          <span class="lang-switcher-label" data-i18n="sidebar.language">Bahasa</span>
+          <div
+            id="langSwitcher"
+            class="lang-switcher"
+            role="group"
+            aria-label="Pilih bahasa"
+            data-i18n-aria="sidebar.chooseLangAria"
+          >
+            <button
+              type="button"
+              id="langBtnId"
+              class="lang-btn active"
+              lang="id"
+              aria-pressed="true"
+              aria-label="Bahasa Indonesia"
+              title="Bahasa Indonesia"
+              onclick="setLanguage('id')"
+            >
+              ID
+            </button>
+            <button
+              type="button"
+              id="langBtnEn"
+              class="lang-btn"
+              lang="en"
+              aria-pressed="false"
+              aria-label="English"
+              title="English"
+              onclick="setLanguage('en')"
+            >
+              EN
+            </button>
+          </div>
+        </div>
+
+        <div id="sidebarProfileCard" class="sidebar-profile-card disconnected" aria-label="Profil fakultas dan universitas terhubung" data-i18n-aria="sidebar.profileAria">
           <div class="profile-status-row">
             <span class="dot" style="background:currentColor;"></span>
             <span id="sidebarProfileStatus">Belum Terhubung</span>
@@ -1293,12 +1401,12 @@
           <div id="sidebarProfileCampus" class="profile-campus">Masukkan Kunci API Fakultas terlebih dahulu</div>
         </div>
 
-        <p class="side-nav-label">MENU OPERATOR PC</p>
-        <nav class="side-nav" aria-label="Menu konsol kamera">
+        <p class="side-nav-label" data-i18n="sidebar.navLabel">MENU OPERATOR PC</p>
+        <nav class="side-nav" aria-label="Menu konsol kamera" data-i18n-aria="sidebar.navAria">
           <button type="button" id="navBtnApi" class="nav-item active" onclick="switchMainView('api')">
             <span class="nav-item-left">
               <svg class="ic ic-sm nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>
-              <span>Kunci API Fakultas</span>
+              <span data-i18n="sidebar.navApi">Kunci API Fakultas</span>
             </span>
             <span id="navApiBadge" class="nav-badge pill-amber">Wajib</span>
           </button>
@@ -1306,7 +1414,7 @@
           <button type="button" id="navBtnMonitor" class="nav-item" onclick="switchMainView('monitor')">
             <span class="nav-item-left">
               <svg class="ic ic-sm nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="m10 8 4 2.5-4 2.5z"/></svg>
-              <span>Pemantauan Kamera</span>
+              <span data-i18n="sidebar.navMonitor">Pemantauan Kamera</span>
             </span>
             <span id="streamCountBadge" class="nav-badge pill-blue tabular">0</span>
           </button>
@@ -1314,9 +1422,9 @@
           <button type="button" id="navBtnPair" class="nav-item" onclick="openNewStreamWizard()">
             <span class="nav-item-left">
               <svg class="ic ic-sm nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
-              <span>Pasang Kamera</span>
+              <span data-i18n="sidebar.navPair">Pasang Kamera</span>
             </span>
-            <span id="navPairBadge" class="nav-badge pill-amber hidden">Edit</span>
+            <span id="navPairBadge" class="nav-badge pill-amber hidden" data-i18n="sidebar.editBadge">Edit</span>
           </button>
         </nav>
       </div>
@@ -1330,14 +1438,14 @@
             </span>
             <span id="instanceHostLabel" style="font-size:11px;font-family:var(--font-mono);color:var(--muted);"></span>
           </div>
-          <div style="font-size:11.5px;font-weight:700;color:var(--green-fg);margin-bottom:8px;">
+          <div style="font-size:11.5px;font-weight:700;color:var(--green-fg);margin-bottom:8px;" data-i18n="sidebar.zeroDisk">
             0 file gambar disimpan di disk
           </div>
           <button type="button" id="globalPauseBtn" class="btn btn-outline btn-sm" style="width:100%;" onclick="toggleGlobalPause()">
             Jeda Semua Kamera
           </button>
         </div>
-        <p class="tray-note">
+        <p class="tray-note" data-i18n="sidebar.trayNote">
           Setelah kamera berjalan, Anda dapat menutup jendela ini (X).
         </p>
       </div>
@@ -1348,16 +1456,17 @@
       <!-- =================================================================== -->
       <!-- VIEW 1: KUNCI API FAKULTAS (First Onboarding Step)                  -->
       <!-- =================================================================== -->
-      <section id="viewApi" aria-label="Pengaturan Kunci API Fakultas">
+      <section id="viewApi" aria-label="Pengaturan Kunci API Fakultas" data-i18n-aria="api.sectionAria">
         <div class="hero-banner">
           <div>
-            <h1 class="page-title">Kunci API & Identitas Fakultas</h1>
+            <h1 class="page-title" data-i18n="api.title">Kunci API & Identitas Fakultas</h1>
           </div>
           <img
             id="selyApiMascot"
             class="hero-mascot"
             src="/brand/sely-lambai.svg"
             alt="Maskot Sely menyapa operator di halaman Kunci API Fakultas"
+            data-i18n-alt="api.mascotAlt"
           />
         </div>
 
@@ -1365,15 +1474,15 @@
         <div id="activeFacultyCard" class="card hidden" style="margin-bottom:18px;background:#F3FAFF;border-color:#9BD4F6;">
           <div class="row" style="justify-content:space-between;align-items:flex-start;">
             <div>
-              <span class="pill pill-green">Kunci Fakultas Terhubung</span>
+              <span class="pill pill-green" data-i18n="api.connectedPill">Kunci Fakultas Terhubung</span>
               <h2 id="apiActiveFacultyTitle" style="font-size:20px;font-weight:800;margin:8px 0 2px;">-</h2>
               <p id="apiActiveKeyMasked" style="font-size:12.5px;font-family:var(--font-mono);color:var(--muted);margin:0;">-</p>
             </div>
             <div class="row">
-              <button type="button" class="btn btn-outline" onclick="switchMainView('monitor')">
+              <button type="button" class="btn btn-outline" onclick="switchMainView('monitor')" data-i18n="api.viewMonitoring">
                 Lihat Pemantauan
               </button>
-              <button type="button" class="btn btn-primary" onclick="openNewStreamWizard()">
+              <button type="button" class="btn btn-primary" onclick="openNewStreamWizard()" data-i18n="api.pairCameraBtn">
                 + Pasang Kamera
               </button>
             </div>
@@ -1381,19 +1490,19 @@
 
           <div class="kpi-grid" style="margin-top:16px;margin-bottom:0;">
             <div class="kpi-tile">
-              <div class="k">Total Ruang Fakultas</div>
+              <div class="k" data-i18n="api.kpiTotalRooms">Total Ruang Fakultas</div>
               <div class="v" id="apiStatTotalRooms">0</div>
             </div>
             <div class="kpi-tile">
-              <div class="k">Belum Terhubung CCTV</div>
+              <div class="k" data-i18n="api.kpiUnpaired">Belum Terhubung CCTV</div>
               <div class="v" id="apiStatUnpaired" style="color:var(--amber-fg);">0</div>
             </div>
             <div class="kpi-tile">
-              <div class="k">Terhubung / Tidur Terjadwal</div>
+              <div class="k" data-i18n="api.kpiHealthy">Terhubung / Tidur Terjadwal</div>
               <div class="v" id="apiStatHealthy" style="color:var(--green-fg);">0</div>
             </div>
             <div class="kpi-tile">
-              <div class="k">Saluran di Komputer Ini</div>
+              <div class="k" data-i18n="api.kpiLocalStreams">Saluran di Komputer Ini</div>
               <div class="v" id="apiStatLocalStreams">0</div>
             </div>
           </div>
@@ -1401,12 +1510,12 @@
 
         <!-- Paste / Update Faculty API Key Card -->
         <div class="card">
-          <h2 style="font-size:16px;font-weight:800;margin:0 0 4px;">Verifikasi atau Ganti Kunci API Fakultas</h2>
-          <p style="font-size:13px;color:var(--muted);margin:0 0 14px;">
+          <h2 style="font-size:16px;font-weight:800;margin:0 0 4px;" data-i18n="api.cardTitle">Verifikasi atau Ganti Kunci API Fakultas</h2>
+          <p style="font-size:13px;color:var(--muted);margin:0 0 14px;" data-i18n-html="api.cardDesc">
             Salin kunci berawalan <code style="font-family:var(--font-mono);">selat_fk_...</code> dari halaman <strong>/admin</strong> SELAT Web lalu klik Verifikasi Kunci.
           </p>
 
-          <label class="field-label" for="apiKeyInput">Kunci API Fakultas</label>
+          <label class="field-label" for="apiKeyInput" data-i18n="api.inputLabel">Kunci API Fakultas</label>
           <div class="row">
             <div style="position:relative;flex:1;min-width:240px;">
               <input
@@ -1437,7 +1546,7 @@
                 </svg>
               </button>
             </div>
-            <button type="button" id="verifyKeyBtn" class="btn btn-primary" onclick="verifyFacultyKey()">
+            <button type="button" id="verifyKeyBtn" class="btn btn-primary" onclick="verifyFacultyKey()" data-i18n="api.verifyBtn">
               Verifikasi & Simpan Kunci
             </button>
           </div>
@@ -1449,43 +1558,44 @@
       <!-- =================================================================== -->
       <!-- VIEW 2: PEMANTAUAN KAMERA (Grid Ringkas + Sely Greeting Banner)     -->
       <!-- =================================================================== -->
-      <section id="viewMonitor" class="hidden" aria-label="Pemantauan seluruh saluran kamera">
+      <section id="viewMonitor" class="hidden" aria-label="Pemantauan seluruh saluran kamera" data-i18n-aria="monitor.sectionAria">
         <div class="hero-banner" style="padding:16px 26px;">
           <div>
             <p class="hero-kicker" id="monHeroKicker">
               <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
-              <span>Konsol Kamera Lokal</span>
+              <span data-i18n="monitor.kickerDefault">Konsol Kamera Lokal</span>
             </p>
-            <h1 class="page-title" id="monHeroGreeting">Pemantauan Kamera</h1>
+            <h1 class="page-title" id="monHeroGreeting" data-i18n="monitor.titleDefault">Pemantauan Kamera</h1>
           </div>
           <img
             id="selyMonitorMascot"
             class="hero-mascot"
             src="/brand/sely-senyum.svg"
             alt="Maskot Sely menemani pemantauan kamera"
+            data-i18n-alt="monitor.mascotAlt"
           />
         </div>
 
-        <div id="monNoKeyCallout" class="alert-box alert-amber hidden" style="margin-bottom:16px;">
+        <div id="monNoKeyCallout" class="alert-box alert-amber hidden" style="margin-bottom:16px;" data-i18n-html="monitor.noKeyCallout">
           Kunci API Fakultas belum dipasang. Buka menu <strong>1. Kunci API Fakultas</strong> di sidebar kiri terlebih dahulu.
         </div>
 
         <!-- 4 KPI Tiles -->
         <div class="kpi-grid">
           <div class="kpi-tile">
-            <div class="k">Saluran Berjalan</div>
+            <div class="k" data-i18n="monitor.kpiRunning">Saluran Berjalan</div>
             <div class="v" id="kpiRunning" style="color:var(--green-fg);">0</div>
           </div>
           <div class="kpi-tile">
-            <div class="k">Tidur Terjadwal</div>
+            <div class="k" data-i18n="monitor.kpiSleeping">Tidur Terjadwal</div>
             <div class="v" id="kpiSleeping" style="color:var(--blue-fg);">0</div>
           </div>
           <div class="kpi-tile">
-            <div class="k">Perlu Perhatian / Gagal</div>
+            <div class="k" data-i18n="monitor.kpiErrors">Perlu Perhatian / Gagal</div>
             <div class="v" id="kpiErrors">0</div>
           </div>
           <div class="kpi-tile">
-            <div class="k">Frame Dihapus dari RAM</div>
+            <div class="k" data-i18n="monitor.kpiWiped">Frame Dihapus dari RAM</div>
             <div class="v" id="kpiWiped">0</div>
           </div>
         </div>
@@ -1499,12 +1609,14 @@
               class="input"
               style="min-height:38px;padding:7px 12px;"
               placeholder="Cari nama ruang, gedung, atau label kamera..."
+              data-i18n-placeholder="monitor.searchPlaceholder"
               aria-label="Cari saluran kamera"
+              data-i18n-aria="monitor.searchAria"
               oninput="onMonitorFilterChanged()"
             />
           </div>
 
-          <div class="chip-group" role="group" aria-label="Filter status kamera">
+          <div class="chip-group" role="group" aria-label="Filter status kamera" data-i18n-aria="monitor.filterAria">
             <button type="button" id="flt-all" class="filter-chip active" onclick="setMonitorStatusFilter('all')">Semua (0)</button>
             <button type="button" id="flt-berjalan" class="filter-chip" onclick="setMonitorStatusFilter('berjalan')">Berjalan (0)</button>
             <button type="button" id="flt-tidur" class="filter-chip" onclick="setMonitorStatusFilter('tidur_terjadwal')">Tidur (0)</button>
@@ -1515,11 +1627,11 @@
           <div class="row" style="gap:8px;">
             <button type="button" id="triggerAllBtn" class="btn btn-outline btn-sm" style="min-height:38px;" onclick="triggerAllStreamsNow()">
               <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg>
-              <span>Kirim Semua Sekarang</span>
+              <span id="triggerAllBtnLabel" data-i18n="monitor.triggerAll">Kirim Semua Sekarang</span>
             </button>
             <button type="button" class="btn btn-primary btn-sm" style="min-height:38px;" onclick="openNewStreamWizard()">
               <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-              <span>Pasang Kamera Baru</span>
+              <span data-i18n="monitor.pairNew">Pasang Kamera Baru</span>
             </button>
           </div>
         </div>
@@ -1531,13 +1643,13 @@
       <!-- =================================================================== -->
       <!-- VIEW 3: PASANG KAMERA (3-Step Progressive Disclosure Flow)          -->
       <!-- =================================================================== -->
-      <section id="viewPair" class="hidden" aria-label="Pasang atau edit pasangan kamera">
+      <section id="viewPair" class="hidden" aria-label="Pasang atau edit pasangan kamera" data-i18n-aria="pair.sectionAria">
         <div class="hero-banner">
           <div>
             <h1 class="page-title" id="pairPageTitle">Pasang Kamera</h1>
           </div>
           <div class="row" style="gap:12px;align-items:center;">
-            <button type="button" id="cancelEditBtn" class="btn btn-outline hidden" onclick="cancelEditMode()">
+            <button type="button" id="cancelEditBtn" class="btn btn-outline hidden" onclick="cancelEditMode()" data-i18n="pair.cancelEdit">
               Batal Edit
             </button>
             <img
@@ -1545,16 +1657,17 @@
               class="hero-mascot"
               src="/brand/sely-terbang.svg"
               alt="Maskot Sely memandu pemasangan kamera"
+              data-i18n-alt="pair.mascotAlt"
             />
           </div>
         </div>
 
         <div id="pairNoKeyBanner" class="card hidden" style="margin-bottom:16px;background:var(--amber-bg);border-color:var(--amber-border);">
           <div class="row" style="justify-content:space-between;">
-            <div style="font-size:13.5px;font-weight:700;color:var(--amber-fg);">
+            <div style="font-size:13.5px;font-weight:700;color:var(--amber-fg);" data-i18n="pair.noKeyText">
               Verifikasi Kunci API Fakultas terlebih dahulu pada Menu 1 sebelum memasangkan kamera.
             </div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="switchMainView('api')">
+            <button type="button" class="btn btn-primary btn-sm" onclick="switchMainView('api')" data-i18n="pair.noKeyBtn">
               Buka Menu 1: Kunci API
             </button>
           </div>
@@ -1563,18 +1676,18 @@
         <div id="editModeBanner" class="alert-box alert-amber hidden" style="margin-top:0;margin-bottom:16px;"></div>
 
         <!-- 3-STEP LINEAR WIZARD STEPPER (1 Decision Per Screen) -->
-        <div id="pairStepper" class="wizard-stepper" role="tablist" aria-label="Tahapan pasang kamera">
+        <div id="pairStepper" class="wizard-stepper" role="tablist" aria-label="Tahapan pasang kamera" data-i18n-aria="pair.stepperAria">
           <button type="button" id="stepBtn1" class="wizard-step-btn active" onclick="goToPairStep(1)">
             <span class="wizard-step-num">1</span>
-            <span>Pilih Ruangan</span>
+            <span data-i18n="pair.step1">Pilih Ruangan</span>
           </button>
           <button type="button" id="stepBtn2" class="wizard-step-btn" onclick="goToPairStep(2)">
             <span class="wizard-step-num">2</span>
-            <span>Pilih Kamera</span>
+            <span data-i18n="pair.step2">Pilih Kamera</span>
           </button>
           <button type="button" id="stepBtn3" class="wizard-step-btn" onclick="goToPairStep(3)">
             <span class="wizard-step-num">3</span>
-            <span>Cek Foto &amp; Aktifkan</span>
+            <span data-i18n="pair.step3">Cek Foto &amp; Aktifkan</span>
           </button>
         </div>
 
@@ -1583,17 +1696,17 @@
           <div class="card">
             <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:10px;">
               <div>
-                <h2 style="font-size:17px;font-weight:800;margin:0;color:var(--navy);">Ruangan mana yang mau dipantau?</h2>
-                <p style="margin:3px 0 0;font-size:13px;font-weight:500;color:var(--muted);">
+                <h2 style="font-size:17px;font-weight:800;margin:0;color:var(--navy);" data-i18n="pair.s1Title">Ruangan mana yang mau dipantau?</h2>
+                <p style="margin:3px 0 0;font-size:13px;font-weight:500;color:var(--muted);" data-i18n="pair.s1Sub">
                   Pilih satu ruangan terdaftar dari fakultas Anda untuk dihubungkan ke kamera.
                 </p>
               </div>
-              <button type="button" id="refreshRoomsBtn" class="btn btn-outline btn-sm" onclick="refreshRoomsList(true)" title="Muat ulang daftar ruang dari server">
+              <button type="button" id="refreshRoomsBtn" class="btn btn-outline btn-sm" onclick="refreshRoomsList(true)" title="Muat ulang daftar ruang dari server" data-i18n-title="pair.refreshRoomsTitle">
                 <svg id="refreshRoomsIcon" class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
                   <path d="M21 3v6h-6"/>
                 </svg>
-                <span>Segarkan Daftar</span>
+                <span data-i18n="pair.refreshRoomsBtn">Segarkan Daftar</span>
               </button>
             </div>
 
@@ -1604,7 +1717,9 @@
                 class="input"
                 style="flex:1;min-width:220px;max-width:380px;min-height:40px;padding:8px 12px;"
                 placeholder="Cari nama ruang atau gedung/lantai..."
+                data-i18n-placeholder="pair.roomSearchPlaceholder"
                 aria-label="Cari ruangan fakultas"
+                data-i18n-aria="pair.roomSearchAria"
                 oninput="renderRoomsPicker()"
               />
               <div class="chip-group">
@@ -1614,7 +1729,7 @@
               </div>
             </div>
 
-            <div id="roomsChoiceList" class="scroll-grid-rooms" role="listbox" aria-label="Daftar ruangan fakultas"></div>
+            <div id="roomsChoiceList" class="scroll-grid-rooms" role="listbox" aria-label="Daftar ruangan fakultas" data-i18n-aria="pair.roomsListAria"></div>
           </div>
 
           <div class="pair-sticky-bar">
@@ -1624,7 +1739,7 @@
               </div>
             </div>
             <div class="row">
-              <button type="button" class="btn btn-primary" onclick="goToPairStep(2)">
+              <button type="button" class="btn btn-primary" onclick="goToPairStep(2)" data-i18n="pair.nextToCam">
                 Lanjut: Pilih Kamera
               </button>
             </div>
@@ -1634,8 +1749,8 @@
         <!-- STEP 2: FOKUS PILIH SUMBER KAMERA (PROGRESSIVE DISCLOSURE) -->
         <div id="pairStep2" class="hidden">
           <div class="pair-context-bar">
-            <span>Ruangan dipilih: <strong id="step2RoomContext" style="color:var(--action-text);">-</strong></span>
-            <button type="button" class="btn btn-outline btn-sm" style="min-height:34px;padding:4px 12px;" onclick="goToPairStep(1)">
+            <span><span data-i18n="pair.selectedRoomPrefix">Ruangan dipilih:</span> <strong id="step2RoomContext" style="color:var(--action-text);">-</strong></span>
+            <button type="button" class="btn btn-outline btn-sm" style="min-height:34px;padding:4px 12px;" onclick="goToPairStep(1)" data-i18n="pair.changeRoomBtn">
               Ganti Ruangan
             </button>
           </div>
@@ -1643,8 +1758,8 @@
           <div class="card">
             <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:10px;">
               <div>
-                <h2 style="font-size:17px;font-weight:800;margin:0;color:var(--navy);">Kamera mana yang mengarah ke ruang ini?</h2>
-                <p style="margin:3px 0 0;font-size:13px;font-weight:500;color:var(--muted);">
+                <h2 style="font-size:17px;font-weight:800;margin:0;color:var(--navy);" data-i18n="pair.s2Title">Kamera mana yang mengarah ke ruang ini?</h2>
+                <p style="margin:3px 0 0;font-size:13px;font-weight:500;color:var(--muted);" data-i18n="pair.s2Sub">
                   Pilih kamera yang terdeteksi otomatis di komputer atau jaringan Wi-Fi lokal Anda.
                 </p>
               </div>
@@ -1653,7 +1768,7 @@
                   <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
                   <path d="M21 3v6h-6"/>
                 </svg>
-                <span id="rescanBtnLabel">Pindai Ulang Kamera</span>
+                <span id="rescanBtnLabel" data-i18n="pair.rescanBtn">Pindai Ulang Kamera</span>
               </button>
             </div>
 
@@ -1665,22 +1780,24 @@
                 class="input"
                 style="max-width:380px;min-height:40px;padding:8px 12px;"
                 placeholder="Cari kamera (Webcam, OBS, USB, Tapo, IP)..."
+                data-i18n-placeholder="pair.camSearchPlaceholder"
                 aria-label="Filter daftar kamera terdeteksi"
+                data-i18n-aria="pair.camSearchAria"
                 oninput="renderDiscoveredCameras(currentAutoCamIdx)"
               />
               <div id="discoveredCamerasList" class="scroll-list-cams"></div>
 
               <div id="autoNetCredsBox" class="hidden" style="margin-top:12px;background:var(--bg-input);padding:14px;border-radius:12px;border:1px solid #DCEEFB;">
-                <p style="margin:0 0 8px;font-size:12.5px;font-weight:700;color:var(--navy);">
+                <p style="margin:0 0 8px;font-size:12.5px;font-weight:700;color:var(--navy);" data-i18n="pair.wifiCredsTitle">
                   Akun Kamera CCTV Wi-Fi (isi jika kamera memakai username &amp; password)
                 </p>
                 <div class="grid-2">
                   <div>
-                    <label class="field-label" for="autoCamUser">Username</label>
-                    <input id="autoCamUser" type="text" class="input" placeholder="username_kamera" oninput="rebuildAutoNetUrl()" />
+                    <label class="field-label" for="autoCamUser" data-i18n="pair.username">Username</label>
+                    <input id="autoCamUser" type="text" class="input" placeholder="username_kamera" data-i18n-placeholder="pair.userPlaceholder" oninput="rebuildAutoNetUrl()" />
                   </div>
                   <div>
-                    <label class="field-label" for="autoCamPass">Password</label>
+                    <label class="field-label" for="autoCamPass" data-i18n="pair.password">Password</label>
                     <input id="autoCamPass" type="password" class="input" placeholder="••••••••" oninput="rebuildAutoNetUrl()" />
                   </div>
                 </div>
@@ -1696,16 +1813,16 @@
               aria-controls="camAdvancedBox"
               onclick="toggleAdvancedCameraOptions()"
             >
-              <span>Kamera CCTV tidak muncul di daftar? Hubungkan lewat IP atau URL Manual</span>
+              <span data-i18n="pair.advancedToggle">Kamera CCTV tidak muncul di daftar? Hubungkan lewat IP atau URL Manual</span>
               <span id="camAdvancedChevron" style="font-size:12px;font-weight:800;">Buka</span>
             </button>
 
             <div id="camAdvancedBox" class="cam-advanced-box hidden">
               <div class="segmented" style="margin-bottom:14px;max-width:440px;display:flex;">
-                <button type="button" id="camTabPreset" class="seg-btn active" style="flex:1;" onclick="setCamTab('preset')">
+                <button type="button" id="camTabPreset" class="seg-btn active" style="flex:1;" onclick="setCamTab('preset')" data-i18n="pair.tabPreset">
                   Merek CCTV (IP &amp; Channel)
                 </button>
-                <button type="button" id="camTabManual" class="seg-btn" style="flex:1;" onclick="setCamTab('manual')">
+                <button type="button" id="camTabManual" class="seg-btn" style="flex:1;" onclick="setCamTab('manual')" data-i18n="pair.tabManual">
                   Alamat RTSP / Manual
                 </button>
               </div>
@@ -1714,23 +1831,23 @@
               <div id="camPanePreset">
                 <div class="grid-2">
                   <div style="grid-column: 1 / -1;">
-                    <label class="field-label" for="presetBrandSelect">Jenis / Merek CCTV atau NVR</label>
+                    <label class="field-label" for="presetBrandSelect" data-i18n="pair.presetBrand">Jenis / Merek CCTV atau NVR</label>
                     <select id="presetBrandSelect" class="select" onchange="updatePresetUrl()"></select>
                   </div>
                   <div>
-                    <label class="field-label" for="presetIpInput">Alamat IP Kamera / NVR</label>
+                    <label class="field-label" for="presetIpInput" data-i18n="pair.presetIp">Alamat IP Kamera / NVR</label>
                     <input id="presetIpInput" type="text" class="input mono" placeholder="192.168.1.42" oninput="updatePresetUrl()" />
                   </div>
                   <div>
-                    <label class="field-label" for="presetChannelInput">Channel NVR (1-64)</label>
+                    <label class="field-label" for="presetChannelInput" data-i18n="pair.presetChannel">Channel NVR (1-64)</label>
                     <input id="presetChannelInput" type="number" min="1" max="64" value="1" class="input" oninput="updatePresetUrl()" />
                   </div>
                   <div>
-                    <label class="field-label" for="presetUserInput">Username Kamera</label>
+                    <label class="field-label" for="presetUserInput" data-i18n="pair.presetUser">Username Kamera</label>
                     <input id="presetUserInput" type="text" class="input" placeholder="tapo_cam" oninput="updatePresetUrl()" />
                   </div>
                   <div>
-                    <label class="field-label" for="presetPassInput">Password Kamera</label>
+                    <label class="field-label" for="presetPassInput" data-i18n="pair.presetPass">Password Kamera</label>
                     <input id="presetPassInput" type="password" class="input" placeholder="••••••••" oninput="updatePresetUrl()" />
                   </div>
                 </div>
@@ -1739,17 +1856,18 @@
 
               <!-- SUBTAB C: MANUAL URL / INDEX -->
               <div id="camPaneManual" class="hidden">
-                <label class="field-label" for="manualSourceInput">Alamat Stream (RTSP / HTTP) atau Nomor Kamera</label>
+                <label class="field-label" for="manualSourceInput" data-i18n="pair.manualSource">Alamat Stream (RTSP / HTTP) atau Nomor Kamera</label>
                 <input
                   id="manualSourceInput"
                   type="text"
                   class="input mono"
                   placeholder="rtsp://user:pass@192.168.1.42:554/stream2  atau  0"
+                  data-i18n-placeholder="pair.manualSourcePlaceholder"
                   oninput="syncManualSelection()"
                 />
                 <div style="margin-top:10px;">
-                  <label class="field-label" for="manualLabelInput">Nama label kamera</label>
-                  <input id="manualLabelInput" type="text" class="input" placeholder="Contoh: CCTV Sudut Belakang" oninput="syncManualSelection()" />
+                  <label class="field-label" for="manualLabelInput" data-i18n="pair.manualLabel">Nama label kamera</label>
+                  <input id="manualLabelInput" type="text" class="input" placeholder="Contoh: CCTV Sudut Belakang" data-i18n-placeholder="pair.manualLabelPlaceholder" oninput="syncManualSelection()" />
                 </div>
               </div>
             </div>
@@ -1762,10 +1880,10 @@
               </div>
             </div>
             <div class="row">
-              <button type="button" class="btn btn-outline" onclick="goToPairStep(1)">
+              <button type="button" class="btn btn-outline" onclick="goToPairStep(1)" data-i18n="pair.backToRoom">
                 Kembali: Ganti Ruangan
               </button>
-              <button type="button" class="btn btn-primary" onclick="goToPairStep(3)">
+              <button type="button" class="btn btn-primary" onclick="goToPairStep(3)" data-i18n="pair.nextToStep3">
                 Lanjut: Cek Foto &amp; Aktifkan
               </button>
             </div>
@@ -1779,10 +1897,10 @@
             <div class="card" style="padding:18px 20px;">
               <div class="roi-toolbar">
                 <div>
-                  <h2 style="font-size:16px;font-weight:800;margin:0;color:var(--navy);">
+                  <h2 style="font-size:16px;font-weight:800;margin:0;color:var(--navy);" data-i18n="pair.s3PhotoTitle">
                     Cek Tampilan Kamera &amp; Area Hitung (Opsional)
                   </h2>
-                  <p style="margin:3px 0 0;font-size:12.5px;font-weight:500;color:var(--muted);">
+                  <p style="margin:3px 0 0;font-size:12.5px;font-weight:500;color:var(--muted);" data-i18n="pair.s3PhotoSub">
                     Pastikan sudut kamera sudah pas. Jika ingin mengecualikan pintu atau koridor, klik titik sudut mengelilingi area belajar di foto.
                   </p>
                 </div>
@@ -1790,13 +1908,13 @@
               </div>
 
               <div class="row" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-                <button type="button" id="btnCaptureSnap" class="btn btn-soft btn-sm" onclick="captureRoiSnapshot()">
+                <button type="button" id="btnCaptureSnap" class="btn btn-soft btn-sm" onclick="captureRoiSnapshot()" data-i18n="common.retakePhoto">
                   Ambil Ulang Foto
                 </button>
-                <button type="button" id="btnUndoRoi" class="btn btn-outline btn-sm" onclick="undoRoiPoint()">
+                <button type="button" id="btnUndoRoi" class="btn btn-outline btn-sm" onclick="undoRoiPoint()" data-i18n="common.undoPoint">
                   Undo Titik
                 </button>
-                <button type="button" id="btnResetRoi" class="btn btn-outline btn-sm" onclick="resetRoiFullFrame()">
+                <button type="button" id="btnResetRoi" class="btn btn-outline btn-sm" onclick="resetRoiFullFrame()" data-i18n="pair.resetRoiBtn">
                   Hapus Area (Seluruh Foto)
                 </button>
               </div>
@@ -1804,11 +1922,11 @@
               <div id="roiSnapFeedback" class="alert-box alert-amber hidden" style="margin-top:0;margin-bottom:12px;"></div>
 
               <div id="roiStageWrap" class="roi-stage">
-                <div id="roiEmptyState" class="roi-empty-state">
+                <div id="roiEmptyState" class="roi-empty-state" data-i18n="pair.roiLoading">
                   Mengambil 1 foto dari kamera...
                 </div>
                 <div id="roiMediaBox" class="roi-media-box hidden">
-                  <img id="roiSnapshotImg" alt="Foto kamera lokal sementara di RAM" />
+                  <img id="roiSnapshotImg" alt="Foto kamera lokal sementara di RAM" data-i18n-alt="pair.roiImgAlt" />
                   <canvas id="roiCanvas"></canvas>
                 </div>
               </div>
@@ -1817,7 +1935,7 @@
             <!-- RIGHT: HUMAN-CENTRIC SUMMARY, INTERVAL & TEST -->
             <div style="display:flex;flex-direction:column;gap:16px;">
               <div class="card" style="padding:18px 20px;">
-                <h2 style="font-size:15px;font-weight:800;margin:0 0 12px;color:var(--navy);">Ringkasan &amp; Pengaturan</h2>
+                <h2 style="font-size:15px;font-weight:800;margin:0 0 12px;color:var(--navy);" data-i18n="pair.s3SummaryTitle">Ringkasan &amp; Pengaturan</h2>
 
                 <div class="detail-setting-row">
                   <div class="detail-setting-info">
@@ -1825,11 +1943,11 @@
                       <svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
                     </span>
                     <div style="min-width:0;">
-                      <div style="font-size:11.5px;font-weight:600;color:var(--muted);">Ruangan</div>
+                      <div style="font-size:11.5px;font-weight:600;color:var(--muted);" data-i18n="common.room">Ruangan</div>
                       <div id="step3RoomTxt" style="font-size:13.5px;font-weight:800;color:var(--navy);">-</div>
                     </div>
                   </div>
-                  <button type="button" class="btn btn-outline btn-sm" style="min-height:34px;padding:4px 10px;" onclick="goToPairStep(1)">Ubah</button>
+                  <button type="button" class="btn btn-outline btn-sm" style="min-height:34px;padding:4px 10px;" onclick="goToPairStep(1)" data-i18n="common.change">Ubah</button>
                 </div>
 
                 <div class="detail-setting-row">
@@ -1838,11 +1956,11 @@
                       <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
                     </span>
                     <div style="min-width:0;">
-                      <div style="font-size:11.5px;font-weight:600;color:var(--muted);">Kamera</div>
+                      <div style="font-size:11.5px;font-weight:600;color:var(--muted);" data-i18n="common.camera">Kamera</div>
                       <div id="step3CamTxt" style="font-size:13.5px;font-weight:800;color:var(--navy);">-</div>
                     </div>
                   </div>
-                  <button type="button" class="btn btn-outline btn-sm" style="min-height:34px;padding:4px 10px;" onclick="goToPairStep(2)">Ubah</button>
+                  <button type="button" class="btn btn-outline btn-sm" style="min-height:34px;padding:4px 10px;" onclick="goToPairStep(2)" data-i18n="common.change">Ubah</button>
                 </div>
 
                 <div class="detail-setting-row">
@@ -1851,7 +1969,7 @@
                       <svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/></svg>
                     </span>
                     <div style="min-width:0;">
-                      <div style="font-size:11.5px;font-weight:600;color:var(--muted);">Area hitung</div>
+                      <div style="font-size:11.5px;font-weight:600;color:var(--muted);" data-i18n="pair.countArea">Area hitung</div>
                       <div id="step3RoiTxt" style="font-size:13.5px;font-weight:800;color:var(--navy);">Seluruh foto</div>
                     </div>
                   </div>
@@ -1863,26 +1981,26 @@
                       <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                     </span>
                     <div style="min-width:0;">
-                      <label for="intervalSelect" style="display:block;font-size:13px;font-weight:800;color:var(--navy);">Interval kirim</label>
-                      <span style="font-size:11.5px;font-weight:500;color:var(--muted);">Otomatis istirahat di luar jam buka</span>
+                      <label for="intervalSelect" style="display:block;font-size:13px;font-weight:800;color:var(--navy);" data-i18n="common.sendInterval">Interval kirim</label>
+                      <span style="font-size:11.5px;font-weight:500;color:var(--muted);" data-i18n="pair.autoSleepSub">Otomatis istirahat di luar jam buka</span>
                     </div>
                   </div>
                   <select id="intervalSelect" class="select" style="width:auto;min-width:160px;min-height:40px;">
-                    <option value="5">Setiap 5 detik (Demo)</option>
-                    <option value="15">Setiap 15 detik</option>
-                    <option value="60">Setiap 1 menit</option>
-                    <option value="120" selected>Setiap 2 menit (Standar)</option>
-                    <option value="180">Setiap 3 menit</option>
+                    <option value="5" data-i18n="interval.every5">Setiap 5 detik (Demo)</option>
+                    <option value="15" data-i18n="interval.every15">Setiap 15 detik</option>
+                    <option value="60" data-i18n="interval.every60">Setiap 1 menit</option>
+                    <option value="120" selected data-i18n="interval.every120">Setiap 2 menit (Standar)</option>
+                    <option value="180" data-i18n="interval.every180">Setiap 3 menit</option>
                   </select>
                 </div>
               </div>
 
               <div class="card" style="padding:16px 20px;">
-                <div style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:4px;">Ingin memastikan hitungan orang akurat dulu?</div>
-                <p style="font-size:12px;font-weight:500;color:var(--muted);margin:0 0 12px;">
+                <div style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:4px;" data-i18n="pair.testCardTitle">Ingin memastikan hitungan orang akurat dulu?</div>
+                <p style="font-size:12px;font-weight:500;color:var(--muted);margin:0 0 12px;" data-i18n="pair.testCardSub">
                   Opsional: jalankan 1 kali uji deteksi untuk melihat perkiraan jumlah orang sebelum diaktifkan.
                 </p>
-                <button type="button" id="testConnBtn" class="btn btn-soft" style="width:100%;" onclick="runConnectionTest()">
+                <button type="button" id="testConnBtn" class="btn btn-soft" style="width:100%;" onclick="runConnectionTest()" data-i18n="pair.testBtn">
                   Uji Deteksi Sekarang
                 </button>
               </div>
@@ -1895,15 +2013,15 @@
           <!-- STEP 3 STICKY PAIRING ACTION BAR -->
           <div class="pair-sticky-bar">
             <div style="min-width:0;">
-              <div id="step3FooterSummary" style="font-size:14px;font-weight:800;color:var(--navy);">
+              <div id="step3FooterSummary" style="font-size:14px;font-weight:800;color:var(--navy);" data-i18n="pair.s3Footer">
                 Foto sudah sesuai? Klik Aktifkan Pemantauan untuk mulai mengirim data
               </div>
             </div>
             <div class="row">
-              <button type="button" class="btn btn-outline" onclick="goToPairStep(2)">
+              <button type="button" class="btn btn-outline" onclick="goToPairStep(2)" data-i18n="pair.backToCam">
                 Kembali: Ganti Kamera
               </button>
-              <button type="button" id="saveStreamBtn" class="btn btn-primary" onclick="saveAndStartStream()">
+              <button type="button" id="saveStreamBtn" class="btn btn-primary" onclick="saveAndStartStream()" data-i18n="pair.activateBtn">
                 Aktifkan Pemantauan
               </button>
             </div>
@@ -1918,7 +2036,7 @@
           <div style="min-width:0;">
             <button type="button" class="detail-back-btn" onclick="closeStreamDetailPage()">
               <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-              <span>Kembali ke Pemantauan Kamera</span>
+              <span data-i18n="detail.backToMonitor">Kembali ke Pemantauan Kamera</span>
             </button>
             <div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap;">
               <span id="detailPill" class="pill pill-green">Berjalan</span>
@@ -1932,7 +2050,7 @@
           <div class="row" style="gap:8px;padding-top:8px;">
             <button type="button" id="detailTriggerBtn" class="btn btn-soft" onclick="detailTriggerNow()">
               <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg>
-              <span>Kirim Sekarang</span>
+              <span data-i18n="detail.sendNow">Kirim Sekarang</span>
             </button>
             <button type="button" id="detailPauseBtn" class="btn btn-outline" onclick="detailTogglePause()">
               Jeda Pemantauan
@@ -1947,16 +2065,16 @@
             <div id="detailSnapshotMode">
               <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:10px;">
                 <div>
-                  <h2 style="font-size:16px;font-weight:800;margin:0;color:var(--navy);">Snapshot Deteksi Terbaru</h2>
+                  <h2 style="font-size:16px;font-weight:800;margin:0;color:var(--navy);" data-i18n="detail.snapTitle">Snapshot Deteksi Terbaru</h2>
                   <p id="detailSnapMeta" style="font-size:12.5px;font-weight:600;color:var(--muted);margin:3px 0 0;">
                     Menyiapkan 1 frame snapshot lokal di RAM...
                   </p>
                 </div>
                 <div class="row" style="gap:8px;">
-                  <button type="button" id="detailRefreshSnapBtn" class="btn btn-outline btn-sm" onclick="captureDetailAnnotatedSnapshot()">
+                  <button type="button" id="detailRefreshSnapBtn" class="btn btn-outline btn-sm" onclick="captureDetailAnnotatedSnapshot()" data-i18n="common.retakePhoto">
                     Ambil Ulang Foto
                   </button>
-                  <button type="button" class="btn btn-primary btn-sm" onclick="enterDetailRoiEditMode()">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="enterDetailRoiEditMode()" data-i18n="detail.editRoiBtn">
                     Edit Zona ROI
                   </button>
                 </div>
@@ -1964,10 +2082,10 @@
 
               <div class="detail-snapshot-stage">
                 <div id="detailSnapLoading" style="text-align:center;color:#E2EEF9;padding:36px 20px;">
-                  <div style="font-size:14px;font-weight:800;margin-bottom:4px;">Mengambil 1 frame snapshot deteksi...</div>
-                  <div style="font-size:12px;color:#94A3B8;">Diproses di RAM lokal dan langsung dihapus setelah tampil (0 byte ke disk).</div>
+                  <div style="font-size:14px;font-weight:800;margin-bottom:4px;" data-i18n="detail.snapLoadingTitle">Mengambil 1 frame snapshot deteksi...</div>
+                  <div style="font-size:12px;color:#94A3B8;" data-i18n="detail.snapLoadingSub">Diproses di RAM lokal dan langsung dihapus setelah tampil (0 byte ke disk).</div>
                 </div>
-                <img id="detailSnapshotImg" class="hidden" alt="Snapshot 1 frame hasil deteksi kepala dan zona ROI lokal" />
+                <img id="detailSnapshotImg" class="hidden" alt="Snapshot 1 frame hasil deteksi kepala dan zona ROI lokal" data-i18n-alt="detail.snapImgAlt" />
               </div>
 
               <div id="detailSnapError" class="alert-box alert-red hidden"></div>
@@ -1977,7 +2095,7 @@
             <div id="detailRoiEditMode" class="hidden">
               <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:10px;">
                 <div>
-                  <h2 style="font-size:16px;font-weight:800;margin:0;color:var(--navy);">Atur Zona Hitung (ROI)</h2>
+                  <h2 style="font-size:16px;font-weight:800;margin:0;color:var(--navy);" data-i18n="detail.roiEditTitle">Atur Zona Hitung (ROI)</h2>
                   <p id="detailRoiEditHint" style="font-size:12.5px;font-weight:600;color:var(--muted);margin:3px 0 0;">
                     Klik titik sudut area belajar pada foto (minimal 3 titik), atau kosongkan untuk menghitung seluruh frame.
                   </p>
@@ -1987,12 +2105,12 @@
 
               <div class="roi-stage">
                 <div id="detailRoiLoading" style="text-align:center;color:#E2EEF9;padding:36px 20px;">
-                  <div style="font-size:14px;font-weight:800;margin-bottom:4px;">Mengambil foto bersih untuk kalibrasi ROI...</div>
-                  <div style="font-size:12px;color:#94A3B8;">Tunggu sebentar, foto hanya berada sementara di RAM lokal.</div>
+                  <div style="font-size:14px;font-weight:800;margin-bottom:4px;" data-i18n="detail.roiLoadingTitle">Mengambil foto bersih untuk kalibrasi ROI...</div>
+                  <div style="font-size:12px;color:#94A3B8;" data-i18n="detail.roiLoadingSub">Tunggu sebentar, foto hanya berada sementara di RAM lokal.</div>
                 </div>
                 <div id="detailRoiMediaBox" class="roi-media-box hidden">
-                  <img id="detailRoiBaseImg" alt="Foto kamera lokal untuk menggambar poligon ROI" onload="drawDetailRoiCanvas()" />
-                  <canvas id="detailRoiCanvas" aria-label="Kanvas gambar poligon zona ROI"></canvas>
+                  <img id="detailRoiBaseImg" alt="Foto kamera lokal untuk menggambar poligon ROI" data-i18n-alt="detail.roiBaseImgAlt" onload="drawDetailRoiCanvas()" />
+                  <canvas id="detailRoiCanvas" aria-label="Kanvas gambar poligon zona ROI" data-i18n-aria="detail.roiCanvasAria"></canvas>
                 </div>
               </div>
 
@@ -2000,21 +2118,21 @@
 
               <div class="row" style="justify-content:space-between;margin-top:14px;gap:8px;flex-wrap:wrap;">
                 <div class="row" style="gap:8px;">
-                  <button type="button" class="btn btn-outline btn-sm" onclick="undoDetailRoiPoint()">
+                  <button type="button" class="btn btn-outline btn-sm" onclick="undoDetailRoiPoint()" data-i18n="common.undoPoint">
                     Undo Titik
                   </button>
-                  <button type="button" class="btn btn-outline btn-sm" onclick="resetDetailRoiFullFrame()">
+                  <button type="button" class="btn btn-outline btn-sm" onclick="resetDetailRoiFullFrame()" data-i18n="detail.clearPolyBtn">
                     Hapus Poligon (Full Frame)
                   </button>
-                  <button type="button" id="detailRoiRefreshBtn" class="btn btn-outline btn-sm" onclick="captureDetailCleanRoiSnapshot()">
+                  <button type="button" id="detailRoiRefreshBtn" class="btn btn-outline btn-sm" onclick="captureDetailCleanRoiSnapshot()" data-i18n="detail.takeNewPhoto">
                     Ambil Foto Baru
                   </button>
                 </div>
                 <div class="row" style="gap:8px;">
-                  <button type="button" class="btn btn-outline btn-sm" onclick="cancelDetailRoiEditMode()">
+                  <button type="button" class="btn btn-outline btn-sm" onclick="cancelDetailRoiEditMode()" data-i18n="common.cancel">
                     Batal
                   </button>
-                  <button type="button" id="detailRoiSaveBtn" class="btn btn-primary btn-sm" onclick="saveDetailRoiPolygon()">
+                  <button type="button" id="detailRoiSaveBtn" class="btn btn-primary btn-sm" onclick="saveDetailRoiPolygon()" data-i18n="detail.saveRoiBtn">
                     Simpan Zona ROI
                   </button>
                 </div>
@@ -2027,17 +2145,14 @@
             <!-- Card 1: Current Occupancy & Delivery Status -->
             <div class="card" style="padding:18px 20px;">
               <div class="row" style="justify-content:space-between;margin-bottom:6px;">
-                <span style="font-size:12px;font-weight:700;color:var(--muted);">Kondisi terakhir tercatat</span>
+                <span style="font-size:12px;font-weight:700;color:var(--muted);" data-i18n="detail.lastCondition">Kondisi terakhir tercatat</span>
                 <span id="detailSent" style="font-size:12px;font-weight:700;color:var(--muted);">Belum terkirim</span>
               </div>
               <div class="tile-count-row">
                 <div id="detailCount" style="font-size:30px;font-weight:800;letter-spacing:-0.02em;color:var(--navy);">Menunggu...</div>
               </div>
-              <div id="detailSeg" class="seg-meter" style="margin:10px 0 8px;" aria-label="Indikator okupansi 4 segmen">
-                <span class="seg-bar" style="background:#DCEAF5;"></span>
-                <span class="seg-bar" style="background:#DCEAF5;"></span>
-                <span class="seg-bar" style="background:#DCEAF5;"></span>
-                <span class="seg-bar" style="background:#DCEAF5;"></span>
+              <div id="detailSeg" class="seg-meter is-inactive" style="margin:10px 0 8px;" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Tingkat keterisian ruang" data-i18n-aria="detail.segAria">
+                <span class="seg-bar" style="width:0%;background:#159FEA;"></span>
               </div>
               <div class="row" style="justify-content:space-between;font-size:12px;color:var(--muted);">
                 <span id="detailCap" style="font-weight:700;">-</span>
@@ -2048,7 +2163,7 @@
 
             <!-- Card 2: Human-Centric Channel Settings (SELAT Icon-Tile Rows) -->
             <div class="card" style="padding:18px 20px;">
-              <h2 style="font-size:15px;font-weight:800;margin:0 0 12px;color:var(--navy);">Pengaturan Saluran</h2>
+              <h2 style="font-size:15px;font-weight:800;margin:0 0 12px;color:var(--navy);" data-i18n="detail.settingsTitle">Pengaturan Saluran</h2>
 
               <div class="detail-setting-row">
                 <div class="detail-setting-info">
@@ -2056,16 +2171,16 @@
                     <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                   </span>
                   <div style="min-width:0;">
-                    <label for="detailIntervalSelect" style="display:block;font-size:13px;font-weight:800;color:var(--navy);">Interval kirim</label>
-                    <span style="font-size:11.5px;font-weight:500;color:var(--muted);">Jeda antar pengiriman angka ke server</span>
+                    <label for="detailIntervalSelect" style="display:block;font-size:13px;font-weight:800;color:var(--navy);" data-i18n="common.sendInterval">Interval kirim</label>
+                    <span style="font-size:11.5px;font-weight:500;color:var(--muted);" data-i18n="detail.intervalSub">Jeda antar pengiriman angka ke server</span>
                   </div>
                 </div>
                 <select id="detailIntervalSelect" class="select" style="width:auto;min-width:155px;min-height:40px;" onchange="onDetailIntervalChange(this.value)">
-                  <option value="5">5 detik (Demo Live)</option>
-                  <option value="15">15 detik (Demo)</option>
-                  <option value="60">1 menit</option>
-                  <option value="120">2 menit (Standar)</option>
-                  <option value="180">3 menit</option>
+                  <option value="5" data-i18n="interval.short5">5 detik (Demo Live)</option>
+                  <option value="15" data-i18n="interval.short15">15 detik (Demo)</option>
+                  <option value="60" data-i18n="interval.short60">1 menit</option>
+                  <option value="120" data-i18n="interval.short120">2 menit (Standar)</option>
+                  <option value="180" data-i18n="interval.short180">3 menit</option>
                 </select>
               </div>
 
@@ -2075,11 +2190,11 @@
                     <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
                   </span>
                   <div style="min-width:0;">
-                    <div style="font-size:13px;font-weight:800;color:var(--navy);">Sumber kamera</div>
+                    <div style="font-size:13px;font-weight:800;color:var(--navy);" data-i18n="detail.camSource">Sumber kamera</div>
                     <div id="detailCameraSummary" style="font-size:11.5px;font-weight:600;color:var(--muted);word-break:break-all;">-</div>
                   </div>
                 </div>
-                <button type="button" class="btn btn-outline btn-sm" onclick="detailEditCameraSource()">
+                <button type="button" class="btn btn-outline btn-sm" onclick="detailEditCameraSource()" data-i18n="detail.changeCamBtn">
                   Ganti Kamera
                 </button>
               </div>
@@ -2090,20 +2205,20 @@
                     <svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/></svg>
                   </span>
                   <div style="min-width:0;">
-                    <div style="font-size:13px;font-weight:800;color:var(--navy);">Zona hitung (ROI)</div>
+                    <div style="font-size:13px;font-weight:800;color:var(--navy);" data-i18n="detail.roiZone">Zona hitung (ROI)</div>
                     <div id="detailRoiSummary" style="font-size:11.5px;font-weight:600;color:var(--muted);">Full Frame (semua area dihitung)</div>
                   </div>
                 </div>
-                <button type="button" class="btn btn-outline btn-sm" onclick="enterDetailRoiEditMode()">
+                <button type="button" class="btn btn-outline btn-sm" onclick="enterDetailRoiEditMode()" data-i18n="detail.editRoiBtn">
                   Edit Zona ROI
                 </button>
               </div>
 
               <div class="detail-setting-row">
-                <div style="font-size:12px;font-weight:600;color:var(--muted);">
+                <div style="font-size:12px;font-weight:600;color:var(--muted);" data-i18n="detail.deletePrompt">
                   Hentikan pemantauan ruang ini di PC lokal?
                 </div>
-                <button type="button" class="btn btn-danger btn-sm" onclick="detailDeleteStream()">
+                <button type="button" class="btn btn-danger btn-sm" onclick="detailDeleteStream()" data-i18n="detail.deleteBtn">
                   Hapus Saluran
                 </button>
               </div>
@@ -2111,7 +2226,7 @@
 
             <!-- Card 3: Delivery History -->
             <div class="card" style="padding:16px 20px;">
-              <h2 style="font-size:14px;font-weight:800;margin:0 0 8px;color:var(--navy);">Riwayat Data Terkirim</h2>
+              <h2 style="font-size:14px;font-weight:800;margin:0 0 8px;color:var(--navy);" data-i18n="detail.historyTitle">Riwayat Data Terkirim</h2>
               <div id="detailHist"></div>
             </div>
           </div>
@@ -2121,6 +2236,394 @@
   </div>
 
   <script>
+    const LANG_STORAGE_KEY = "selat_edge_lang";
+
+    function loadSavedLanguage() {
+      try {
+        const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+        if (saved === "en" || saved === "id") return saved;
+      } catch {
+        // Ignore storage restrictions
+      }
+      return "id";
+    }
+
+    let currentLang = loadSavedLanguage();
+    let lastDetailSnapInfo = null;
+    let cachedPresets = [];
+
+    function tr(idText, enText) {
+      return currentLang === "en" ? enText : idText;
+    }
+
+    const I18N_EN = {
+      "sidebar.language": "Language",
+      "sidebar.chooseLangAria": "Choose language",
+      "sidebar.profileAria": "Connected faculty and university profile",
+      "sidebar.navLabel": "PC OPERATOR MENU",
+      "sidebar.navAria": "Camera console menu",
+      "sidebar.navApi": "Faculty API Key",
+      "sidebar.navMonitor": "Camera Monitoring",
+      "sidebar.navPair": "Pair Camera",
+      "sidebar.editBadge": "Edit",
+      "sidebar.zeroDisk": "0 image files saved to disk",
+      "sidebar.trayNote": "Once cameras are running, you can close this window (X).",
+
+      "api.sectionAria": "Faculty API Key settings",
+      "api.title": "Faculty API Key & Identity",
+      "api.mascotAlt": "Sely mascot welcoming operator on Faculty API Key page",
+      "api.connectedPill": "Faculty Key Connected",
+      "api.viewMonitoring": "View Monitoring",
+      "api.pairCameraBtn": "+ Pair Camera",
+      "api.kpiTotalRooms": "Total Faculty Rooms",
+      "api.kpiUnpaired": "Unpaired CCTV",
+      "api.kpiHealthy": "Connected / Scheduled Sleep",
+      "api.kpiLocalStreams": "Channels on This PC",
+      "api.cardTitle": "Verify or Replace Faculty API Key",
+      "api.cardDesc": "Copy the key starting with <code style=\"font-family:var(--font-mono);\">selat_fk_...</code> from the <strong>/admin</strong> page on SELAT Web, then click Verify & Save Key.",
+      "api.inputLabel": "Faculty API Key",
+      "api.verifyBtn": "Verify & Save Key",
+
+      "monitor.sectionAria": "All camera channels monitoring",
+      "monitor.kickerDefault": "Local Camera Console",
+      "monitor.titleDefault": "Camera Monitoring",
+      "monitor.mascotAlt": "Sely mascot accompanying camera monitoring",
+      "monitor.noKeyCallout": "Faculty API Key is not set yet. Open <strong>1. Faculty API Key</strong> in the left sidebar first.",
+      "monitor.kpiRunning": "Running Channels",
+      "monitor.kpiSleeping": "Scheduled Sleep",
+      "monitor.kpiErrors": "Needs Attention / Failed",
+      "monitor.kpiWiped": "Frames Wiped from RAM",
+      "monitor.searchPlaceholder": "Search room name, building, or camera label...",
+      "monitor.searchAria": "Search camera channels",
+      "monitor.filterAria": "Filter camera status",
+      "monitor.triggerAll": "Send All Now",
+      "monitor.pairNew": "Pair New Camera",
+
+      "pair.sectionAria": "Pair or edit camera channel",
+      "pair.cancelEdit": "Cancel Edit",
+      "pair.mascotAlt": "Sely mascot guiding camera pairing",
+      "pair.noKeyText": "Verify your Faculty API Key in Menu 1 first before pairing a camera.",
+      "pair.noKeyBtn": "Open Menu 1: API Key",
+      "pair.stepperAria": "Camera pairing steps",
+      "pair.step1": "Select Room",
+      "pair.step2": "Select Camera",
+      "pair.step3": "Check Photo & Activate",
+      "pair.s1Title": "Which room would you like to monitor?",
+      "pair.s1Sub": "Choose one registered room from your faculty to connect to a camera.",
+      "pair.refreshRoomsTitle": "Reload room list from server",
+      "pair.refreshRoomsBtn": "Refresh List",
+      "pair.roomSearchPlaceholder": "Search room name or building/floor...",
+      "pair.roomSearchAria": "Search faculty rooms",
+      "pair.roomsListAria": "Faculty room list",
+      "pair.nextToCam": "Next: Select Camera",
+      "pair.selectedRoomPrefix": "Selected room:",
+      "pair.changeRoomBtn": "Change Room",
+      "pair.s2Title": "Which camera faces this room?",
+      "pair.s2Sub": "Pick a camera automatically detected on this computer or local Wi-Fi network.",
+      "pair.rescanBtn": "Rescan Cameras",
+      "pair.camSearchPlaceholder": "Search camera (Webcam, OBS, USB, Tapo, IP)...",
+      "pair.camSearchAria": "Filter detected camera list",
+      "pair.wifiCredsTitle": "Wi-Fi CCTV Camera Account (fill if the camera requires username & password)",
+      "pair.username": "Username",
+      "pair.userPlaceholder": "camera_username",
+      "pair.password": "Password",
+      "pair.advancedToggle": "CCTV camera not in the list? Connect via IP or Manual URL",
+      "pair.tabPreset": "CCTV Brand (IP & Channel)",
+      "pair.tabManual": "RTSP / Manual Address",
+      "pair.presetBrand": "CCTV or NVR Brand / Type",
+      "pair.presetIp": "Camera / NVR IP Address",
+      "pair.presetChannel": "NVR Channel (1-64)",
+      "pair.presetUser": "Camera Username",
+      "pair.presetPass": "Camera Password",
+      "pair.manualSource": "Stream Address (RTSP / HTTP) or Camera Index",
+      "pair.manualSourcePlaceholder": "rtsp://user:pass@192.168.1.42:554/stream2  or  0",
+      "pair.manualLabel": "Camera label name",
+      "pair.manualLabelPlaceholder": "Example: Back Corner CCTV",
+      "pair.backToRoom": "Back: Change Room",
+      "pair.nextToStep3": "Next: Check Photo & Activate",
+      "pair.s3PhotoTitle": "Check Camera View & Counting Area (Optional)",
+      "pair.s3PhotoSub": "Make sure the camera angle fits. To exclude doors or corridors, click corner points around the study area on the photo.",
+      "pair.resetRoiBtn": "Clear Area (Full Photo)",
+      "pair.roiLoading": "Capturing 1 photo from camera...",
+      "pair.roiImgAlt": "Temporary local camera photo in RAM",
+      "pair.s3SummaryTitle": "Summary & Settings",
+      "pair.countArea": "Counting area",
+      "pair.autoSleepSub": "Automatically sleeps outside opening hours",
+      "pair.testCardTitle": "Want to check the headcount accuracy first?",
+      "pair.testCardSub": "Optional: run 1 detection test to preview the estimated headcount before activating.",
+      "pair.testBtn": "Test Detection Now",
+      "pair.s3Footer": "Photo looks good? Click Activate Monitoring to start sending data",
+      "pair.backToCam": "Back: Change Camera",
+      "pair.activateBtn": "Activate Monitoring",
+
+      "common.retakePhoto": "Retake Photo",
+      "common.undoPoint": "Undo Point",
+      "common.room": "Room",
+      "common.camera": "Camera",
+      "common.change": "Change",
+      "common.sendInterval": "Send interval",
+      "common.cancel": "Cancel",
+
+      "interval.every5": "Every 5 seconds (Demo)",
+      "interval.every15": "Every 15 seconds",
+      "interval.every60": "Every 1 minute",
+      "interval.every120": "Every 2 minutes (Standard)",
+      "interval.every180": "Every 3 minutes",
+      "interval.short5": "5 seconds (Live Demo)",
+      "interval.short15": "15 seconds (Demo)",
+      "interval.short60": "1 minute",
+      "interval.short120": "2 minutes (Standard)",
+      "interval.short180": "3 minutes",
+
+      "detail.backToMonitor": "Back to Camera Monitoring",
+      "detail.sendNow": "Send Now",
+      "detail.snapTitle": "Latest Detection Snapshot",
+      "detail.editRoiBtn": "Edit ROI Zone",
+      "detail.snapLoadingTitle": "Capturing 1 detection snapshot frame...",
+      "detail.snapLoadingSub": "Processed in local RAM and wiped right after display (0 bytes to disk).",
+      "detail.snapImgAlt": "Local 1-frame head detection and ROI zone snapshot",
+      "detail.roiEditTitle": "Set Counting Zone (ROI)",
+      "detail.roiLoadingTitle": "Capturing clean photo for ROI calibration...",
+      "detail.roiLoadingSub": "Please wait, the photo stays temporarily in local RAM only.",
+      "detail.roiBaseImgAlt": "Local camera photo for drawing ROI polygon",
+      "detail.roiCanvasAria": "ROI zone polygon drawing canvas",
+      "detail.clearPolyBtn": "Clear Polygon (Full Frame)",
+      "detail.takeNewPhoto": "Take New Photo",
+      "detail.saveRoiBtn": "Save ROI Zone",
+      "detail.lastCondition": "Latest recorded occupancy",
+      "detail.segAria": "Room occupancy level",
+      "detail.settingsTitle": "Channel Settings",
+      "detail.intervalSub": "Delay between count updates sent to server",
+      "detail.camSource": "Camera source",
+      "detail.changeCamBtn": "Change Camera",
+      "detail.roiZone": "Counting zone (ROI)",
+      "detail.deletePrompt": "Stop monitoring this room on this local PC?",
+      "detail.deleteBtn": "Remove Channel",
+      "detail.historyTitle": "Sent Data History",
+    };
+
+    function translateRoomConnectionLabel(status, fallbackLabel) {
+      if (currentLang !== "en") return fallbackLabel || "Belum terhubung";
+      if (status === "terhubung") return "Connected";
+      if (status === "tidur_terjadwal") return "Scheduled sleep";
+      if (status === "terputus") return "Disconnected";
+      return "Unpaired";
+    }
+
+    function translateSleepHint(hint) {
+      if (currentLang !== "en") return hint || "Ruang tutup";
+      if (!hint) return "Room closed";
+      if (hint === "Ditutup sementara oleh Admin") return "Temporarily closed by Admin";
+      if (hint === "Jam operasional aktif") return "Within opening hours";
+      if (hint === "Tutup hari ini") return "Closed today";
+      const monMatch = hint.match(/^Tutup hari ini · Buka Sen (.+)$/);
+      if (monMatch) return `Closed today · Opens Mon ${monMatch[1]}`;
+      const openMatch = hint.match(/^Buka (.+)$/);
+      if (openMatch) return `Opens ${openMatch[1]}`;
+      return hint;
+    }
+
+    function translateHistoryStatus(txt) {
+      if (!txt || txt === "202 diterima") return tr("Terkirim", "Sent");
+      if (currentLang !== "en") return txt;
+      if (txt === "Terkirim") return "Sent";
+      if (txt.startsWith("Gagal")) return txt.replace(/^Gagal/, "Failed");
+      if (txt.startsWith("Tidur")) return txt.replace(/^Tidur/, "Sleep");
+      return txt;
+    }
+
+    function translatePresetName(preset) {
+      if (!preset) return "";
+      if (currentLang !== "en") return preset.name;
+      return String(preset.name || "")
+        .replace("Hemat CPU 360p", "CPU-Saver 360p")
+        .replace("Kamera ", "Camera ")
+        .replace("Kustom", "Custom");
+    }
+
+    function updatePresetSelectLabels() {
+      const presetSel = document.getElementById("presetBrandSelect");
+      if (!presetSel || !cachedPresets.length) return;
+      const prevVal = presetSel.value;
+      presetSel.innerHTML = cachedPresets
+        .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(translatePresetName(p))}</option>`)
+        .join("");
+      if (prevVal) presetSel.value = prevVal;
+    }
+
+    function applyStaticI18n() {
+      document.documentElement.lang = currentLang;
+
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (!el.hasAttribute("data-i18n-id")) {
+          el.setAttribute("data-i18n-id", el.textContent);
+        }
+        el.textContent =
+          currentLang === "en" && I18N_EN[key] !== undefined
+            ? I18N_EN[key]
+            : el.getAttribute("data-i18n-id");
+      });
+
+      document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+        const key = el.getAttribute("data-i18n-html");
+        if (!el.hasAttribute("data-i18n-id-html")) {
+          el.setAttribute("data-i18n-id-html", el.innerHTML);
+        }
+        el.innerHTML =
+          currentLang === "en" && I18N_EN[key] !== undefined
+            ? I18N_EN[key]
+            : el.getAttribute("data-i18n-id-html");
+      });
+
+      document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+        const key = el.getAttribute("data-i18n-placeholder");
+        if (!el.hasAttribute("data-i18n-id-placeholder")) {
+          el.setAttribute("data-i18n-id-placeholder", el.getAttribute("placeholder") || "");
+        }
+        el.setAttribute(
+          "placeholder",
+          currentLang === "en" && I18N_EN[key] !== undefined
+            ? I18N_EN[key]
+            : el.getAttribute("data-i18n-id-placeholder")
+        );
+      });
+
+      document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+        const key = el.getAttribute("data-i18n-aria");
+        if (!el.hasAttribute("data-i18n-id-aria")) {
+          el.setAttribute("data-i18n-id-aria", el.getAttribute("aria-label") || "");
+        }
+        el.setAttribute(
+          "aria-label",
+          currentLang === "en" && I18N_EN[key] !== undefined
+            ? I18N_EN[key]
+            : el.getAttribute("data-i18n-id-aria")
+        );
+      });
+
+      document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+        const key = el.getAttribute("data-i18n-title");
+        if (!el.hasAttribute("data-i18n-id-title")) {
+          el.setAttribute("data-i18n-id-title", el.getAttribute("title") || "");
+        }
+        el.setAttribute(
+          "title",
+          currentLang === "en" && I18N_EN[key] !== undefined
+            ? I18N_EN[key]
+            : el.getAttribute("data-i18n-id-title")
+        );
+      });
+
+      document.querySelectorAll("[data-i18n-alt]").forEach((el) => {
+        const key = el.getAttribute("data-i18n-alt");
+        if (!el.hasAttribute("data-i18n-id-alt")) {
+          el.setAttribute("data-i18n-id-alt", el.getAttribute("alt") || "");
+        }
+        el.setAttribute(
+          "alt",
+          currentLang === "en" && I18N_EN[key] !== undefined
+            ? I18N_EN[key]
+            : el.getAttribute("data-i18n-id-alt")
+        );
+      });
+
+      const idBtn = document.getElementById("langBtnId");
+      const enBtn = document.getElementById("langBtnEn");
+      if (idBtn) {
+        idBtn.classList.toggle("active", currentLang === "id");
+        idBtn.setAttribute("aria-pressed", currentLang === "id" ? "true" : "false");
+      }
+      if (enBtn) {
+        enBtn.classList.toggle("active", currentLang === "en");
+        enBtn.setAttribute("aria-pressed", currentLang === "en" ? "true" : "false");
+      }
+
+      const keyInp = document.getElementById("apiKeyInput");
+      const keyBtn = document.getElementById("toggleKeyVisBtn");
+      if (keyInp && keyBtn) {
+        const showing = keyInp.type === "text";
+        const keyBtnLabel = showing
+          ? tr("Sembunyikan Kunci API", "Hide API Key")
+          : tr("Tampilkan Kunci API", "Show API Key");
+        keyBtn.setAttribute("aria-label", keyBtnLabel);
+        keyBtn.title = keyBtnLabel;
+      }
+
+      const advBox = document.getElementById("camAdvancedBox");
+      const advChev = document.getElementById("camAdvancedChevron");
+      if (advBox && advChev) {
+        const isOpen = !advBox.classList.contains("hidden");
+        advChev.textContent = isOpen ? tr("Tutup", "Close") : tr("Buka", "Open");
+      }
+    }
+
+    function renderLastDetailSnapMeta() {
+      const metaEl = document.getElementById("detailSnapMeta");
+      if (!metaEl || !lastDetailSnapInfo) return;
+      const { time, totalCount, roiActive, roiIgnored } = lastDetailSnapInfo;
+      const roiInfo = roiActive
+        ? tr(
+            `ROI aktif (${roiIgnored} di luar zona)`,
+            `ROI active (${roiIgnored} outside zone)`
+          )
+        : "Full Frame";
+      metaEl.textContent = tr(
+        `Snapshot ${time} · ${totalCount} orang terdeteksi · ${roiInfo}`,
+        `Snapshot ${time} · ${totalCount} people detected · ${roiInfo}`
+      );
+    }
+
+    function setLanguage(lang) {
+      const next = lang === "en" ? "en" : "id";
+      currentLang = next;
+      try {
+        window.localStorage.setItem(LANG_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage errors
+      }
+
+      applyStaticI18n();
+      updatePresetSelectLabels();
+
+      const keyInp = document.getElementById("apiKeyInput");
+      if (keyInp && appState?.config?.has_api_key) {
+        keyInp.placeholder = tr(
+          `Tersimpan aktif (${appState.config.masked_api_key})`,
+          `Saved & active (${appState.config.masked_api_key})`
+        );
+      }
+
+      const pairTitle = document.getElementById("pairPageTitle");
+      if (pairTitle) {
+        if (editingStreamId && appState?.streams) {
+          const st = appState.streams.find((s) => s.stream_id === editingStreamId);
+          pairTitle.textContent = st
+            ? tr(`Edit Saluran: ${st.room_name}`, `Edit Channel: ${st.room_name}`)
+            : tr("Pasang Kamera", "Pair Camera");
+          const banner = document.getElementById("editModeBanner");
+          if (banner && st && !banner.classList.contains("hidden")) {
+            banner.textContent = tr(
+              `Mode Edit Aktif untuk ${st.room_name} (Kamera saat ini: ${st.camera_label} · ${st.camera_source_masked}). Pilih kamera baru lalu klik Simpan.`,
+              `Edit Mode Active for ${st.room_name} (Current camera: ${st.camera_label} · ${st.camera_source_masked}). Pick a new camera then click Activate Monitoring.`
+            );
+          }
+        } else {
+          pairTitle.textContent = tr("Pasang Kamera", "Pair Camera");
+        }
+      }
+
+      if (appState) {
+        applyState(appState, { forceMonitorRebuild: true });
+      }
+      renderRoomsPicker();
+      renderDiscoveredCameras(currentAutoCamIdx);
+      updateStickyPairSummary();
+      updateRoiBadges();
+      updateDetailRoiStatusBadge();
+      renderLastDetailSnapMeta();
+    }
+
     let appState = null;
     let currentView = "api"; // api | monitor | pair
     let facultyRooms = [];
@@ -2165,9 +2668,12 @@
 
     function formatCountdown(sec) {
       const s = Math.max(0, Number(sec || 0));
-      if (s < 60) return `${s} dtk`;
+      if (s < 60) return tr(`${s} dtk`, `${s}s`);
       const m = Math.floor(s / 60);
       const rem = s % 60;
+      if (currentLang === "en") {
+        return rem > 0 ? `${m}m ${rem}s` : `${m}m`;
+      }
       return rem > 0 ? `${m} mnt ${rem} dtk` : `${m} mnt`;
     }
 
@@ -2179,7 +2685,7 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.detail || `Permintaan gagal (${res.status})`);
+        throw new Error(data.detail || tr(`Permintaan gagal (${res.status})`, `Request failed (${res.status})`));
       }
       return data;
     }
@@ -2253,7 +2759,7 @@
       roiSnapshotCameraSource = "";
       setAdvancedCameraExpanded(false);
       activeCamTab = "auto";
-      document.getElementById("pairPageTitle").textContent = "Pasang Kamera";
+      document.getElementById("pairPageTitle").textContent = tr("Pasang Kamera", "Pair Camera");
       document.getElementById("cancelEditBtn").classList.add("hidden");
       document.getElementById("editModeBanner").classList.add("hidden");
       document.getElementById("navPairBadge").classList.add("hidden");
@@ -2267,7 +2773,7 @@
       roiPolygonPoints = [];
       roiSnapshotUrl = "";
       roiSnapshotCameraSource = "";
-      document.getElementById("pairPageTitle").textContent = "Pasang Kamera";
+      document.getElementById("pairPageTitle").textContent = tr("Pasang Kamera", "Pair Camera");
       document.getElementById("cancelEditBtn").classList.add("hidden");
       document.getElementById("editModeBanner").classList.add("hidden");
       document.getElementById("navPairBadge").classList.add("hidden");
@@ -2288,9 +2794,12 @@
       const showing = inp.type === "password";
       inp.type = showing ? "text" : "password";
       if (btn) {
+        const lbl = showing
+          ? tr("Sembunyikan Kunci API", "Hide API Key")
+          : tr("Tampilkan Kunci API", "Show API Key");
         btn.setAttribute("aria-pressed", showing ? "true" : "false");
-        btn.setAttribute("aria-label", showing ? "Sembunyikan Kunci API" : "Tampilkan Kunci API");
-        btn.title = showing ? "Sembunyikan Kunci API" : "Tampilkan Kunci API";
+        btn.setAttribute("aria-label", lbl);
+        btn.title = lbl;
       }
       if (eyeShow) eyeShow.classList.toggle("hidden", showing);
       if (eyeHide) eyeHide.classList.toggle("hidden", !showing);
@@ -2303,13 +2812,16 @@
 
       if (!keyInput) {
         box.className = "alert-box alert-red";
-        box.textContent = "Tempel Kunci API Fakultas terlebih dahulu (contoh: selat_fk_fasilkom_...).";
+        box.textContent = tr(
+          "Tempel Kunci API Fakultas terlebih dahulu (contoh: selat_fk_fasilkom_...).",
+          "Paste your Faculty API Key first (example: selat_fk_fasilkom_...)."
+        );
         box.classList.remove("hidden");
         return;
       }
 
       btn.disabled = true;
-      btn.textContent = "Memverifikasi...";
+      btn.textContent = tr("Memverifikasi...", "Verifying...");
       try {
         const res = await apiCall("/api/verify-key", {
           method: "POST",
@@ -2319,7 +2831,10 @@
         lastRoomsSyncMs = Date.now();
         const campusTxt = res.faculty?.campus_name ? ` · ${escapeHtml(res.faculty.campus_name)}` : "";
         box.className = "alert-box alert-green";
-        box.innerHTML = `Kunci valid untuk <strong>${escapeHtml(res.faculty.name)}${campusTxt}</strong> · ${facultyRooms.length} ruang ditemukan.`;
+        box.innerHTML = tr(
+          `Kunci valid untuk <strong>${escapeHtml(res.faculty.name)}${campusTxt}</strong> · ${facultyRooms.length} ruang ditemukan.`,
+          `Valid key for <strong>${escapeHtml(res.faculty.name)}${campusTxt}</strong> · ${facultyRooms.length} rooms found.`
+        );
         box.classList.remove("hidden");
         document.getElementById("apiKeyInput").value = "";
         renderRoomsPicker();
@@ -2330,7 +2845,7 @@
         box.classList.remove("hidden");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Verifikasi & Simpan Kunci";
+        btn.textContent = tr("Verifikasi & Simpan Kunci", "Verify & Save Key");
       }
     }
 
@@ -2395,12 +2910,15 @@
       const allCount = facultyRooms.length;
       const unpCount = facultyRooms.filter((r) => r.connection_status === "belum_terhubung").length;
       const pairCount = allCount - unpCount;
-      document.getElementById("rflt-all").textContent = `Semua (${allCount})`;
-      document.getElementById("rflt-unpaired").textContent = `Belum Terhubung (${unpCount})`;
-      document.getElementById("rflt-paired").textContent = `Sudah Terhubung (${pairCount})`;
+      document.getElementById("rflt-all").textContent = tr(`Semua (${allCount})`, `All (${allCount})`);
+      document.getElementById("rflt-unpaired").textContent = tr(`Belum Terhubung (${unpCount})`, `Unpaired (${unpCount})`);
+      document.getElementById("rflt-paired").textContent = tr(`Sudah Terhubung (${pairCount})`, `Paired (${pairCount})`);
 
       if (!facultyRooms.length) {
-        container.innerHTML = `<div style="grid-column:1/-1;font-size:13px;color:var(--muted);padding:14px;">Belum ada daftar ruangan dari server. Pastikan Kunci API Fakultas sudah terverifikasi lalu klik tombol Segarkan.</div>`;
+        container.innerHTML = `<div style="grid-column:1/-1;font-size:13px;color:var(--muted);padding:14px;">${tr(
+          "Belum ada daftar ruangan dari server. Pastikan Kunci API Fakultas sudah terverifikasi lalu klik tombol Segarkan.",
+          "No rooms loaded from server yet. Make sure your Faculty API Key is verified, then click Refresh List."
+        )}</div>`;
         updateStickyPairSummary();
         return;
       }
@@ -2424,7 +2942,10 @@
       });
 
       if (!filtered.length) {
-        container.innerHTML = `<div style="grid-column:1/-1;font-size:13px;color:var(--muted);padding:14px;">Tidak ada ruang yang cocok dengan filter pencarian.</div>`;
+        container.innerHTML = `<div style="grid-column:1/-1;font-size:13px;color:var(--muted);padding:14px;">${tr(
+          "Tidak ada ruang yang cocok dengan filter pencarian.",
+          "No rooms match the current search filter."
+        )}</div>`;
         updateStickyPairSummary();
         return;
       }
@@ -2433,13 +2954,13 @@
         .map((rm) => {
           const isSel = rm.id === selectedRoomId;
           let badgeClass = "pill-amber";
-          let badgeLabel = rm.connection_label || "Belum terhubung";
+          let badgeLabel = translateRoomConnectionLabel(rm.connection_status, rm.connection_label);
           if (rm.connection_status === "terhubung") badgeClass = "pill-green";
           else if (rm.connection_status === "tidur_terjadwal") badgeClass = "pill-blue";
           else if (rm.connection_status === "terputus") badgeClass = "pill-red";
 
           const onThisPc = localRoomIds.has(rm.id)
-            ? `<span class="pill pill-blue" style="font-size:10.5px;padding:1px 7px;">Di PC ini</span>`
+            ? `<span class="pill pill-blue" style="font-size:10.5px;padding:1px 7px;">${tr("Di PC ini", "On this PC")}</span>`
             : "";
 
           return `
@@ -2453,7 +2974,7 @@
               <div>
                 <div style="font-size:13.5px;font-weight:800;color:var(--navy);line-height:1.3;">${escapeHtml(rm.name)}</div>
                 <div style="font-size:11.5px;font-weight:600;color:var(--muted);margin-top:2px;">
-                  ${escapeHtml(rm.building_location)} · ${rm.capacity} orang
+                  ${escapeHtml(rm.building_location)} · ${rm.capacity} ${tr("orang", "seats")}
                 </div>
               </div>
               <div class="row" style="gap:5px;">
@@ -2479,7 +3000,7 @@
       const chev = document.getElementById("camAdvancedChevron");
       if (box) box.classList.toggle("hidden", !expanded);
       if (btn) btn.setAttribute("aria-expanded", expanded ? "true" : "false");
-      if (chev) chev.textContent = expanded ? "Tutup" : "Buka";
+      if (chev) chev.textContent = expanded ? tr("Tutup", "Close") : tr("Buka", "Open");
     }
 
     function toggleAdvancedCameraOptions() {
@@ -2525,9 +3046,12 @@
       const lbl = document.getElementById("rescanBtnLabel");
       const icon = document.getElementById("rescanIcon");
       if (btn) btn.disabled = true;
-      if (lbl) lbl.textContent = includeNetwork ? "Memindai Wi-Fi..." : "Memuat...";
+      if (lbl) lbl.textContent = includeNetwork ? tr("Memindai Wi-Fi...", "Scanning Wi-Fi...") : tr("Memuat...", "Loading...");
       if (icon) icon.classList.add("is-spinning");
-      listEl.innerHTML = `<div style="grid-column:1/-1;font-size:12.5px;color:var(--muted);padding:12px;">Memindai kamera perangkat, OBS Virtual Camera, USB, dan jaringan...</div>`;
+      listEl.innerHTML = `<div style="grid-column:1/-1;font-size:12.5px;color:var(--muted);padding:12px;">${tr(
+        "Memindai kamera perangkat, OBS Virtual Camera, USB, dan jaringan...",
+        "Scanning built-in cameras, OBS Virtual Camera, USB devices, and network..."
+      )}</div>`;
 
       try {
         const res = await apiCall(`/api/cameras/discover?network=${includeNetwork}`);
@@ -2541,7 +3065,7 @@
         listEl.innerHTML = `<div style="grid-column:1/-1;" class="alert-box alert-red">${escapeHtml(err.message)}</div>`;
       } finally {
         if (btn) btn.disabled = false;
-        if (lbl) lbl.textContent = "Pindai Ulang Kamera";
+        if (lbl) lbl.textContent = tr("Pindai Ulang Kamera", "Rescan Cameras");
         if (icon) icon.classList.remove("is-spinning");
       }
     }
@@ -2549,7 +3073,10 @@
     function renderDiscoveredCameras(selectedIdx) {
       const listEl = document.getElementById("discoveredCamerasList");
       if (!discoveredCameras.length) {
-        listEl.innerHTML = `<div style="grid-column:1/-1;font-size:12.5px;color:var(--muted);padding:12px;">Belum ada kamera terdeteksi otomatis. Klik "Pindai Ulang Kamera" atau buka opsi CCTV IP / URL Manual di bawah.</div>`;
+        listEl.innerHTML = `<div style="grid-column:1/-1;font-size:12.5px;color:var(--muted);padding:12px;">${tr(
+          'Belum ada kamera terdeteksi otomatis. Klik "Pindai Ulang Kamera" atau buka opsi CCTV IP / URL Manual di bawah.',
+          'No cameras detected automatically yet. Click "Rescan Cameras" or open the IP CCTV / Manual URL option below.'
+        )}</div>`;
         return;
       }
 
@@ -2562,20 +3089,23 @@
         });
 
       if (!rows.length) {
-        listEl.innerHTML = `<div style="grid-column:1/-1;font-size:12.5px;color:var(--muted);padding:12px;">Tidak ada kamera yang cocok dengan kata kunci filter.</div>`;
+        listEl.innerHTML = `<div style="grid-column:1/-1;font-size:12.5px;color:var(--muted);padding:12px;">${tr(
+          "Tidak ada kamera yang cocok dengan kata kunci filter.",
+          "No cameras match the filter keyword."
+        )}</div>`;
         return;
       }
 
       listEl.innerHTML = rows
         .map(({ cam, idx }) => {
           const isSel = idx === selectedIdx && activeCamTab === "auto";
-          let kindLabel = "USB / Bawaan";
+          let kindLabel = tr("USB / Bawaan", "USB / Built-in");
           let pillCls = "pill-green";
           if (cam.kind === "virtual") {
             kindLabel = "OBS / Virtual";
             pillCls = "pill-amber";
           } else if (cam.kind === "network") {
-            kindLabel = "CCTV Wi-Fi";
+            kindLabel = tr("CCTV Wi-Fi", "Wi-Fi CCTV");
             pillCls = "pill-blue";
           }
 
@@ -2657,7 +3187,10 @@
       const previewEl = document.getElementById("presetPreviewText");
 
       if (!host) {
-        previewEl.textContent = "Masukkan alamat IP kamera atau NVR (contoh: 192.168.1.42).";
+        previewEl.textContent = tr(
+          "Masukkan alamat IP kamera atau NVR (contoh: 192.168.1.42).",
+          "Enter the camera or NVR IP address (example: 192.168.1.42)."
+        );
         updateStickyPairSummary();
         return;
       }
@@ -2692,7 +3225,7 @@
       const lbl = document.getElementById("manualLabelInput").value.trim();
       selectedCamera = {
         source: src,
-        label: lbl || (/^\d+$/.test(src) ? `Kamera #${src}` : src) || "Kamera Manual",
+        label: lbl || (/^\d+$/.test(src) ? tr(`Kamera #${src}`, `Camera #${src}`) : src) || tr("Kamera Manual", "Manual Camera"),
         kind: src.startsWith("rtsp://") || src.startsWith("http") ? "network" : "local",
         host: "",
         requires_credentials: false,
@@ -2702,24 +3235,28 @@
 
     function updateStickyPairSummary() {
       const rm = facultyRooms.find((r) => r.id === selectedRoomId);
-      const roomTxt = rm ? `${rm.name} (${rm.capacity} orang)` : "Belum pilih ruangan";
+      const roomTxt = rm
+        ? `${rm.name} (${rm.capacity} ${tr("orang", "seats")})`
+        : tr("Belum pilih ruangan", "No room selected");
       const camTxt = selectedCamera?.source
         ? `${selectedCamera.label}`
-        : "Belum pilih kamera";
+        : tr("Belum pilih kamera", "No camera selected");
 
       const s1 = document.getElementById("step1RoomSummary");
       if (s1) {
         s1.textContent = rm
-          ? `${rm.name} · ${rm.building_location} (${rm.capacity} orang)`
-          : "Pilih satu ruangan di atas untuk melanjutkan";
+          ? `${rm.name} · ${rm.building_location} (${rm.capacity} ${tr("orang", "seats")})`
+          : tr("Pilih satu ruangan di atas untuk melanjutkan", "Select one room above to continue");
       }
       const s2Ctx = document.getElementById("step2RoomContext");
       if (s2Ctx) {
-        s2Ctx.textContent = rm ? `${rm.name} (${rm.building_location})` : "Belum dipilih";
+        s2Ctx.textContent = rm
+          ? `${rm.name} (${rm.building_location})`
+          : tr("Belum dipilih", "Not selected");
       }
       const el = document.getElementById("stickyPairSummary");
       if (el) {
-        el.textContent = `${roomTxt} · Kamera: ${camTxt}`;
+        el.textContent = `${roomTxt} · ${tr("Kamera", "Camera")}: ${camTxt}`;
       }
       const r3 = document.getElementById("step3RoomTxt");
       const c3 = document.getElementById("step3CamTxt");
@@ -2729,8 +3266,11 @@
       if (roi3) {
         roi3.textContent =
           roiPolygonPoints.length >= 3
-            ? `Area pilihan (${roiPolygonPoints.length} titik sudut)`
-            : "Seluruh foto (Full Frame)";
+            ? tr(
+                `Area pilihan (${roiPolygonPoints.length} titik sudut)`,
+                `Custom area (${roiPolygonPoints.length} vertices)`
+              )
+            : tr("Seluruh foto (Full Frame)", "Full photo (Full Frame)");
       }
       updateRoiBadges();
     }
@@ -2741,13 +3281,13 @@
       if (pill) {
         if (n >= 3) {
           pill.className = "pill pill-green";
-          pill.textContent = `Area pilihan (${n} titik)`;
+          pill.textContent = tr(`Area pilihan (${n} titik)`, `Custom area (${n} pts)`);
         } else if (n > 0) {
           pill.className = "pill pill-amber";
-          pill.textContent = `Tambah ${3 - n} titik lagi`;
+          pill.textContent = tr(`Tambah ${3 - n} titik lagi`, `Add ${3 - n} more point(s)`);
         } else {
           pill.className = "pill pill-blue";
-          pill.textContent = "Seluruh foto";
+          pill.textContent = tr("Seluruh foto", "Full photo");
         }
       }
     }
@@ -2837,16 +3377,22 @@
 
       if (!selectedCamera.source) {
         fb.className = "alert-box alert-red";
-        fb.textContent = "Pilih sumber kamera terlebih dahulu pada Langkah 2.";
+        fb.textContent = tr(
+          "Pilih sumber kamera terlebih dahulu pada Langkah 2.",
+          "Select a camera source in Step 2 first."
+        );
         fb.classList.remove("hidden");
         return;
       }
 
       fb.classList.add("hidden");
       btn.disabled = true;
-      btn.textContent = "Mengambil foto...";
+      btn.textContent = tr("Mengambil foto...", "Capturing photo...");
       if (!roiSnapshotUrl) {
-        emptyEl.textContent = "Mengambil 1 foto snapshot lokal dari kamera (RAM)...";
+        emptyEl.textContent = tr(
+          "Mengambil 1 foto snapshot lokal dari kamera (RAM)...",
+          "Capturing 1 local camera snapshot (RAM)..."
+        );
         emptyEl.classList.remove("hidden");
         mediaBox.classList.add("hidden");
       }
@@ -2866,14 +3412,20 @@
         img.src = roiSnapshotUrl;
       } catch (err) {
         fb.className = "alert-box alert-red";
-        fb.textContent = `Gagal mengambil foto kamera: ${err.message}. Periksa koneksi kamera atau kembali ke Langkah 2 untuk mengganti sumber kamera.`;
+        fb.textContent = tr(
+          `Gagal mengambil foto kamera: ${err.message}. Periksa koneksi kamera atau kembali ke Langkah 2 untuk mengganti sumber kamera.`,
+          `Failed to capture camera photo: ${err.message}. Check camera connection or return to Step 2 to pick another camera.`
+        );
         fb.classList.remove("hidden");
-        emptyEl.textContent = "Foto kamera belum tersedia. Periksa koneksi kamera lalu klik Ambil Ulang Foto.";
+        emptyEl.textContent = tr(
+          "Foto kamera belum tersedia. Periksa koneksi kamera lalu klik Ambil Ulang Foto.",
+          "Camera photo is unavailable. Check the camera connection then click Retake Photo."
+        );
         emptyEl.classList.remove("hidden");
         mediaBox.classList.add("hidden");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Ambil Ulang Foto";
+        btn.textContent = tr("Ambil Ulang Foto", "Retake Photo");
       }
     }
 
@@ -2882,11 +3434,11 @@
       if (activeCamTab === "manual") syncManualSelection();
 
       if (step >= 2 && !selectedRoomId) {
-        alert("Pilih ruangan terlebih dahulu pada Langkah 1.");
+        alert(tr("Pilih ruangan terlebih dahulu pada Langkah 1.", "Select a room in Step 1 first."));
         return;
       }
       if (step >= 3 && !selectedCamera.source) {
-        alert("Pilih sumber kamera terlebih dahulu pada Langkah 2.");
+        alert(tr("Pilih sumber kamera terlebih dahulu pada Langkah 2.", "Select a camera source in Step 2 first."));
         return;
       }
 
@@ -2927,13 +3479,16 @@
 
       if (!selectedCamera.source) {
         area.className = "card alert-red";
-        area.textContent = "Pilih sumber kamera terlebih dahulu pada Langkah 2.";
+        area.textContent = tr(
+          "Pilih sumber kamera terlebih dahulu pada Langkah 2.",
+          "Select a camera source in Step 2 first."
+        );
         area.classList.remove("hidden");
         return;
       }
 
       btn.disabled = true;
-      btn.textContent = "Menguji kamera...";
+      btn.textContent = tr("Menguji kamera...", "Testing camera...");
       area.classList.add("hidden");
 
       try {
@@ -2951,25 +3506,25 @@
         area.innerHTML = `
           <div class="row" style="justify-content:space-between;margin-bottom:12px;">
             <strong style="font-size:14.5px;color:var(--green-fg);">
-              Uji Berhasil · Terdeteksi ${res.total_count} orang
+              ${tr(`Uji Berhasil · Terdeteksi ${res.total_count} orang`, `Test Passed · ${res.total_count} people detected`)}
             </strong>
-            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('testResultArea').classList.add('hidden')">Tutup Hasil Uji</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('testResultArea').classList.add('hidden')">${tr("Tutup Hasil Uji", "Close Test Result")}</button>
           </div>
-          ${res.preview_data_url ? `<img class="preview-img" style="max-height:360px;object-fit:contain;" src="${res.preview_data_url}" alt="Hasil deteksi gambar uji lokal" />` : ""}
+          ${res.preview_data_url ? `<img class="preview-img" style="max-height:360px;object-fit:contain;" src="${res.preview_data_url}" alt="${tr("Hasil deteksi gambar uji lokal", "Local test detection preview")}" />` : ""}
         `;
         area.classList.remove("hidden");
       } catch (err) {
         area.className = "card";
         area.innerHTML = `
           <div class="alert-box alert-red" style="margin-top:0;">
-            <div style="font-size:14px;font-weight:800;">Kamera tidak merespons</div>
+            <div style="font-size:14px;font-weight:800;">${tr("Kamera tidak merespons", "Camera not responding")}</div>
             <div style="font-size:12.5px;font-weight:500;margin-top:4px;">${escapeHtml(err.message)}</div>
           </div>
         `;
         area.classList.remove("hidden");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Uji Deteksi Sekarang";
+        btn.textContent = tr("Uji Deteksi Sekarang", "Test Detection Now");
       }
     }
 
@@ -2978,31 +3533,31 @@
       if (activeCamTab === "manual") syncManualSelection();
 
       if (!appState?.config?.has_api_key) {
-        alert("Verifikasi Kunci API Fakultas terlebih dahulu pada Menu 1.");
+        alert(tr("Verifikasi Kunci API Fakultas terlebih dahulu pada Menu 1.", "Verify your Faculty API Key in Menu 1 first."));
         switchMainView("api");
         return;
       }
       if (!selectedRoomId) {
-        alert("Pilih ruangan terlebih dahulu pada Langkah 1.");
+        alert(tr("Pilih ruangan terlebih dahulu pada Langkah 1.", "Select a room in Step 1 first."));
         void goToPairStep(1);
         return;
       }
       if (!selectedCamera.source) {
-        alert("Pilih sumber kamera terlebih dahulu pada Langkah 2.");
+        alert(tr("Pilih sumber kamera terlebih dahulu pada Langkah 2.", "Select a camera source in Step 2 first."));
         void goToPairStep(2);
         return;
       }
 
       const roomObj = facultyRooms.find((r) => r.id === selectedRoomId) || {
         id: selectedRoomId,
-        name: "Ruang Fakultas",
+        name: tr("Ruang Fakultas", "Faculty Room"),
         building_location: "-",
         capacity: 35,
       };
 
       const btn = document.getElementById("saveStreamBtn");
       btn.disabled = true;
-      btn.textContent = "Menyimpan...";
+      btn.textContent = tr("Menyimpan...", "Saving...");
       try {
         const res = await apiCall("/api/streams", {
           method: "POST",
@@ -3037,7 +3592,7 @@
         alert(err.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Aktifkan Pemantauan";
+        btn.textContent = tr("Aktifkan Pemantauan", "Activate Monitoring");
       }
     }
 
@@ -3060,74 +3615,81 @@
 
     function getStreamStatusMeta(st) {
       let pillClass = "pill-green";
-      let statusLabel = "Berjalan";
+      let statusLabel = tr("Berjalan", "Running");
       if (st.status === "dijeda") {
         pillClass = "pill-amber";
-        statusLabel = "Dijeda";
+        statusLabel = tr("Dijeda", "Paused");
       } else if (st.status === "tidur_terjadwal") {
         pillClass = "pill-blue";
-        statusLabel = "Tidur Terjadwal";
+        statusLabel = tr("Tidur Terjadwal", "Scheduled Sleep");
       } else if (st.status === "gagal_kamera") {
         pillClass = "pill-red";
-        statusLabel = "Gagal Kamera";
+        statusLabel = tr("Gagal Kamera", "Camera Error");
       } else if (st.status === "gagal_server") {
         pillClass = "pill-red";
-        statusLabel = "Gagal Server";
+        statusLabel = tr("Gagal Server", "Server Error");
       }
 
       const hasCount = st.last_count !== null && st.last_count !== undefined;
       const countDisplay = hasCount
-        ? `${st.last_count} orang`
+        ? `${st.last_count} ${tr("orang", "people")}`
         : st.status === "tidur_terjadwal"
-          ? "Tidur hemat"
-          : "Menunggu...";
+          ? tr("Tidur hemat", "Power sleep")
+          : tr("Menunggu...", "Waiting...");
 
       const cap = Math.max(1, Number(st.capacity || 30));
       const pct = hasCount ? Math.min(100, Math.round((st.last_count / cap) * 100)) : 0;
+      const barInactive = !hasCount || st.status === "tidur_terjadwal";
       let barColor = "#159FEA";
-      let filledSegments = 0;
-      if (hasCount) {
+      let barWidthPct = 0;
+      if (!barInactive) {
         if (pct >= 85) {
           barColor = "#D9383A";
-          filledSegments = 4;
+          barWidthPct = Math.min(100, Math.max(6, pct));
         } else if (pct >= 50) {
           barColor = "#D98200";
-          filledSegments = 3;
+          barWidthPct = Math.min(100, Math.max(6, pct));
         } else if (st.last_count > 0) {
           barColor = "#16A36E";
-          filledSegments = 2;
+          barWidthPct = Math.min(100, Math.max(6, pct));
         } else {
           barColor = "#159FEA";
-          filledSegments = 0;
+          barWidthPct = 4;
         }
       }
 
-      const capLabel = hasCount ? `${st.last_count} / ${cap} orang (${pct}%)` : `Kapasitas ${cap} orang`;
+      const capLabel = hasCount
+        ? `${st.last_count} / ${cap} ${tr("orang", "seats")} (${pct}%)`
+        : tr(`Kapasitas ${cap} orang`, `Capacity ${cap} seats`);
 
       const countdownText =
         !st.enabled || appState?.global_paused
-          ? "Pemantauan dijeda"
+          ? tr("Pemantauan dijeda", "Monitoring paused")
           : st.status === "tidur_terjadwal"
-            ? `Istirahat (${st.sleep_hint || "Ruang tutup"})`
-            : `Berikutnya ${formatCountdown(st.seconds_until_next)} (tiap ${st.interval_seconds} dtk)`;
-
-      const normalizeHistoryStatus = (txt) => {
-        if (!txt || txt === "202 diterima") return "Terkirim";
-        return txt;
-      };
+            ? tr(
+                `Istirahat (${translateSleepHint(st.sleep_hint)})`,
+                `Sleeping (${translateSleepHint(st.sleep_hint)})`
+              )
+            : tr(
+                `Berikutnya ${formatCountdown(st.seconds_until_next)} (tiap ${st.interval_seconds} dtk)`,
+                `Next in ${formatCountdown(st.seconds_until_next)} (every ${st.interval_seconds}s)`
+              );
 
       const historyHtml = (st.history || []).length
         ? st.history
             .map(
               (h) => `
             <div class="history-row">
-              <span>${escapeHtml(h.time_wib)} · ${escapeHtml(normalizeHistoryStatus(h.status_text))}</span>
-              <strong style="color:var(--navy);">${h.count !== null ? `${h.count} orang` : "--"}</strong>
+              <span>${escapeHtml(h.time_wib)} · ${escapeHtml(translateHistoryStatus(h.status_text))}</span>
+              <strong style="color:var(--navy);">${h.count !== null ? `${h.count} ${tr("orang", "people")}` : "--"}</strong>
             </div>
           `
             )
             .join("")
-        : `<div style="font-size:12px;color:var(--muted);">Belum ada data yang dikirim pada sesi ini.</div>`;
+        : `<div style="font-size:12px;color:var(--muted);">${tr(
+            "Belum ada data yang dikirim pada sesi ini.",
+            "No data has been sent in this session yet."
+          )}</div>`;
 
       const isRunning = st.enabled && !appState?.global_paused;
       return {
@@ -3136,7 +3698,8 @@
         countDisplay,
         pct,
         barColor,
-        filledSegments,
+        barWidthPct,
+        barInactive,
         capLabel,
         countdownText,
         historyHtml,
@@ -3168,11 +3731,11 @@
       const cPau = streams.filter((s) => s.status === "dijeda").length;
       const cErr = streams.filter((s) => s.status === "gagal_kamera" || s.status === "gagal_server").length;
 
-      document.getElementById("flt-all").textContent = `Semua (${cAll})`;
-      document.getElementById("flt-berjalan").textContent = `Berjalan (${cRun})`;
-      document.getElementById("flt-tidur").textContent = `Tidur (${cSlp})`;
-      document.getElementById("flt-dijeda").textContent = `Dijeda (${cPau})`;
-      document.getElementById("flt-gagal").textContent = `Gagal (${cErr})`;
+      document.getElementById("flt-all").textContent = tr(`Semua (${cAll})`, `All (${cAll})`);
+      document.getElementById("flt-berjalan").textContent = tr(`Berjalan (${cRun})`, `Running (${cRun})`);
+      document.getElementById("flt-tidur").textContent = tr(`Tidur (${cSlp})`, `Sleeping (${cSlp})`);
+      document.getElementById("flt-dijeda").textContent = tr(`Dijeda (${cPau})`, `Paused (${cPau})`);
+      document.getElementById("flt-gagal").textContent = tr(`Gagal (${cErr})`, `Failed (${cErr})`);
 
       document.getElementById("kpiRunning").textContent = String(cRun);
       document.getElementById("kpiSleeping").textContent = String(cSlp);
@@ -3192,14 +3755,23 @@
 
       const container = document.getElementById("streamsListContainer");
       if (!allStreams.length) {
-        lastMonitorSignature = "empty";
+        lastMonitorSignature = `empty|${currentLang}`;
         container.innerHTML = `
           <div class="card" style="text-align:center;padding:42px 20px;">
-            <h2 style="font-size:17px;font-weight:800;margin:0;">Belum ada kamera yang dipasangkan di PC ini</h2>
+            <h2 style="font-size:17px;font-weight:800;margin:0;">${tr(
+              "Belum ada kamera yang dipasangkan di PC ini",
+              "No cameras paired on this PC yet"
+            )}</h2>
             <p style="font-size:13.5px;color:var(--muted);margin:6px auto 18px;max-width:460px;">
-              Hubungkan kamera laptop, Webcam USB, OBS Virtual Camera, atau CCTV Wi-Fi ke ruangan fakultas untuk mulai memantau okupansi.
+              ${tr(
+                "Hubungkan kamera laptop, Webcam USB, OBS Virtual Camera, atau CCTV Wi-Fi ke ruangan fakultas untuk mulai memantau okupansi.",
+                "Connect a laptop camera, USB Webcam, OBS Virtual Camera, or Wi-Fi CCTV to a faculty room to start monitoring occupancy."
+              )}
             </p>
-            <button type="button" class="btn btn-primary" onclick="openNewStreamWizard()">+ Pasang Kamera Pertama</button>
+            <button type="button" class="btn btn-primary" onclick="openNewStreamWizard()">${tr(
+              "+ Pasang Kamera Pertama",
+              "+ Pair First Camera"
+            )}</button>
           </div>
         `;
         return;
@@ -3207,19 +3779,22 @@
 
       const filtered = getFilteredStreams();
       if (!filtered.length) {
-        lastMonitorSignature = "nomatch";
+        lastMonitorSignature = `nomatch|${currentLang}`;
         container.innerHTML = `
           <div class="card" style="text-align:center;padding:30px 20px;">
-            <p style="font-size:14.5px;font-weight:700;margin:0;">Tidak ada saluran kamera yang cocok dengan filter saat ini.</p>
+            <p style="font-size:14.5px;font-weight:700;margin:0;">${tr(
+              "Tidak ada saluran kamera yang cocok dengan filter saat ini.",
+              "No camera channels match the current filter."
+            )}</p>
             <button type="button" class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="document.getElementById('monitorSearchInput').value='';setMonitorStatusFilter('all');">
-              Reset Pencarian & Filter
+              ${tr("Reset Pencarian & Filter", "Reset Search & Filter")}
             </button>
           </div>
         `;
         return;
       }
 
-      const sig = computeMonitorSignature(filtered);
+      const sig = `${currentLang}|${computeMonitorSignature(filtered)}`;
       if (!forceRebuild && sig === lastMonitorSignature) {
         updateMonitorCardsOrRowsInPlace(filtered);
         return;
@@ -3247,16 +3822,11 @@
                     <div class="tile-count-row">
                       <span id="st-count-${escapeHtml(st.stream_id)}" class="tile-big-count">${escapeHtml(meta.countDisplay)}</span>
                       <span id="st-sent-${escapeHtml(st.stream_id)}" style="font-size:11.5px;font-weight:700;color:var(--muted);">
-                        ${escapeHtml(st.last_sent_wib ? `Kirim ${st.last_sent_wib}` : "Belum terkirim")}
+                        ${escapeHtml(st.last_sent_wib ? tr(`Kirim ${st.last_sent_wib}`, `Sent ${st.last_sent_wib}`) : tr("Belum terkirim", "Not sent yet"))}
                       </span>
                     </div>
-                    <div id="st-seg-${escapeHtml(st.stream_id)}" class="seg-meter" aria-label="Indikator okupansi 4 segmen">
-                      ${[0, 1, 2, 3]
-                        .map(
-                          (idx) =>
-                            `<span class="seg-bar" style="background:${idx < meta.filledSegments ? meta.barColor : "#DCEAF5"};"></span>`
-                        )
-                        .join("")}
+                    <div id="st-seg-${escapeHtml(st.stream_id)}" class="seg-meter ${meta.barInactive ? "is-inactive" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${meta.barInactive ? 0 : meta.pct}" aria-label="${tr("Tingkat keterisian ruang", "Room occupancy level")}">
+                      <span class="seg-bar" style="width:${meta.barWidthPct}%;background:${meta.barColor};"></span>
                     </div>
                     <div class="row" style="justify-content:space-between;font-size:11.5px;color:var(--muted);">
                       <span id="st-cap-${escapeHtml(st.stream_id)}" style="font-weight:700;">${escapeHtml(meta.capLabel)}</span>
@@ -3270,13 +3840,13 @@
 
                   <div class="row" style="gap:7px;">
                     <button type="button" class="btn btn-soft btn-sm" style="flex:1.3;" onclick="openStreamDetailPage('${escapeHtml(st.stream_id)}')">
-                      Detail &amp; Snapshot
+                      ${tr("Detail &amp; Snapshot", "Details &amp; Snapshot")}
                     </button>
                     <button type="button" class="btn btn-outline btn-sm" style="flex:0.8;" onclick="triggerStreamNow('${escapeHtml(st.stream_id)}')">
-                      Kirim
+                      ${tr("Kirim", "Send")}
                     </button>
                     <button id="st-pausebtn-${escapeHtml(st.stream_id)}" type="button" class="btn btn-outline btn-sm" style="flex:0.8;" onclick="toggleStreamEnabled('${escapeHtml(st.stream_id)}', ${!meta.isRunning})">
-                      ${meta.isRunning ? "Jeda" : "Lanjut"}
+                      ${meta.isRunning ? tr("Jeda", "Pause") : tr("Lanjut", "Resume")}
                     </button>
                   </div>
                 </article>
@@ -3303,17 +3873,20 @@
 
         const segEl = document.getElementById(`st-seg-${st.stream_id}`);
         if (segEl) {
-          const bars = segEl.querySelectorAll(".seg-bar");
-          bars.forEach((bar, idx) => {
-            bar.style.background = idx < meta.filledSegments ? meta.barColor : "#DCEAF5";
-          });
+          segEl.classList.toggle("is-inactive", meta.barInactive);
+          segEl.setAttribute("aria-valuenow", String(meta.barInactive ? 0 : meta.pct));
+          const bar = segEl.querySelector(".seg-bar");
+          if (bar) {
+            bar.style.width = `${meta.barWidthPct}%`;
+            bar.style.background = meta.barColor;
+          }
         }
 
         const sentEl = document.getElementById(`st-sent-${st.stream_id}`);
         if (sentEl) {
           sentEl.textContent = st.last_sent_wib
-            ? `Kirim ${st.last_sent_wib}`
-            : "Belum terkirim";
+            ? tr(`Kirim ${st.last_sent_wib}`, `Sent ${st.last_sent_wib}`)
+            : tr("Belum terkirim", "Not sent yet");
         }
 
         const nextEl = document.getElementById(`st-next-${st.stream_id}`);
@@ -3331,7 +3904,7 @@
 
         const pauseBtn = document.getElementById(`st-pausebtn-${st.stream_id}`);
         if (pauseBtn) {
-          pauseBtn.textContent = meta.isRunning ? "Jeda" : "Lanjut";
+          pauseBtn.textContent = meta.isRunning ? tr("Jeda", "Pause") : tr("Lanjut", "Resume");
           pauseBtn.onclick = () => toggleStreamEnabled(st.stream_id, !meta.isRunning);
         }
       }
@@ -3377,31 +3950,45 @@
       const roiBadge = document.getElementById("detailRoiBadge");
       if (roiBadge) {
         roiBadge.className = hasRoi ? "pill pill-green" : "pill pill-blue";
-        roiBadge.textContent = hasRoi ? `ROI Aktif (${st.roi_polygon.length} titik)` : "Full Frame";
+        roiBadge.textContent = hasRoi
+          ? tr(`ROI Aktif (${st.roi_polygon.length} titik)`, `ROI Active (${st.roi_polygon.length} pts)`)
+          : "Full Frame";
       }
       const roiSummary = document.getElementById("detailRoiSummary");
       if (roiSummary) {
         roiSummary.textContent = hasRoi
-          ? `Poligon aktif (${st.roi_polygon.length} titik sudut)`
-          : "Full Frame (seluruh area dihitung)";
+          ? tr(
+              `Poligon aktif (${st.roi_polygon.length} titik sudut)`,
+              `Active polygon (${st.roi_polygon.length} vertices)`
+            )
+          : tr(
+              "Full Frame (seluruh area dihitung)",
+              "Full Frame (entire area counted)"
+            );
       }
 
       document.getElementById("detailTitle").textContent = st.room_name;
-      document.getElementById("detailSub").textContent = `${st.building_location} · Kapasitas ${st.capacity} orang`;
+      document.getElementById("detailSub").textContent = tr(
+        `${st.building_location} · Kapasitas ${st.capacity} orang`,
+        `${st.building_location} · Capacity ${st.capacity} seats`
+      );
       document.getElementById("detailCameraSummary").textContent = `${st.camera_label} · ${st.camera_source_masked}`;
       document.getElementById("detailSent").textContent = st.last_sent_wib
-        ? `Kirim ${st.last_sent_wib}`
-        : "Belum terkirim";
+        ? tr(`Kirim ${st.last_sent_wib}`, `Sent ${st.last_sent_wib}`)
+        : tr("Belum terkirim", "Not sent yet");
       document.getElementById("detailCount").textContent = meta.countDisplay;
       document.getElementById("detailCap").textContent = meta.capLabel;
       document.getElementById("detailNext").textContent = meta.countdownText;
 
       const segEl = document.getElementById("detailSeg");
       if (segEl) {
-        const bars = segEl.querySelectorAll(".seg-bar");
-        bars.forEach((bar, idx) => {
-          bar.style.background = idx < meta.filledSegments ? meta.barColor : "#DCEAF5";
-        });
+        segEl.classList.toggle("is-inactive", meta.barInactive);
+        segEl.setAttribute("aria-valuenow", String(meta.barInactive ? 0 : meta.pct));
+        const bar = segEl.querySelector(".seg-bar");
+        if (bar) {
+          bar.style.width = `${meta.barWidthPct}%`;
+          bar.style.background = meta.barColor;
+        }
       }
 
       const errEl = document.getElementById("detailErr");
@@ -3418,7 +4005,11 @@
       }
 
       const pBtn = document.getElementById("detailPauseBtn");
-      if (pBtn) pBtn.textContent = meta.isRunning ? "Jeda Pemantauan" : "Lanjutkan Pemantauan";
+      if (pBtn) {
+        pBtn.textContent = meta.isRunning
+          ? tr("Jeda Pemantauan", "Pause Monitoring")
+          : tr("Lanjutkan Pemantauan", "Resume Monitoring");
+      }
 
       document.getElementById("detailHist").innerHTML = meta.historyHtml;
     }
@@ -3437,10 +4028,16 @@
 
       if (btn) {
         btn.disabled = true;
-        btn.textContent = "Mengambil...";
+        btn.textContent = tr("Mengambil...", "Capturing...");
       }
       if (errEl) errEl.classList.add("hidden");
-      if (metaEl) metaEl.textContent = "Mengambil 1 frame snapshot deteksi lokal...";
+      lastDetailSnapInfo = null;
+      if (metaEl) {
+        metaEl.textContent = tr(
+          "Mengambil 1 frame snapshot deteksi lokal...",
+          "Capturing 1 local detection snapshot frame..."
+        );
+      }
       if (imgEl && imgEl.classList.contains("hidden") && loadingEl) {
         loadingEl.classList.remove("hidden");
       }
@@ -3465,29 +4062,40 @@
           imgEl.classList.remove("hidden");
           if (loadingEl) loadingEl.classList.add("hidden");
         }
-        const nowTime = new Date().toLocaleTimeString("id-ID", {
+        const nowTime = new Date().toLocaleTimeString(currentLang === "en" ? "en-GB" : "id-ID", {
           hour: "2-digit",
           minute: "2-digit",
           second: "2-digit",
         });
-        const roiInfo = res.roi_active
-          ? `ROI aktif (${res.roi_ignored_count || 0} di luar zona)`
-          : "Full Frame";
-        if (metaEl) {
-          metaEl.textContent = `Snapshot ${nowTime} · ${res.total_count} orang terdeteksi · ${roiInfo}`;
-        }
+        lastDetailSnapInfo = {
+          time: nowTime,
+          totalCount: res.total_count,
+          roiActive: Boolean(res.roi_active),
+          roiIgnored: res.roi_ignored_count || 0,
+        };
+        renderLastDetailSnapMeta();
       } catch (err) {
         if (reqId !== detailSnapshotReqSeq) return;
         if (loadingEl) loadingEl.classList.add("hidden");
-        if (metaEl) metaEl.textContent = "Gagal mengambil snapshot dari kamera.";
+        if (metaEl) {
+          metaEl.textContent = tr(
+            "Gagal mengambil snapshot dari kamera.",
+            "Failed to capture snapshot from camera."
+          );
+        }
         if (errEl) {
-          errEl.textContent = err.message || "Gagal mengambil foto dari sumber kamera ini.";
+          errEl.textContent =
+            err.message ||
+            tr(
+              "Gagal mengambil foto dari sumber kamera ini.",
+              "Failed to capture photo from this camera source."
+            );
           errEl.classList.remove("hidden");
         }
       } finally {
         if (reqId === detailSnapshotReqSeq && btn) {
           btn.disabled = false;
-          btn.textContent = "Ambil Ulang Foto";
+          btn.textContent = tr("Ambil Ulang Foto", "Retake Photo");
         }
       }
     }
@@ -3499,10 +4107,10 @@
       if (badge) {
         if (n >= 3) {
           badge.className = "pill pill-green";
-          badge.textContent = `ROI Aktif (${n} titik)`;
+          badge.textContent = tr(`ROI Aktif (${n} titik)`, `ROI Active (${n} pts)`);
         } else if (n > 0) {
           badge.className = "pill pill-amber";
-          badge.textContent = `Tambah ${3 - n} titik lagi`;
+          badge.textContent = tr(`Tambah ${3 - n} titik lagi`, `Add ${3 - n} more point(s)`);
         } else {
           badge.className = "pill pill-blue";
           badge.textContent = "Full Frame";
@@ -3511,8 +4119,14 @@
       if (hint) {
         hint.textContent =
           n >= 3
-            ? `Poligon siap disimpan (${n} titik). Klik Simpan Zona ROI untuk langsung menerapkan pada kamera ini.`
-            : "Klik titik sudut area belajar pada foto (minimal 3 titik), atau kosongkan untuk menghitung seluruh frame.";
+            ? tr(
+                `Poligon siap disimpan (${n} titik). Klik Simpan Zona ROI untuk langsung menerapkan pada kamera ini.`,
+                `Polygon ready to save (${n} points). Click Save ROI Zone to apply immediately to this camera.`
+              )
+            : tr(
+                "Klik titik sudut area belajar pada foto (minimal 3 titik), atau kosongkan untuk menghitung seluruh frame.",
+                "Click corner points of the study area on the photo (minimum 3 points), or leave empty to count the full frame."
+              );
       }
     }
 
@@ -3606,7 +4220,7 @@
 
       if (btn) {
         btn.disabled = true;
-        btn.textContent = "Mengambil...";
+        btn.textContent = tr("Mengambil...", "Capturing...");
       }
       if (fb) fb.classList.add("hidden");
       if (loadingEl) loadingEl.classList.remove("hidden");
@@ -3625,13 +4239,18 @@
       } catch (err) {
         if (loadingEl) loadingEl.classList.add("hidden");
         if (fb) {
-          fb.textContent = err.message || "Gagal mengambil foto bersih untuk edit ROI.";
+          fb.textContent =
+            err.message ||
+            tr(
+              "Gagal mengambil foto bersih untuk edit ROI.",
+              "Failed to capture clean photo for ROI editing."
+            );
           fb.classList.remove("hidden");
         }
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = "Ambil Foto Baru";
+          btn.textContent = tr("Ambil Foto Baru", "Take New Photo");
         }
       }
     }
@@ -3660,7 +4279,10 @@
       const fb = document.getElementById("detailRoiFeedback");
       if (detailRoiPoints.length > 0 && detailRoiPoints.length < 3) {
         if (fb) {
-          fb.textContent = "Zona ROI membutuhkan minimal 3 titik sudut, atau klik Hapus Poligon untuk Full Frame.";
+          fb.textContent = tr(
+            "Zona ROI membutuhkan minimal 3 titik sudut, atau klik Hapus Poligon untuk Full Frame.",
+            "ROI zone requires at least 3 vertices, or click Clear Polygon for Full Frame."
+          );
           fb.classList.remove("hidden");
         }
         return;
@@ -3669,7 +4291,7 @@
       const btn = document.getElementById("detailRoiSaveBtn");
       if (btn) {
         btn.disabled = true;
-        btn.textContent = "Menyimpan...";
+        btn.textContent = tr("Menyimpan...", "Saving...");
       }
       if (fb) fb.classList.add("hidden");
 
@@ -3687,13 +4309,13 @@
         await captureDetailAnnotatedSnapshot();
       } catch (err) {
         if (fb) {
-          fb.textContent = err.message || "Gagal menyimpan zona ROI.";
+          fb.textContent = err.message || tr("Gagal menyimpan zona ROI.", "Failed to save ROI zone.");
           fb.classList.remove("hidden");
         }
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = "Simpan Zona ROI";
+          btn.textContent = tr("Simpan Zona ROI", "Save ROI Zone");
         }
       }
     }
@@ -3750,12 +4372,18 @@
       roiSnapshotUrl = "";
       roiSnapshotCameraSource = "";
 
-      document.getElementById("pairPageTitle").textContent = `Edit Saluran: ${st.room_name}`;
+      document.getElementById("pairPageTitle").textContent = tr(
+        `Edit Saluran: ${st.room_name}`,
+        `Edit Channel: ${st.room_name}`
+      );
       document.getElementById("cancelEditBtn").classList.remove("hidden");
       document.getElementById("navPairBadge").classList.remove("hidden");
 
       const banner = document.getElementById("editModeBanner");
-      banner.textContent = `Mode Edit Aktif untuk ${st.room_name} (Kamera saat ini: ${st.camera_label} · ${st.camera_source_masked}). Pilih kamera baru lalu klik Simpan.`;
+      banner.textContent = tr(
+        `Mode Edit Aktif untuk ${st.room_name} (Kamera saat ini: ${st.camera_label} · ${st.camera_source_masked}). Pilih kamera baru lalu klik Simpan.`,
+        `Edit Mode Active for ${st.room_name} (Current camera: ${st.camera_label} · ${st.camera_source_masked}). Pick a new camera then click Activate Monitoring.`
+      );
       banner.classList.remove("hidden");
 
       document.getElementById("intervalSelect").value = String(st.interval_seconds || 120);
@@ -3798,8 +4426,9 @@
 
     async function triggerAllStreamsNow() {
       const btn = document.getElementById("triggerAllBtn");
+      const lbl = document.getElementById("triggerAllBtnLabel");
       btn.disabled = true;
-      btn.textContent = "Mengirim semua...";
+      if (lbl) lbl.textContent = tr("Mengirim semua...", "Sending all...");
       try {
         const res = await apiCall("/api/streams/trigger-all", { method: "POST" });
         if (res.state) applyState(res.state);
@@ -3808,12 +4437,21 @@
         alert(err.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Kirim Semua Sekarang";
+        if (lbl) lbl.textContent = tr("Kirim Semua Sekarang", "Send All Now");
       }
     }
 
     async function deleteStream(streamId, roomName) {
-      if (!confirm(`Hentikan dan hapus pemantauan kamera untuk ${roomName} di komputer ini?`)) return;
+      if (
+        !confirm(
+          tr(
+            `Hentikan dan hapus pemantauan kamera untuk ${roomName} di komputer ini?`,
+            `Stop and remove camera monitoring for ${roomName} on this PC?`
+          )
+        )
+      ) {
+        return;
+      }
       if (detailStreamId === streamId) closeStreamDetailPage();
       const res = await apiCall(`/api/streams/${streamId}`, { method: "DELETE" });
       applyState(res.state);
@@ -3831,7 +4469,7 @@
     // -------------------------------------------------------------------------
     // STATE SYNC & BOOTSTRAP
     // -------------------------------------------------------------------------
-    function applyState(state) {
+    function applyState(state, { forceMonitorRebuild = false } = {}) {
       appState = state;
       const cfg = state.config || {};
       const streams = state.streams || [];
@@ -3847,10 +4485,16 @@
       const apiBadge = document.getElementById("navApiBadge");
       const hourWib = new Date().getHours();
       const greeting =
-        hourWib < 11 ? "Selamat pagi" : hourWib < 15 ? "Selamat siang" : hourWib < 19 ? "Selamat sore" : "Selamat malam";
+        hourWib < 11
+          ? tr("Selamat pagi", "Good morning")
+          : hourWib < 15
+            ? tr("Selamat siang", "Good afternoon")
+            : hourWib < 19
+              ? tr("Selamat sore", "Good afternoon")
+              : tr("Selamat malam", "Good evening");
       const monGreetEl = document.getElementById("monHeroGreeting");
       if (monGreetEl) {
-        monGreetEl.textContent = `${greeting}, Operator PC`;
+        monGreetEl.textContent = tr(`${greeting}, Operator PC`, `${greeting}, PC Operator`);
       }
       const profileCard = document.getElementById("sidebarProfileCard");
       const profileStatus = document.getElementById("sidebarProfileStatus");
@@ -3858,11 +4502,11 @@
       const profileCampus = document.getElementById("sidebarProfileCampus");
 
       if (cfg.has_api_key) {
-        const fullFacultyName = cfg.faculty_name || "Fakultas Terhubung";
+        const fullFacultyName = cfg.faculty_name || tr("Fakultas Terhubung", "Connected Faculty");
         const fullCampusName = cfg.campus_name || "Universitas Indonesia";
 
         if (profileCard) profileCard.classList.remove("disconnected");
-        if (profileStatus) profileStatus.textContent = "Terhubung";
+        if (profileStatus) profileStatus.textContent = tr("Terhubung", "Connected");
         if (profileFaculty) profileFaculty.textContent = fullFacultyName;
         if (profileCampus) profileCampus.textContent = fullCampusName;
 
@@ -3872,23 +4516,26 @@
         }
         const kickerEl = document.getElementById("monHeroKicker");
         if (kickerEl) {
-          kickerEl.innerHTML = `<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg><span>${escapeHtml(fullFacultyName)} · Perangkat ${escapeHtml(cfg.agent_instance_id || "-")}</span>`;
+          kickerEl.innerHTML = `<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg><span>${escapeHtml(fullFacultyName)} · ${tr("Perangkat", "Device")} ${escapeHtml(cfg.agent_instance_id || "-")}</span>`;
         }
 
         document.getElementById("activeFacultyCard").classList.remove("hidden");
         document.getElementById("apiActiveFacultyTitle").textContent = `${fullFacultyName} · ${fullCampusName}`;
-        document.getElementById("apiActiveKeyMasked").textContent = `Kunci aktif: ${cfg.masked_api_key}`;
+        document.getElementById("apiActiveKeyMasked").textContent = tr(
+          `Kunci aktif: ${cfg.masked_api_key}`,
+          `Active key: ${cfg.masked_api_key}`
+        );
         document.getElementById("apiStatLocalStreams").textContent = String(streams.length);
         document.getElementById("monNoKeyCallout").classList.add("hidden");
         document.getElementById("pairNoKeyBanner").classList.add("hidden");
       } else {
         if (profileCard) profileCard.classList.add("disconnected");
-        if (profileStatus) profileStatus.textContent = "Belum Terhubung";
-        if (profileFaculty) profileFaculty.textContent = "Belum ada fakultas terhubung";
-        if (profileCampus) profileCampus.textContent = "Masukkan Kunci API Fakultas terlebih dahulu";
+        if (profileStatus) profileStatus.textContent = tr("Belum Terhubung", "Not Connected");
+        if (profileFaculty) profileFaculty.textContent = tr("Belum ada fakultas terhubung", "No faculty connected yet");
+        if (profileCampus) profileCampus.textContent = tr("Masukkan Kunci API Fakultas terlebih dahulu", "Enter your Faculty API Key first");
 
         apiBadge.className = "nav-badge pill-amber";
-        apiBadge.textContent = "Wajib";
+        apiBadge.textContent = tr("Wajib", "Required");
         document.getElementById("activeFacultyCard").classList.add("hidden");
         document.getElementById("monNoKeyCallout").classList.remove("hidden");
         document.getElementById("pairNoKeyBanner").classList.remove("hidden");
@@ -3900,24 +4547,23 @@
       const gBtn = document.getElementById("globalPauseBtn");
       if (state.global_paused) {
         gPill.className = "pill pill-amber";
-        gTxt.textContent = "Dijeda Sementara";
-        gBtn.textContent = "Lanjutkan Semua Kamera";
+        gTxt.textContent = tr("Dijeda Sementara", "Temporarily Paused");
+        gBtn.textContent = tr("Lanjutkan Semua Kamera", "Resume All Cameras");
       } else {
         gPill.className = "pill pill-green";
-        gTxt.textContent = "Berjalan";
-        gBtn.textContent = "Jeda Semua Kamera";
+        gTxt.textContent = tr("Berjalan", "Running");
+        gBtn.textContent = tr("Jeda Semua Kamera", "Pause All Cameras");
       }
 
       // Populate CCTV presets once
       const presetSel = document.getElementById("presetBrandSelect");
-      if (presetSel && !presetSel.options.length && state.cctv_presets) {
-        presetSel.innerHTML = state.cctv_presets
-          .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`)
-          .join("");
+      if (presetSel && state.cctv_presets && !cachedPresets.length) {
+        cachedPresets = state.cctv_presets;
+        updatePresetSelectLabels();
       }
 
       if (currentView === "monitor") {
-        renderMonitorView(false);
+        renderMonitorView(forceMonitorRebuild);
       }
       if (currentView === "detail" && detailStreamId) {
         syncStreamDetailInPlace(false);
@@ -3936,9 +4582,13 @@
     }
 
     async function bootstrap() {
+      applyStaticI18n();
       const state = await fetchState();
       if (state?.config?.has_api_key) {
-        document.getElementById("apiKeyInput").placeholder = `Tersimpan aktif (${state.config.masked_api_key})`;
+        document.getElementById("apiKeyInput").placeholder = tr(
+          `Tersimpan aktif (${state.config.masked_api_key})`,
+          `Saved & active (${state.config.masked_api_key})`
+        );
         await refreshRoomsList(true);
       }
 

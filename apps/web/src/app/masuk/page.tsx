@@ -20,6 +20,7 @@ import {
   KeyRound,
   Lock,
   Mail,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { isAllowedCampusEmail, useSelat } from "@/context/selat-context";
@@ -27,6 +28,9 @@ import { evaluatePasswordStrength } from "@/lib/password-strength";
 import { doesEmailMatchCampusDomain, type Campus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n/language-context";
+
+const DEMO_STUDENT_EMAIL = "talitha.handayani@ui.ac.id";
+const DEMO_STUDENT_PASSWORD = "fadlytgnf123.";
 
 function sanitizeExplicitNextPath(raw: string | null): string | null {
   if (!raw) return null;
@@ -150,6 +154,7 @@ function MasukPageContent() {
   const [formError, setFormError] = useState<string | null>(null);
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDemoSubmitting, setIsDemoSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const hasRedirectedRef = useRef(false);
@@ -336,6 +341,45 @@ function MasukPageContent() {
       );
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function handleDemoLogin() {
+    setFormError(null);
+    setInfoNotice(null);
+    setEmail(DEMO_STUDENT_EMAIL);
+    setPassword(DEMO_STUDENT_PASSWORD);
+
+    setIsSubmitting(true);
+    setIsDemoSubmitting(true);
+    try {
+      await signInWithEmailPassword(DEMO_STUDENT_EMAIL, DEMO_STUDENT_PASSWORD);
+      toast.success(
+        tr(
+          "Berhasil masuk dengan akun demo mahasiswa UI.",
+          "Signed in with the UI student demo account."
+        )
+      );
+      triggerPostLoginRedirect(
+        resolvePostLoginPath(
+          explicitNextPath,
+          DEMO_STUDENT_EMAIL,
+          campuses,
+          targetCampus?.slug
+        )
+      );
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : tr(
+              "Gagal masuk dengan akun demo.",
+              "Couldn't sign in with the demo account."
+            )
+      );
+    } finally {
+      setIsSubmitting(false);
+      setIsDemoSubmitting(false);
     }
   }
 
@@ -799,12 +843,31 @@ function MasukPageContent() {
                 className="selat-btn-primary inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <span>
-                  {isSubmitting
+                  {isSubmitting && !isDemoSubmitting
                     ? tr("Memeriksa akun...", "Checking your account...")
                     : tr("Masuk", "Sign in")}
                 </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
+
+              <div className="border-t border-[#EBF3FA] pt-4">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => void handleDemoLogin()}
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#EBF6FD] px-3.5 py-2.5 text-xs font-semibold text-[#0A699E] transition-colors hover:bg-[#DDF0FC] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isDemoSubmitting
+                      ? tr("Masuk dengan akun demo...", "Signing in with demo account...")
+                      : tr(
+                          "Masuk cepat Akun Demo UI (talitha.handayani@ui.ac.id)",
+                          "Quick sign-in with UI Demo Account (talitha.handayani@ui.ac.id)"
+                        )}
+                  </span>
+                </button>
+              </div>
 
               <p className="pt-1 text-center text-xs font-medium text-selat-muted">
                 {tr("Belum punya akun SELAT?", "Don't have a SELAT account?")}{" "}

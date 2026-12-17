@@ -71,6 +71,27 @@ class EdgeAgentApplicationTests(unittest.TestCase):
         self.assertIn("sidebarProfileCard", content)
         self.assertIn("Riwayat Data Terkirim", content)
         self.assertIn("rescanIcon", content)
+        self.assertIn("langSwitcher", content)
+        self.assertIn("langBtnId", content)
+        self.assertIn("langBtnEn", content)
+        self.assertIn("selat_edge_lang", content)
+        self.assertIn("function setLanguage", content)
+
+        import re
+
+        used_keys = set(
+            re.findall(
+                r'data-i18n(?:-(?:html|placeholder|aria|title|alt))?="([^"]+)"',
+                content,
+            )
+        )
+        self.assertGreater(len(used_keys), 40)
+        missing_en = [k for k in sorted(used_keys) if f'"{k}":' not in content]
+        self.assertEqual(
+            missing_en,
+            [],
+            f"Missing English translations in I18N_EN: {missing_en}",
+        )
         self.assertNotIn("5 Kiriman Terakhir", content)
         self.assertNotIn("detailPerf", content)
         self.assertNotIn("Langkah 2 dari 3", content)
