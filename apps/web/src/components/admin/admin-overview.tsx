@@ -31,7 +31,13 @@ import type {
   RoomReport,
 } from "@/lib/types";
 
-export type AdminTabKey = "overview" | "keys" | "add-room" | "reports" | "privacy";
+export type AdminTabKey =
+  | "overview"
+  | "keys"
+  | "edge-agent"
+  | "add-room"
+  | "reports"
+  | "privacy";
 
 function getWibGreeting(language: Language): {
   greeting: string;

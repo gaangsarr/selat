@@ -6,6 +6,7 @@ import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   AlertTriangle,
+  Download,
   ExternalLink,
   Flag,
   KeyRound,
@@ -18,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminEdgeAgentPanel } from "@/components/admin/admin-edge-agent-panel";
 import { AdminKeysAndRoomsPanel } from "@/components/admin/admin-keys-rooms";
 import { AdminLoginScreen } from "@/components/admin/admin-login";
 import {
@@ -364,6 +366,11 @@ export default function AdminDashboardPage() {
       Icon: KeyRound,
     },
     {
+      key: "edge-agent",
+      label: tr("Unduh Edge Agent", "Download Edge Agent"),
+      Icon: Download,
+    },
+    {
       key: "add-room",
       label: tr("Tambah ruang", "Add room"),
       Icon: PlusCircle,
@@ -651,6 +658,12 @@ export default function AdminDashboardPage() {
               onToggleTempClose={handleToggleTempClose}
               onEditRoom={setEditingRoom}
               onRequestDeleteRoom={setDeletingRoom}
+            />
+          ) : activeTab === "edge-agent" ? (
+            <AdminEdgeAgentPanel
+              admin={adminSession}
+              hasActiveKey={apiKeys.some((k) => k.is_active)}
+              onGoToKeys={() => setActiveTab("keys")}
             />
           ) : activeTab === "add-room" ? (
             <AdminRoomForm
