@@ -123,6 +123,7 @@ class AgentConfig:
     faculty_slug: str = ""
     faculty_name: str = ""
     faculty_short_name: str = ""
+    campus_name: str = ""
     api_base_url: str = DEFAULT_API_BASE_URL
     agent_instance_id: str = field(default_factory=socket.gethostname)
     streams: list[StreamAssignment] = field(default_factory=list)
@@ -144,6 +145,7 @@ class AgentConfig:
             "faculty_slug": self.faculty_slug,
             "faculty_name": self.faculty_name,
             "faculty_short_name": self.faculty_short_name,
+            "campus_name": self.campus_name,
             "api_base_url": self.api_base_url,
             "agent_instance_id": self.agent_instance_id,
             "streams": [asdict(s) for s in self.streams],
@@ -169,6 +171,7 @@ class AgentConfig:
                 faculty_slug=str(raw.get("faculty_slug") or ""),
                 faculty_name=str(raw.get("faculty_name") or ""),
                 faculty_short_name=str(raw.get("faculty_short_name") or ""),
+                campus_name=str(raw.get("campus_name") or ""),
                 api_base_url=str(
                     raw.get("api_base_url") or DEFAULT_API_BASE_URL
                 ),
@@ -189,6 +192,7 @@ class AgentConfig:
             "faculty_slug": self.faculty_slug,
             "faculty_name": self.faculty_name,
             "faculty_short_name": self.faculty_short_name,
+            "campus_name": self.campus_name,
             "api_base_url": self.api_base_url,
             "agent_instance_id": self.agent_instance_id,
             "streams": [asdict(s) for s in self.streams],

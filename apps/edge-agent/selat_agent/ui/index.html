@@ -135,6 +135,75 @@
       padding: 2px 6px;
     }
 
+    .sidebar-profile-card {
+      margin-top: 14px;
+      padding: 12px 13px;
+      border-radius: 14px;
+      background: #F3FAFF;
+      border: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sidebar-profile-card.disconnected {
+      background: #F8FAFC;
+      border-color: #DCE7F2;
+    }
+
+    .profile-status-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--green-fg);
+      margin-bottom: 2px;
+    }
+
+    .sidebar-profile-card.disconnected .profile-status-row {
+      color: var(--amber-fg);
+    }
+
+    .profile-faculty {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--navy);
+      line-height: 1.35;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .profile-campus {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.35;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .hero-mascot {
+      width: 84px;
+      height: 92px;
+      object-fit: contain;
+      flex-shrink: 0;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .is-spinning {
+      animation: spin 0.85s linear infinite;
+    }
+
     .logo-box {
       width: 40px;
       height: 40px;
@@ -302,7 +371,8 @@
       background: var(--bg-sky);
       border: 1px solid var(--border-soft);
       border-radius: 24px;
-      padding: 20px 24px;
+      padding: 16px 24px;
+      min-height: 108px;
       margin-bottom: 18px;
       display: flex;
       flex-wrap: wrap;
@@ -1214,6 +1284,15 @@
           </div>
         </div>
 
+        <div id="sidebarProfileCard" class="sidebar-profile-card disconnected" aria-label="Profil fakultas dan universitas terhubung">
+          <div class="profile-status-row">
+            <span class="dot" style="background:currentColor;"></span>
+            <span id="sidebarProfileStatus">Belum Terhubung</span>
+          </div>
+          <div id="sidebarProfileFaculty" class="profile-faculty">Belum ada fakultas terhubung</div>
+          <div id="sidebarProfileCampus" class="profile-campus">Masukkan Kunci API Fakultas terlebih dahulu</div>
+        </div>
+
         <p class="side-nav-label">MENU OPERATOR PC</p>
         <nav class="side-nav" aria-label="Menu konsol kamera">
           <button type="button" id="navBtnApi" class="nav-item active" onclick="switchMainView('api')">
@@ -1259,7 +1338,7 @@
           </button>
         </div>
         <p class="tray-note">
-          Setelah kamera berjalan, Anda dapat menutup jendela ini (X). Agen tetap memantau hemat RAM (&lt; 15 MB) di System Tray.
+          Setelah kamera berjalan, Anda dapat menutup jendela ini (X).
         </p>
       </div>
     </aside>
@@ -1273,10 +1352,13 @@
         <div class="hero-banner">
           <div>
             <h1 class="page-title">Kunci API & Identitas Fakultas</h1>
-            <p class="page-sub">
-              Masukkan satu Kunci API Fakultas dari dashboard Admin Web untuk mengikat komputer CCTV ini ke daftar ruangan resmi unit atau fakultas Anda.
-            </p>
           </div>
+          <img
+            id="selyApiMascot"
+            class="hero-mascot"
+            src="/brand/sely-lambai.svg"
+            alt="Maskot Sely menyapa operator di halaman Kunci API Fakultas"
+          />
         </div>
 
         <!-- Shown when API Key is already verified & active -->
@@ -1368,62 +1450,20 @@
       <!-- VIEW 2: PEMANTAUAN KAMERA (Grid Ringkas + Sely Greeting Banner)     -->
       <!-- =================================================================== -->
       <section id="viewMonitor" class="hidden" aria-label="Pemantauan seluruh saluran kamera">
-        <div class="hero-banner" style="padding:18px 26px;">
+        <div class="hero-banner" style="padding:16px 26px;">
           <div>
             <p class="hero-kicker" id="monHeroKicker">
               <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
               <span>Konsol Kamera Lokal</span>
             </p>
             <h1 class="page-title" id="monHeroGreeting">Pemantauan Kamera</h1>
-            <p class="page-sub" id="monSubtitle">
-              Pantau seluruh pasangan kamera dan ruangan yang aktif di komputer ini secara real-time.
-            </p>
           </div>
-          <svg id="selyMonitorMascot" width="96" height="105" viewBox="0 0 241 264" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Maskot Sely di konsol Edge Agent" style="flex-shrink:0;">
-            <path d="M15.8964 37.838C3.46616 49.923 3.46616 62.3533 15.8964 74.7836" stroke-width="3.79814" stroke-linecap="round" stroke="#3E95DB"/>
-            <path d="M27.4635 47.8513C20.2125 55.1023 20.2125 60.6269 27.4635 67.8779" stroke-width="3.79814" stroke-linecap="round" stroke="#3E95DB"/>
-            <path d="M115.684 241.384L109.124 252.26" stroke-width="6.90571" stroke-linecap="round" stroke="#1E2B4F"/>
-            <path d="M119.655 242.592L117.583 255.023" stroke-width="6.90571" stroke-linecap="round" stroke="#1E2B4F"/>
-            <path d="M123.625 242.247L127.078 252.951" stroke-width="6.90571" stroke-linecap="round" stroke="#1E2B4F"/>
-            <path d="M165.06 242.247L161.607 252.951" stroke-width="6.90571" stroke-linecap="round" stroke="#1E2B4F"/>
-            <path d="M168.858 242.592L170.93 255.023" stroke-width="6.90571" stroke-linecap="round" stroke="#1E2B4F"/>
-            <path d="M172.829 241.384L179.217 252.26" stroke-width="6.90571" stroke-linecap="round" stroke="#1E2B4F"/>
-            <path d="M115.684 241.384L109.124 252.26" stroke-width="3.45286" stroke-linecap="round" stroke="#FFA43A"/>
-            <path d="M119.655 242.592L117.583 255.023" stroke-width="3.45286" stroke-linecap="round" stroke="#FFA43A"/>
-            <path d="M123.625 242.247L127.078 252.951" stroke-width="3.45286" stroke-linecap="round" stroke="#FFA43A"/>
-            <path d="M165.06 242.247L161.607 252.951" stroke-width="3.45286" stroke-linecap="round" stroke="#FFA43A"/>
-            <path d="M168.858 242.592L170.93 255.023" stroke-width="3.45286" stroke-linecap="round" stroke="#FFA43A"/>
-            <path d="M172.829 241.384L179.217 252.26" stroke-width="3.45286" stroke-linecap="round" stroke="#FFA43A"/>
-            <path d="M125.179 26.587H117.756C114.895 26.587 112.576 28.9059 112.576 31.7663V61.1156C112.576 63.976 114.895 66.2949 117.756 66.2949H125.179C128.04 66.2949 130.359 63.976 130.359 61.1156V31.7663C130.359 28.9059 128.04 26.587 125.179 26.587Z" fill="#2F7FC8" stroke-width="4.834" stroke="#1E2B4F"/>
-            <path d="M147.278 5.52454H141.062C137.249 5.52454 134.157 8.61633 134.157 12.4302V57.3174C134.157 61.1313 137.249 64.2231 141.062 64.2231H147.278C151.092 64.2231 154.183 61.1313 154.183 57.3174V12.4302C154.183 8.61633 151.092 5.52454 147.278 5.52454Z" fill="#3E95DB" stroke-width="4.834" stroke="#1E2B4F"/>
-            <path d="M170.93 35.0465H161.089C158.229 35.0465 155.91 37.3654 155.91 40.2258V60.9429C155.91 63.8034 158.229 66.1222 161.089 66.1222H170.93C173.79 66.1222 176.109 63.8034 176.109 60.9429V40.2258C176.109 37.3654 173.79 35.0465 170.93 35.0465Z" fill="#2F7FC8" stroke-width="4.834" stroke="#1E2B4F"/>
-            <path d="M122.59 38.8446H119.482C118.91 38.8446 118.446 39.3084 118.446 39.8805V42.988C118.446 43.5601 118.91 44.0239 119.482 44.0239H122.59C123.162 44.0239 123.625 43.5601 123.625 42.988V39.8805C123.625 39.3084 123.162 38.8446 122.59 38.8446Z" fill="#DDF3FD"/>
-            <path d="M122.59 49.8938H119.482C118.91 49.8938 118.446 50.3576 118.446 50.9297V54.0372C118.446 54.6093 118.91 55.0731 119.482 55.0731H122.59C123.162 55.0731 123.625 54.6093 123.625 54.0372V50.9297C123.625 50.3576 123.162 49.8938 122.59 49.8938Z" fill="#DDF3FD"/>
-            <path d="M146.587 17.0917H141.926C141.354 17.0917 140.89 17.5554 140.89 18.1275V21.9257C140.89 22.4978 141.354 22.9615 141.926 22.9615H146.587C147.159 22.9615 147.623 22.4978 147.623 21.9257V18.1275C147.623 17.5554 147.159 17.0917 146.587 17.0917Z" fill="#DDF3FD"/>
-            <path d="M146.587 28.8313H141.926C141.354 28.8313 140.89 29.2951 140.89 29.8672V33.6653C140.89 34.2374 141.354 34.7012 141.926 34.7012H146.587C147.159 34.7012 147.623 34.2374 147.623 33.6653V29.8672C147.623 29.2951 147.159 28.8313 146.587 28.8313Z" fill="#DDF3FD"/>
-            <path d="M146.587 40.3984H141.926C141.354 40.3984 140.89 40.8622 140.89 41.4343V45.2324C140.89 45.8045 141.354 46.2683 141.926 46.2683H146.587C147.159 46.2683 147.623 45.8045 147.623 45.2324V41.4343C147.623 40.8622 147.159 40.3984 146.587 40.3984Z" fill="#DDF3FD"/>
-            <path d="M167.477 45.5776H164.369C163.797 45.5776 163.333 46.0414 163.333 46.6135V49.7211C163.333 50.2932 163.797 50.7569 164.369 50.7569H167.477C168.049 50.7569 168.513 50.2932 168.513 49.7211V46.6135C168.513 46.0414 168.049 45.5776 167.477 45.5776Z" fill="#DDF3FD"/>
-            <path d="M58.7118 136.388C47.49 137.769 38.34 146.401 36.6135 156.76C34.8871 167.118 40.0664 174.715 46.9721 174.024C46.2815 178.858 50.425 181.62 54.5684 179.894C55.6042 183.692 60.093 184.383 62.8552 181.62L70.7968 160.558L58.7118 136.388Z" fill="#5BB4EA" stroke-width="3.79814" stroke-linejoin="round" stroke="#1E2B4F"/>
-            <path d="M144.343 57.1448C200.279 57.1448 238.26 94.9535 238.26 157.105C238.26 212.351 198.552 243.426 144.343 243.426C89.7875 243.426 50.9429 212.351 50.9429 157.105C50.9429 94.9535 88.0611 57.1448 144.343 57.1448Z" fill="#7CCBF4" stroke-width="4.834" stroke="#1E2B4F"/>
-            <path d="M144.343 150.544C112.231 150.544 93.9309 172.643 93.9309 195.086C93.9309 222.709 115.684 235.139 144.343 235.139C172.656 235.139 193.373 222.709 193.373 195.086C193.373 172.643 176.109 150.544 144.343 150.544Z" fill="#DCF0FC"/>
-            <path d="M94.2763 170.916C100.951 170.916 106.361 167.67 106.361 163.665C106.361 159.661 100.951 156.414 94.2763 156.414C87.6019 156.414 82.1913 159.661 82.1913 163.665C82.1913 167.67 87.6019 170.916 94.2763 170.916Z" fill="#FF9DB3"/>
-            <path d="M194.582 170.916C201.256 170.916 206.667 167.67 206.667 163.665C206.667 159.661 201.256 156.414 194.582 156.414C187.907 156.414 182.497 159.661 182.497 163.665C182.497 167.67 187.907 170.916 194.582 170.916Z" fill="#FF9DB3"/>
-            <path d="M132.43 159.867C140.717 156.76 148.486 156.76 156.255 159.867C151.939 170.226 147.623 175.232 144.343 176.096C140.717 175.232 136.401 170.226 132.43 159.867Z" fill="#FFB547" stroke-width="3.10757" stroke-linejoin="round" stroke="#1E2B4F"/>
-            <path d="M129.15 190.425C132.085 194.223 135.02 194.223 137.61 190.425M151.248 190.425C154.183 194.223 157.118 194.223 159.19 190.425M139.854 205.445C142.444 208.898 145.378 208.898 148.141 205.445" stroke-width="3.10757" stroke-linecap="round" stroke="#A9DCF6"/>
-            <path d="M105.671 144.675C108.778 132.59 126.388 132.59 129.495 144.675" stroke-width="4.834" stroke-linecap="round" stroke="#1E2B4F"/>
-            <path d="M159.017 144.675C162.125 132.59 179.734 132.59 182.842 144.675" stroke-width="4.834" stroke-linecap="round" stroke="#1E2B4F"/>
-            <path d="M184.741 187.835L227.09 106.313" stroke-width="7.59628" stroke="#1E2B4F"/>
-            <path d="M184.741 187.835L227.09 106.313" stroke-width="3.79814" stroke="#FFC94D"/>
-            <path d="M144.343 57.1448C200.279 57.1448 238.26 94.9535 238.26 157.105C238.26 212.351 198.552 243.426 144.343 243.426C89.7875 243.426 50.9429 212.351 50.9429 157.105C50.9429 94.9535 88.0611 57.1448 144.343 57.1448Z" stroke-width="4.834" stroke="#1E2B4F"/>
-            <path d="M217.198 185.591H181.633C176.675 185.591 172.656 189.61 172.656 194.568V218.911C172.656 223.869 176.675 227.888 181.633 227.888H217.198C222.156 227.888 226.175 223.869 226.175 218.911V194.568C226.175 189.61 222.156 185.591 217.198 185.591Z" fill="#FFC94D"/>
-            <path d="M172.656 204.236V195.95C172.656 189.907 177.835 185.591 184.741 185.591H214.09C220.996 185.591 226.175 189.907 226.175 195.95V204.236C208.911 209.761 189.92 209.761 172.656 204.236Z" fill="#FDAD2E"/>
-            <path d="M172.656 204.236C189.92 209.761 208.911 209.761 226.175 204.236" stroke-width="3.10757" stroke-linecap="round" stroke="#1E2B4F"/>
-            <path d="M188.539 217.012L199.243 208.552L210.983 217.012" stroke-width="2.07171" stroke-linecap="round" stroke-linejoin="round" stroke="#1E2B4F"/>
-            <path d="M188.539 220.81C190.637 220.81 192.337 219.11 192.337 217.012C192.337 214.914 190.637 213.214 188.539 213.214C186.442 213.214 184.741 214.914 184.741 217.012C184.741 219.11 186.442 220.81 188.539 220.81Z" fill="#7CCBF4" stroke-width="2.24436" stroke="#1E2B4F"/>
-            <path d="M199.243 212.351C201.341 212.351 203.041 210.65 203.041 208.552C203.041 206.455 201.341 204.754 199.243 204.754C197.145 204.754 195.445 206.455 195.445 208.552C195.445 210.65 197.145 212.351 199.243 212.351Z" fill="#7CCBF4" stroke-width="2.24436" stroke="#1E2B4F"/>
-            <path d="M210.983 220.81C213.08 220.81 214.781 219.11 214.781 217.012C214.781 214.914 213.08 213.214 210.983 213.214C208.885 213.214 207.185 214.914 207.185 217.012C207.185 219.11 208.885 220.81 210.983 220.81Z" fill="#7CCBF4" stroke-width="2.24436" stroke="#1E2B4F"/>
-            <path d="M181.633 185.591H217.198C222.156 185.591 226.175 189.61 226.175 194.568V218.911C226.175 223.869 222.156 227.888 217.198 227.888H181.633C176.675 227.888 172.656 223.869 172.656 218.911V194.568C172.656 189.61 176.675 185.591 181.633 185.591Z" stroke-width="4.14343" stroke="#1E2B4F"/>
-          </svg>
+          <img
+            id="selyMonitorMascot"
+            class="hero-mascot"
+            src="/brand/sely-senyum.svg"
+            alt="Maskot Sely menemani pemantauan kamera"
+          />
         </div>
 
         <div id="monNoKeyCallout" class="alert-box alert-amber hidden" style="margin-bottom:16px;">
@@ -1495,13 +1535,18 @@
         <div class="hero-banner">
           <div>
             <h1 class="page-title" id="pairPageTitle">Pasang Kamera</h1>
-            <p class="page-sub">
-              Ikuti 3 langkah singkat: pilih ruangan, pilih kamera yang mengarah ke ruang tersebut, lalu cek foto dan aktifkan.
-            </p>
           </div>
-          <button type="button" id="cancelEditBtn" class="btn btn-outline hidden" onclick="cancelEditMode()">
-            Batal Edit
-          </button>
+          <div class="row" style="gap:12px;align-items:center;">
+            <button type="button" id="cancelEditBtn" class="btn btn-outline hidden" onclick="cancelEditMode()">
+              Batal Edit
+            </button>
+            <img
+              id="selyPairMascot"
+              class="hero-mascot"
+              src="/brand/sely-terbang.svg"
+              alt="Maskot Sely memandu pemasangan kamera"
+            />
+          </div>
         </div>
 
         <div id="pairNoKeyBanner" class="card hidden" style="margin-bottom:16px;background:var(--amber-bg);border-color:var(--amber-border);">
@@ -1543,8 +1588,12 @@
                   Pilih satu ruangan terdaftar dari fakultas Anda untuk dihubungkan ke kamera.
                 </p>
               </div>
-              <button type="button" class="btn btn-outline btn-sm" onclick="refreshRoomsList()" title="Muat ulang daftar ruang dari server">
-                Segarkan Daftar
+              <button type="button" id="refreshRoomsBtn" class="btn btn-outline btn-sm" onclick="refreshRoomsList(true)" title="Muat ulang daftar ruang dari server">
+                <svg id="refreshRoomsIcon" class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                  <path d="M21 3v6h-6"/>
+                </svg>
+                <span>Segarkan Daftar</span>
               </button>
             </div>
 
@@ -1570,7 +1619,6 @@
 
           <div class="pair-sticky-bar">
             <div style="min-width:0;">
-              <div style="font-size:11.5px;font-weight:700;color:var(--muted);">Langkah 1 dari 3 · Ruangan Terpilih</div>
               <div id="step1RoomSummary" style="font-size:14px;font-weight:800;color:var(--navy);">
                 Pilih satu ruangan di atas untuk melanjutkan
               </div>
@@ -1601,7 +1649,11 @@
                 </p>
               </div>
               <button type="button" id="rescanBtn" class="btn btn-soft btn-sm" onclick="scanCameras(true)">
-                Pindai Ulang Kamera
+                <svg id="rescanIcon" class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                  <path d="M21 3v6h-6"/>
+                </svg>
+                <span id="rescanBtnLabel">Pindai Ulang Kamera</span>
               </button>
             </div>
 
@@ -1705,7 +1757,6 @@
 
           <div class="pair-sticky-bar">
             <div style="min-width:0;">
-              <div style="font-size:11.5px;font-weight:700;color:var(--muted);">Langkah 2 dari 3 · Pasangan Terpilih</div>
               <div id="stickyPairSummary" style="font-size:14px;font-weight:800;color:var(--navy);">
                 Pilih kamera yang akan dihubungkan
               </div>
@@ -1844,7 +1895,6 @@
           <!-- STEP 3 STICKY PAIRING ACTION BAR -->
           <div class="pair-sticky-bar">
             <div style="min-width:0;">
-              <div style="font-size:11.5px;font-weight:700;color:var(--muted);">Langkah 3 dari 3 · Siap Diaktifkan</div>
               <div id="step3FooterSummary" style="font-size:14px;font-weight:800;color:var(--navy);">
                 Foto sudah sesuai? Klik Aktifkan Pemantauan untuk mulai mengirim data
               </div>
@@ -1982,7 +2032,6 @@
               </div>
               <div class="tile-count-row">
                 <div id="detailCount" style="font-size:30px;font-weight:800;letter-spacing:-0.02em;color:var(--navy);">Menunggu...</div>
-                <div id="detailPerf" style="font-size:11.5px;font-family:var(--font-mono);color:var(--muted);"></div>
               </div>
               <div id="detailSeg" class="seg-meter" style="margin:10px 0 8px;" aria-label="Indikator okupansi 4 segmen">
                 <span class="seg-bar" style="background:#DCEAF5;"></span>
@@ -2060,9 +2109,9 @@
               </div>
             </div>
 
-            <!-- Card 3: Last 5 Deliveries -->
+            <!-- Card 3: Delivery History -->
             <div class="card" style="padding:16px 20px;">
-              <h2 style="font-size:14px;font-weight:800;margin:0 0 8px;color:var(--navy);">5 Kiriman Terakhir</h2>
+              <h2 style="font-size:14px;font-weight:800;margin:0 0 8px;color:var(--navy);">Riwayat Data Terkirim</h2>
               <div id="detailHist"></div>
             </div>
           </div>
@@ -2103,6 +2152,8 @@
     let detailRoiPoints = [];
     let detailSnapshotReqSeq = 0;
     let hasScannedLocalOnce = false;
+    let isRefreshingRooms = false;
+    let lastRoomsSyncMs = 0;
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -2122,6 +2173,7 @@
 
     async function apiCall(path, options = {}) {
       const res = await fetch(path, {
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         ...options,
       });
@@ -2178,15 +2230,20 @@
           hasScannedLocalOnce = true;
           void scanCameras(false);
         }
-        if (appState?.config?.has_api_key && !facultyRooms.length) {
-          void refreshRoomsList();
+        if (appState?.config?.has_api_key) {
+          void refreshRoomsList(!facultyRooms.length);
         }
         updateStickyPairSummary();
+      } else if (view === "api" || view === "monitor") {
+        if (appState?.config?.has_api_key) {
+          void refreshRoomsList(false);
+        }
       }
 
       if (view === "monitor") {
         renderMonitorView(true);
       }
+      void fetchState();
     }
 
     function openNewStreamWizard() {
@@ -2259,8 +2316,10 @@
           body: JSON.stringify({ api_key: keyInput }),
         });
         facultyRooms = res.rooms || [];
+        lastRoomsSyncMs = Date.now();
+        const campusTxt = res.faculty?.campus_name ? ` · ${escapeHtml(res.faculty.campus_name)}` : "";
         box.className = "alert-box alert-green";
-        box.innerHTML = `Kunci valid untuk <strong>${escapeHtml(res.faculty.name)} (${escapeHtml(res.faculty.short_name)})</strong> · ${facultyRooms.length} ruang ditemukan.`;
+        box.innerHTML = `Kunci valid untuk <strong>${escapeHtml(res.faculty.name)}${campusTxt}</strong> · ${facultyRooms.length} ruang ditemukan.`;
         box.classList.remove("hidden");
         document.getElementById("apiKeyInput").value = "";
         renderRoomsPicker();
@@ -2275,14 +2334,31 @@
       }
     }
 
-    async function refreshRoomsList() {
+    async function refreshRoomsList(force = false) {
+      if (!appState?.config?.has_api_key) return;
+      if (isRefreshingRooms) return;
+      const nowMs = Date.now();
+      if (!force && lastRoomsSyncMs > 0 && nowMs - lastRoomsSyncMs < 15000) return;
+
+      isRefreshingRooms = true;
+      const refIcon = document.getElementById("refreshRoomsIcon");
+      const refBtn = document.getElementById("refreshRoomsBtn");
+      if (force && refIcon) refIcon.classList.add("is-spinning");
+      if (force && refBtn) refBtn.disabled = true;
+
       try {
         const res = await apiCall("/api/rooms");
         facultyRooms = res.rooms || [];
+        lastRoomsSyncMs = Date.now();
         renderRoomsPicker();
         updateApiRoomCounters();
+        await fetchState();
       } catch {
         // Ignore until valid key is configured
+      } finally {
+        isRefreshingRooms = false;
+        if (refIcon) refIcon.classList.remove("is-spinning");
+        if (refBtn) refBtn.disabled = false;
       }
     }
 
@@ -2446,8 +2522,11 @@
     async function scanCameras(includeNetwork = true) {
       const listEl = document.getElementById("discoveredCamerasList");
       const btn = document.getElementById("rescanBtn");
-      btn.disabled = true;
-      btn.textContent = includeNetwork ? "Memindai Wi-Fi..." : "Memuat...";
+      const lbl = document.getElementById("rescanBtnLabel");
+      const icon = document.getElementById("rescanIcon");
+      if (btn) btn.disabled = true;
+      if (lbl) lbl.textContent = includeNetwork ? "Memindai Wi-Fi..." : "Memuat...";
+      if (icon) icon.classList.add("is-spinning");
       listEl.innerHTML = `<div style="grid-column:1/-1;font-size:12.5px;color:var(--muted);padding:12px;">Memindai kamera perangkat, OBS Virtual Camera, USB, dan jaringan...</div>`;
 
       try {
@@ -2461,8 +2540,9 @@
       } catch (err) {
         listEl.innerHTML = `<div style="grid-column:1/-1;" class="alert-box alert-red">${escapeHtml(err.message)}</div>`;
       } finally {
-        btn.disabled = false;
-        btn.textContent = "Pindai Ulang Kamera";
+        if (btn) btn.disabled = false;
+        if (lbl) lbl.textContent = "Pindai Ulang Kamera";
+        if (icon) icon.classList.remove("is-spinning");
       }
     }
 
@@ -2867,28 +2947,15 @@
             roi_polygon: roiPolygonPoints.length >= 3 ? roiPolygonPoints : [],
           }),
         });
-        const serverNote = res.sent_to_server
-          ? `Server SELAT menerima data (${escapeHtml(res.transport || "202")}).`
-          : "Pilih ruang di Step 1 untuk sekalian menguji kirim ke server.";
-        const roiNote = res.roi_active
-          ? ` · ROI Aktif (diabaikan di luar zona: ${res.roi_ignored_count})`
-          : " · Full Frame";
-
         area.className = "card";
         area.innerHTML = `
-          <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <div class="row" style="justify-content:space-between;margin-bottom:12px;">
             <strong style="font-size:14.5px;color:var(--green-fg);">
-              Uji Berhasil · Terdeteksi ${res.total_count} orang (${res.inference_ms} ms CPU)
+              Uji Berhasil · Terdeteksi ${res.total_count} orang
             </strong>
             <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('testResultArea').classList.add('hidden')">Tutup Hasil Uji</button>
           </div>
-          <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">
-            Head=${res.head_count}, Body Fallback=${res.body_fallback_count}, Kursi Kosong Tersaring=${res.chair_suppressed}${roiNote}. Gambar uji sudah dihapus dari RAM. ${serverNote}
-          </div>
-          <div class="grid-2" style="align-items:start;">
-            ${res.preview_data_url ? `<img class="preview-img" style="max-height:280px;object-fit:contain;" src="${res.preview_data_url}" alt="Hasil deteksi gambar uji lokal" />` : ""}
-            <div class="code-block" style="margin-top:0;">${escapeHtml(res.sample_payload)}</div>
-          </div>
+          ${res.preview_data_url ? `<img class="preview-img" style="max-height:360px;object-fit:contain;" src="${res.preview_data_url}" alt="Hasil deteksi gambar uji lokal" />` : ""}
         `;
         area.classList.remove("hidden");
       } catch (err) {
@@ -3044,18 +3111,23 @@
             ? `Istirahat (${st.sleep_hint || "Ruang tutup"})`
             : `Berikutnya ${formatCountdown(st.seconds_until_next)} (tiap ${st.interval_seconds} dtk)`;
 
+      const normalizeHistoryStatus = (txt) => {
+        if (!txt || txt === "202 diterima") return "Terkirim";
+        return txt;
+      };
+
       const historyHtml = (st.history || []).length
         ? st.history
             .map(
               (h) => `
             <div class="history-row">
-              <span>${escapeHtml(h.time_wib)} · ${escapeHtml(h.status_text)}</span>
+              <span>${escapeHtml(h.time_wib)} · ${escapeHtml(normalizeHistoryStatus(h.status_text))}</span>
               <strong style="color:var(--navy);">${h.count !== null ? `${h.count} orang` : "--"}</strong>
             </div>
           `
             )
             .join("")
-        : `<div style="font-size:12px;color:var(--muted);">Belum ada riwayat kiriman pada sesi ini.</div>`;
+        : `<div style="font-size:12px;color:var(--muted);">Belum ada data yang dikirim pada sesi ini.</div>`;
 
       const isRunning = st.enabled && !appState?.global_paused;
       return {
@@ -3111,7 +3183,7 @@
     }
 
     function computeMonitorSignature(filtered) {
-      return `grid|${filtered.map((s) => `${s.stream_id}:${s.hybrid_mode}:${s.auto_sleep_outside_hours}:${s.capacity}`).join(",")}`;
+      return `grid|${filtered.map((s) => `${s.stream_id}:${s.room_name}:${s.building_location}:${s.camera_label}:${s.camera_source_masked}:${s.roi_active}:${s.hybrid_mode}:${s.auto_sleep_outside_hours}:${s.capacity}`).join(",")}`;
     }
 
     function renderMonitorView(forceRebuild = false) {
@@ -3321,10 +3393,6 @@
         ? `Kirim ${st.last_sent_wib}`
         : "Belum terkirim";
       document.getElementById("detailCount").textContent = meta.countDisplay;
-      document.getElementById("detailPerf").textContent =
-        st.last_inference_ms != null
-          ? `Head:${st.last_head_count ?? 0} +Body:${st.last_body_count ?? 0} · ${st.last_inference_ms} ms`
-          : "";
       document.getElementById("detailCap").textContent = meta.capLabel;
       document.getElementById("detailNext").textContent = meta.countdownText;
 
@@ -3406,7 +3474,7 @@
           ? `ROI aktif (${res.roi_ignored_count || 0} di luar zona)`
           : "Full Frame";
         if (metaEl) {
-          metaEl.textContent = `Snapshot ${nowTime} · ${res.total_count} orang terdeteksi · ${roiInfo} · ${Math.round(res.inference_ms || 0)} ms`;
+          metaEl.textContent = `Snapshot ${nowTime} · ${res.total_count} orang terdeteksi · ${roiInfo}`;
         }
       } catch (err) {
         if (reqId !== detailSnapshotReqSeq) return;
@@ -3784,25 +3852,41 @@
       if (monGreetEl) {
         monGreetEl.textContent = `${greeting}, Operator PC`;
       }
+      const profileCard = document.getElementById("sidebarProfileCard");
+      const profileStatus = document.getElementById("sidebarProfileStatus");
+      const profileFaculty = document.getElementById("sidebarProfileFaculty");
+      const profileCampus = document.getElementById("sidebarProfileCampus");
+
       if (cfg.has_api_key) {
+        const fullFacultyName = cfg.faculty_name || "Fakultas Terhubung";
+        const fullCampusName = cfg.campus_name || "Universitas Indonesia";
+
+        if (profileCard) profileCard.classList.remove("disconnected");
+        if (profileStatus) profileStatus.textContent = "Terhubung";
+        if (profileFaculty) profileFaculty.textContent = fullFacultyName;
+        if (profileCampus) profileCampus.textContent = fullCampusName;
+
         if (apiBadge) {
           apiBadge.className = "nav-badge hidden";
           apiBadge.textContent = "";
         }
         const kickerEl = document.getElementById("monHeroKicker");
         if (kickerEl) {
-          kickerEl.innerHTML = `<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg><span>${escapeHtml(cfg.faculty_name || "Fakultas")} · Perangkat ${escapeHtml(cfg.agent_instance_id || "-")}</span>`;
+          kickerEl.innerHTML = `<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg><span>${escapeHtml(fullFacultyName)} · Perangkat ${escapeHtml(cfg.agent_instance_id || "-")}</span>`;
         }
-        document.getElementById("monSubtitle").textContent =
-          `${streams.length} saluran kamera terdaftar di perangkat ini · 0 frame gambar disimpan ke disk.`;
 
         document.getElementById("activeFacultyCard").classList.remove("hidden");
-        document.getElementById("apiActiveFacultyTitle").textContent = `${cfg.faculty_name} (${cfg.faculty_short_name}) · Universitas Indonesia`;
+        document.getElementById("apiActiveFacultyTitle").textContent = `${fullFacultyName} · ${fullCampusName}`;
         document.getElementById("apiActiveKeyMasked").textContent = `Kunci aktif: ${cfg.masked_api_key}`;
         document.getElementById("apiStatLocalStreams").textContent = String(streams.length);
         document.getElementById("monNoKeyCallout").classList.add("hidden");
         document.getElementById("pairNoKeyBanner").classList.add("hidden");
       } else {
+        if (profileCard) profileCard.classList.add("disconnected");
+        if (profileStatus) profileStatus.textContent = "Belum Terhubung";
+        if (profileFaculty) profileFaculty.textContent = "Belum ada fakultas terhubung";
+        if (profileCampus) profileCampus.textContent = "Masukkan Kunci API Fakultas terlebih dahulu";
+
         apiBadge.className = "nav-badge pill-amber";
         apiBadge.textContent = "Wajib";
         document.getElementById("activeFacultyCard").classList.add("hidden");
@@ -3855,7 +3939,7 @@
       const state = await fetchState();
       if (state?.config?.has_api_key) {
         document.getElementById("apiKeyInput").placeholder = `Tersimpan aktif (${state.config.masked_api_key})`;
-        await refreshRoomsList();
+        await refreshRoomsList(true);
       }
 
       // Smart Startup Routing:
@@ -3914,17 +3998,35 @@
         }
       });
 
+      const refreshActiveWindowData = () => {
+        if (document.hidden) return;
+        void fetchState();
+        if (appState?.config?.has_api_key) {
+          void refreshRoomsList(false);
+        }
+      };
+
       document.addEventListener("visibilitychange", () => {
-        if (!document.hidden && (currentView === "monitor" || currentView === "detail")) {
-          void fetchState();
+        if (!document.hidden) {
+          refreshActiveWindowData();
         }
       });
 
+      window.addEventListener("focus", () => {
+        refreshActiveWindowData();
+      });
+
       setInterval(() => {
-        if (!document.hidden && (currentView === "monitor" || currentView === "detail")) {
+        if (!document.hidden) {
           void fetchState();
         }
       }, 2500);
+
+      setInterval(() => {
+        if (!document.hidden && appState?.config?.has_api_key) {
+          void refreshRoomsList(false);
+        }
+      }, 30000);
     }
 
     void bootstrap();

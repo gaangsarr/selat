@@ -65,7 +65,18 @@ class EdgeAgentApplicationTests(unittest.TestCase):
         self.assertIn("Edit Zona ROI", content)
         self.assertIn("camAdvancedToggle", content)
         self.assertIn("Aktifkan Pemantauan", content)
+        self.assertIn("selyApiMascot", content)
         self.assertIn("selyMonitorMascot", content)
+        self.assertIn("selyPairMascot", content)
+        self.assertIn("sidebarProfileCard", content)
+        self.assertIn("Riwayat Data Terkirim", content)
+        self.assertIn("rescanIcon", content)
+        self.assertNotIn("5 Kiriman Terakhir", content)
+        self.assertNotIn("detailPerf", content)
+        self.assertNotIn("Langkah 2 dari 3", content)
+        self.assertNotIn("Agen tetap memantau hemat RAM", content)
+        self.assertNotIn("Body Fallback=", content)
+        self.assertNotIn("Ikuti 3 langkah singkat:", content)
         self.assertNotIn("apiBaseUrlInput", content)
         self.assertNotIn("viewModeTableBtn", content)
         self.assertNotIn("Tabel Padat", content)
@@ -125,6 +136,7 @@ class EdgeAgentApplicationTests(unittest.TestCase):
             faculty_slug="fasilkom",
             faculty_name="Fakultas Ilmu Komputer",
             faculty_short_name="Fasilkom",
+            campus_name="Universitas Indonesia",
         )
         cfg.save(self.cfg_path)
 
@@ -150,6 +162,16 @@ class EdgeAgentApplicationTests(unittest.TestCase):
 
                 r_f_bad = client.get("/fonts/..%2Findex.html")
                 self.assertEqual(r_f_bad.status_code, 404)
+
+                # Offline bundled Sely mascot SVGs must be served cleanly & safely
+                for svg_name in ("sely-lambai.svg", "sely-senyum.svg", "sely-terbang.svg"):
+                    r_svg = client.get(f"/brand/{svg_name}")
+                    self.assertEqual(r_svg.status_code, 200)
+                    self.assertIn("image/svg+xml", r_svg.headers.get("content-type", ""))
+                    self.assertIn("<svg", r_svg.text)
+
+                r_svg_bad = client.get("/brand/..%2Findex.html")
+                self.assertEqual(r_svg_bad.status_code, 404)
 
                 # Add Camera 1 (USB Webcam -> Study Area)
                 r_add1 = client.post(
@@ -193,7 +215,9 @@ class EdgeAgentApplicationTests(unittest.TestCase):
 
                 r_state = client.get("/api/state")
                 self.assertEqual(r_state.status_code, 200)
+                self.assertIn("no-store", r_state.headers.get("cache-control", ""))
                 state = r_state.json()
+                self.assertEqual(state["config"]["campus_name"], "Universitas Indonesia")
                 self.assertEqual(len(state["streams"]), 2)
                 self.assertEqual(state["stored_images_on_disk"], 0)
                 # Ensure RTSP password is masked & ROI polygon is exposed in /api/state

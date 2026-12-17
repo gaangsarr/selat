@@ -578,11 +578,31 @@ class SelatStore:
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail="Kunci API Fakultas tidak valid atau sudah dicabut (revoked).",
                 )
+            campus_name = str(fac_info.get("campus_name") or "").strip()
+            if not campus_name:
+                try:
+                    fac_rows = await self._sb_request(
+                        "GET",
+                        "faculties",
+                        params={
+                            "select": "id,campuses(name)",
+                            "id": f"eq.{fac_info['id']}",
+                        },
+                    )
+                    if isinstance(fac_rows, list) and fac_rows:
+                        c_obj = fac_rows[0].get("campuses")
+                        if isinstance(c_obj, dict) and c_obj.get("name"):
+                            campus_name = str(c_obj["name"]).strip()
+                        elif isinstance(c_obj, list) and c_obj and c_obj[0].get("name"):
+                            campus_name = str(c_obj[0]["name"]).strip()
+                except Exception:
+                    pass
             return FacultyOut(
                 id=str(fac_info["id"]),
                 slug=fac_info["slug"],
                 name=fac_info["name"],
                 short_name=fac_info["short_name"],
+                campus_name=campus_name or "Universitas Indonesia",
             )
 
         # In-memory verification

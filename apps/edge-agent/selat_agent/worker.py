@@ -287,6 +287,7 @@ class EdgeAgentSupervisor:
             self.config.faculty_slug = fac["slug"]
             self.config.faculty_name = fac["name"]
             self.config.faculty_short_name = fac["short_name"]
+            self.config.campus_name = str(fac.get("campus_name") or "").strip()
             self.config.save()
 
         return verified
@@ -297,8 +298,33 @@ class EdgeAgentSupervisor:
         if not key:
             raise ValueError("Kunci API Fakultas belum dipasang.")
         res = self.api_client.verify_key_and_list_rooms(key)
+        fac = res.get("faculty")
+        if isinstance(fac, dict):
+            self._apply_synced_faculty_identity(fac)
         self._apply_synced_rooms_metadata(res.get("rooms") or [])
         return res
+
+    def _apply_synced_faculty_identity(self, fac: dict[str, Any]) -> None:
+        new_name = str(fac.get("name") or "").strip()
+        new_short = str(fac.get("short_name") or "").strip()
+        new_campus = str(fac.get("campus_name") or "").strip()
+        new_slug = str(fac.get("slug") or "").strip()
+        with self._lock:
+            changed = False
+            if new_name and new_name != self.config.faculty_name:
+                self.config.faculty_name = new_name
+                changed = True
+            if new_short and new_short != self.config.faculty_short_name:
+                self.config.faculty_short_name = new_short
+                changed = True
+            if new_campus and new_campus != self.config.campus_name:
+                self.config.campus_name = new_campus
+                changed = True
+            if new_slug and new_slug != self.config.faculty_slug:
+                self.config.faculty_slug = new_slug
+                changed = True
+            if changed:
+                self.config.save()
 
     def _apply_synced_rooms_metadata(self, rooms_list: list[dict[str, Any]]) -> None:
         if not rooms_list:
@@ -738,7 +764,7 @@ class EdgeAgentSupervisor:
                 rt.history.appendleft(
                     DeliveryLogEntry(
                         time_wib=hm_wib,
-                        status_text="202 diterima",
+                        status_text="Terkirim",
                         count=det_res.total_count,
                         ok=True,
                     )
@@ -1037,7 +1063,7 @@ class EdgeAgentSupervisor:
                                 rt_inner.history.appendleft(
                                     DeliveryLogEntry(
                                         time_wib=hm_wib,
-                                        status_text="202 diterima",
+                                        status_text="Terkirim",
                                         count=count_to_send,
                                         ok=True,
                                     )

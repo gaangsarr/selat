@@ -7,7 +7,7 @@ from typing import AsyncIterator
 
 import anyio
 import anyio.to_thread
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -134,8 +134,28 @@ def create_local_agent_app(
             headers={"Cache-Control": "public, max-age=31536000, immutable"},
         )
 
+    @app.get("/brand/{filename}")
+    def serve_brand_asset(filename: str) -> FileResponse:
+        if (
+            not filename.endswith(".svg")
+            or "/" in filename
+            or "\\" in filename
+            or ".." in filename
+        ):
+            raise HTTPException(status_code=404, detail="Aset brand tidak ditemukan.")
+        brand_dir = (get_ui_dir() / "brand").resolve()
+        asset_path = (brand_dir / filename).resolve()
+        if asset_path.parent != brand_dir or not asset_path.is_file():
+            raise HTTPException(status_code=404, detail="Aset brand tidak ditemukan.")
+        return FileResponse(
+            path=asset_path,
+            media_type="image/svg+xml",
+            headers={"Cache-Control": "public, max-age=31536000, immutable"},
+        )
+
     @app.get("/api/state")
-    def get_state() -> dict:
+    def get_state(response: Response) -> dict:
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
         state = sup.get_snapshot_state()
         state["cctv_presets"] = CCTV_BRAND_PRESETS
         return state
@@ -152,7 +172,8 @@ def create_local_agent_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/api/rooms")
-    def list_rooms() -> dict:
+    def list_rooms(response: Response) -> dict:
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
         try:
             return sup.list_faculty_rooms()
         except PermissionError as exc:

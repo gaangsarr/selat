@@ -159,6 +159,28 @@ class SelatEdgeApiClient:
             fac_info = fac_info[0]
 
         fac_id = fac_info["id"]
+        campus_name = str(fac_info.get("campus_name") or "").strip()
+        if not campus_name:
+            try:
+                fac_detail_res = client.get(
+                    f"{self._sb_url}/rest/v1/faculties",
+                    headers=sb_headers,
+                    params={
+                        "select": "id,campuses(name)",
+                        "id": f"eq.{fac_id}",
+                    },
+                    timeout=6.0,
+                )
+                if fac_detail_res.is_success:
+                    fac_rows = fac_detail_res.json()
+                    if isinstance(fac_rows, list) and fac_rows:
+                        c_obj = fac_rows[0].get("campuses")
+                        if isinstance(c_obj, dict) and c_obj.get("name"):
+                            campus_name = str(c_obj["name"]).strip()
+                        elif isinstance(c_obj, list) and c_obj and c_obj[0].get("name"):
+                            campus_name = str(c_obj[0]["name"]).strip()
+            except Exception:
+                pass
         rooms_res = client.get(
             f"{self._sb_url}/rest/v1/rooms",
             headers=sb_headers,
@@ -246,7 +268,7 @@ class SelatEdgeApiClient:
                 "slug": fac_info["slug"],
                 "name": fac_info["name"],
                 "short_name": fac_info["short_name"],
-                "campus_name": "Universitas Indonesia",
+                "campus_name": campus_name or "Universitas Indonesia",
             },
             "unconnected_count": unconnected,
             "connected_count": connected,
