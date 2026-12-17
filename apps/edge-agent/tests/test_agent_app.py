@@ -76,6 +76,9 @@ class EdgeAgentApplicationTests(unittest.TestCase):
         self.assertIn("langBtnEn", content)
         self.assertIn("selat_edge_lang", content)
         self.assertIn("function setLanguage", content)
+        self.assertIn("agentOfflineBanner", content)
+        self.assertIn("function setLocalServerOnline", content)
+        self.assertIn("detailDeleteBtn", content)
 
         import re
 

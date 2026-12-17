@@ -1453,6 +1453,16 @@
 
     <!-- MAIN CONTENT WORKSPACE -->
     <main class="workspace">
+      <div
+        id="agentOfflineBanner"
+        role="alert"
+        class="alert-box alert-red hidden"
+        style="margin-top:0;margin-bottom:16px;"
+        data-i18n="common.agentOfflineBanner"
+      >
+        Koneksi ke aplikasi SELAT Edge Agent lokal terputus (127.0.0.1:8765). Jalankan ulang SelatEdgeAgent.exe atau terminal dev:edge, halaman ini akan tersambung otomatis.
+      </div>
+
       <!-- =================================================================== -->
       <!-- VIEW 1: KUNCI API FAKULTAS (First Onboarding Step)                  -->
       <!-- =================================================================== -->
@@ -2218,9 +2228,26 @@
                 <div style="font-size:12px;font-weight:600;color:var(--muted);" data-i18n="detail.deletePrompt">
                   Hentikan pemantauan ruang ini di PC lokal?
                 </div>
-                <button type="button" class="btn btn-danger btn-sm" onclick="detailDeleteStream()" data-i18n="detail.deleteBtn">
-                  Hapus Saluran
-                </button>
+                <div class="row" style="gap:6px;">
+                  <button
+                    type="button"
+                    id="detailDeleteCancelBtn"
+                    class="btn btn-outline btn-sm hidden"
+                    onclick="resetDetailDeleteConfirm()"
+                    data-i18n="common.cancel"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    id="detailDeleteBtn"
+                    class="btn btn-danger btn-sm"
+                    onclick="detailDeleteStream()"
+                    data-i18n="detail.deleteBtn"
+                  >
+                    Hapus Saluran
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -2251,6 +2278,9 @@
     let currentLang = loadSavedLanguage();
     let lastDetailSnapInfo = null;
     let cachedPresets = [];
+    let isLocalServerOnline = true;
+    let detailDeleteConfirmArmed = false;
+    let detailDeleteConfirmTimer = null;
 
     function tr(idText, enText) {
       return currentLang === "en" ? enText : idText;
@@ -2363,6 +2393,7 @@
       "common.change": "Change",
       "common.sendInterval": "Send interval",
       "common.cancel": "Cancel",
+      "common.agentOfflineBanner": "Disconnected from local SELAT Edge Agent (127.0.0.1:8765). Restart SelatEdgeAgent.exe or the dev:edge terminal; this page will reconnect automatically.",
 
       "interval.every5": "Every 5 seconds (Demo)",
       "interval.every15": "Every 15 seconds",
@@ -2616,6 +2647,13 @@
       if (appState) {
         applyState(appState, { forceMonitorRebuild: true });
       }
+      if (!isLocalServerOnline) {
+        setLocalServerOnline(false);
+      }
+      if (detailDeleteConfirmArmed) {
+        const delBtn = document.getElementById("detailDeleteBtn");
+        if (delBtn) delBtn.textContent = tr("Yakin hapus?", "Confirm remove?");
+      }
       renderRoomsPicker();
       renderDiscoveredCameras(currentAutoCamIdx);
       updateStickyPairSummary();
@@ -2654,7 +2692,8 @@
     let detailRoiEditing = false;
     let detailRoiPoints = [];
     let detailSnapshotReqSeq = 0;
-    let hasScannedLocalOnce = false;
+    let isScanningCameras = false;
+    let cameraScanReqSeq = 0;
     let isRefreshingRooms = false;
     let lastRoomsSyncMs = 0;
 
@@ -2677,12 +2716,40 @@
       return rem > 0 ? `${m} mnt ${rem} dtk` : `${m} mnt`;
     }
 
+    function setLocalServerOnline(online) {
+      isLocalServerOnline = Boolean(online);
+      const banner = document.getElementById("agentOfflineBanner");
+      if (banner) {
+        banner.classList.toggle("hidden", isLocalServerOnline);
+      }
+      const gPill = document.getElementById("globalStatusPill");
+      const gTxt = document.getElementById("globalStatusText");
+      if (!isLocalServerOnline && gPill && gTxt) {
+        gPill.className = "pill pill-red";
+        gTxt.textContent = tr("Terputus", "Not Connected");
+      }
+    }
+
     async function apiCall(path, options = {}) {
-      const res = await fetch(path, {
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        ...options,
-      });
+      let res;
+      try {
+        res = await fetch(path, {
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          ...options,
+        });
+      } catch {
+        setLocalServerOnline(false);
+        throw new Error(
+          tr(
+            "Tidak dapat terhubung ke aplikasi SELAT Edge Agent lokal (127.0.0.1:8765). Pastikan aplikasi masih berjalan.",
+            "Cannot reach local SELAT Edge Agent (127.0.0.1:8765). Make sure the app is still running."
+          )
+        );
+      }
+      if (!isLocalServerOnline) {
+        setLocalServerOnline(true);
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data.detail || tr(`Permintaan gagal (${res.status})`, `Request failed (${res.status})`));
@@ -2732,9 +2799,8 @@
       });
 
       if (view === "pair") {
-        if (!hasScannedLocalOnce) {
-          hasScannedLocalOnce = true;
-          void scanCameras(false);
+        if (!isScanningCameras) {
+          void scanCameras(true);
         }
         if (appState?.config?.has_api_key) {
           void refreshRoomsList(!facultyRooms.length);
@@ -3041,6 +3107,8 @@
     }
 
     async function scanCameras(includeNetwork = true) {
+      const reqSeq = ++cameraScanReqSeq;
+      isScanningCameras = true;
       const listEl = document.getElementById("discoveredCamerasList");
       const btn = document.getElementById("rescanBtn");
       const lbl = document.getElementById("rescanBtnLabel");
@@ -3049,24 +3117,29 @@
       if (lbl) lbl.textContent = includeNetwork ? tr("Memindai Wi-Fi...", "Scanning Wi-Fi...") : tr("Memuat...", "Loading...");
       if (icon) icon.classList.add("is-spinning");
       listEl.innerHTML = `<div style="grid-column:1/-1;font-size:12.5px;color:var(--muted);padding:12px;">${tr(
-        "Memindai kamera perangkat, OBS Virtual Camera, USB, dan jaringan...",
-        "Scanning built-in cameras, OBS Virtual Camera, USB devices, and network..."
+        "Memindai kamera perangkat, OBS Virtual Camera, USB, dan CCTV Wi-Fi...",
+        "Scanning built-in cameras, OBS Virtual Camera, USB devices, and Wi-Fi CCTV..."
       )}</div>`;
 
       try {
         const res = await apiCall(`/api/cameras/discover?network=${includeNetwork}`);
+        if (reqSeq !== cameraScanReqSeq) return;
         discoveredCameras = res.cameras || [];
-        if (discoveredCameras.length > 0 && !editingStreamId) {
+        if (discoveredCameras.length > 0 && !editingStreamId && activeCamTab === "auto") {
           selectDiscoveredCamera(0);
         } else {
-          renderDiscoveredCameras(editingStreamId ? -1 : 0);
+          renderDiscoveredCameras(editingStreamId || activeCamTab !== "auto" ? -1 : 0);
         }
       } catch (err) {
+        if (reqSeq !== cameraScanReqSeq) return;
         listEl.innerHTML = `<div style="grid-column:1/-1;" class="alert-box alert-red">${escapeHtml(err.message)}</div>`;
       } finally {
-        if (btn) btn.disabled = false;
-        if (lbl) lbl.textContent = tr("Pindai Ulang Kamera", "Rescan Cameras");
-        if (icon) icon.classList.remove("is-spinning");
+        if (reqSeq === cameraScanReqSeq) {
+          isScanningCameras = false;
+          if (btn) btn.disabled = false;
+          if (lbl) lbl.textContent = tr("Pindai Ulang Kamera", "Rescan Cameras");
+          if (icon) icon.classList.remove("is-spinning");
+        }
       }
     }
 
@@ -3914,6 +3987,7 @@
     // FULL-PAGE STREAM DETAIL (1-Frame Annotated Snapshot + Inline ROI Editor)
     // -------------------------------------------------------------------------
     function openStreamDetailPage(streamId) {
+      resetDetailDeleteConfirm();
       detailStreamId = streamId;
       detailRoiEditing = false;
       detailRoiPoints = [];
@@ -3925,6 +3999,7 @@
     }
 
     function closeStreamDetailPage() {
+      resetDetailDeleteConfirm();
       detailStreamId = null;
       detailRoiEditing = false;
       detailRoiPoints = [];
@@ -4401,11 +4476,72 @@
       void goToPairStep(2);
     }
 
+    function resetDetailDeleteConfirm() {
+      detailDeleteConfirmArmed = false;
+      if (detailDeleteConfirmTimer) {
+        clearTimeout(detailDeleteConfirmTimer);
+        detailDeleteConfirmTimer = null;
+      }
+      const btn = document.getElementById("detailDeleteBtn");
+      const cancelBtn = document.getElementById("detailDeleteCancelBtn");
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = tr("Hapus Saluran", "Remove Channel");
+      }
+      if (cancelBtn) {
+        cancelBtn.classList.add("hidden");
+      }
+    }
+
     async function detailDeleteStream() {
       if (!detailStreamId || !appState) return;
       const st = (appState.streams || []).find((s) => s.stream_id === detailStreamId);
       if (!st) return;
-      await deleteStream(st.stream_id, st.room_name);
+
+      const btn = document.getElementById("detailDeleteBtn");
+      const cancelBtn = document.getElementById("detailDeleteCancelBtn");
+      const errEl = document.getElementById("detailErr");
+
+      if (!detailDeleteConfirmArmed) {
+        detailDeleteConfirmArmed = true;
+        if (btn) btn.textContent = tr("Yakin hapus?", "Confirm remove?");
+        if (cancelBtn) cancelBtn.classList.remove("hidden");
+        if (detailDeleteConfirmTimer) clearTimeout(detailDeleteConfirmTimer);
+        detailDeleteConfirmTimer = setTimeout(() => {
+          resetDetailDeleteConfirm();
+        }, 6000);
+        return;
+      }
+
+      if (detailDeleteConfirmTimer) {
+        clearTimeout(detailDeleteConfirmTimer);
+        detailDeleteConfirmTimer = null;
+      }
+      detailDeleteConfirmArmed = false;
+      if (cancelBtn) cancelBtn.classList.add("hidden");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = tr("Menghapus...", "Removing...");
+      }
+
+      try {
+        const res = await apiCall(`/api/streams/${encodeURIComponent(st.stream_id)}`, {
+          method: "DELETE",
+        });
+        resetDetailDeleteConfirm();
+        if (res.state) applyState(res.state, { forceMonitorRebuild: true });
+        if (detailStreamId === st.stream_id) {
+          closeStreamDetailPage();
+        }
+      } catch (err) {
+        resetDetailDeleteConfirm();
+        if (errEl) {
+          errEl.textContent =
+            err?.message ||
+            tr("Gagal menghapus saluran kamera.", "Failed to remove camera channel.");
+          errEl.classList.remove("hidden");
+        }
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -4452,9 +4588,16 @@
       ) {
         return;
       }
-      if (detailStreamId === streamId) closeStreamDetailPage();
-      const res = await apiCall(`/api/streams/${streamId}`, { method: "DELETE" });
-      applyState(res.state);
+      try {
+        const res = await apiCall(`/api/streams/${encodeURIComponent(streamId)}`, { method: "DELETE" });
+        if (res.state) applyState(res.state, { forceMonitorRebuild: true });
+        if (detailStreamId === streamId) closeStreamDetailPage();
+      } catch (err) {
+        alert(
+          err?.message ||
+            tr("Gagal menghapus saluran kamera.", "Failed to remove camera channel.")
+        );
+      }
     }
 
     async function toggleGlobalPause() {
@@ -4574,9 +4717,11 @@
     async function fetchState() {
       try {
         const state = await apiCall("/api/state");
+        setLocalServerOnline(true);
         applyState(state);
         return state;
       } catch {
+        setLocalServerOnline(false);
         return null;
       }
     }
