@@ -224,7 +224,7 @@ function ResetPasswordContent() {
                 />
               </div>
               <div>
-                <h1 className="text-xl font-extrabold tracking-tight text-selat-navy">
+                <h1 className="text-xl font-bold tracking-tight text-selat-navy">
                   {tr("Buat Kata Sandi Baru", "Create a New Password")}
                 </h1>
                 <p className="text-xs font-medium text-selat-muted">

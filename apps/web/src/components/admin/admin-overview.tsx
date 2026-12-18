@@ -3,7 +3,6 @@
 import React, { useMemo } from "react";
 import Image from "next/image";
 import {
-  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   FileEdit,
@@ -13,6 +12,7 @@ import {
   ImageOff,
   KeyRound,
   Lock,
+  MinusCircle,
   Pencil,
   Plus,
   Trash2,
@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { ConnectionBadge } from "@/components/admin/connection-badge";
 import { PublicationBadge } from "@/components/admin/publication-badge";
-import { StatusBadge } from "@/components/status-badge";
+import { OccupancyBar, StatusBadge } from "@/components/status-badge";
 import { formatWibTime } from "@/lib/status-engine";
 import type { Language } from "@/lib/i18n/config";
 import { LOCALE_TAG } from "@/lib/i18n/config";
@@ -167,10 +167,10 @@ export function AdminOverviewPanel({
           <p className="text-xs font-bold text-selat-muted">
             {admin.faculty.name} · {dateLabel}
           </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
             {greeting}, {tr("Operator", "Operator")}
           </h1>
-          <p className="mt-1 text-sm font-medium text-selat-muted sm:text-[15px]">
+          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed font-normal text-selat-muted">
             {tr(
               `${stats.total} ruang dikelola · data terakhir masuk`,
               `${stats.total} ${stats.total === 1 ? "room" : "rooms"} managed · last data received`
@@ -241,7 +241,7 @@ export function AdminOverviewPanel({
           <div className="flex items-center justify-between border-b border-[#EBF3FA] px-5 py-4">
             <h2
               id="heading-perlu-tindakan"
-              className="text-base font-extrabold text-selat-navy"
+              className="text-base font-bold text-selat-navy"
             >
               {tr("Perlu tindakan", "Needs attention")}
             </h2>
@@ -256,7 +256,7 @@ export function AdminOverviewPanel({
             </span>
           </div>
 
-          <div className="divide-y divide-[#EDF1F5]">
+          <div className="divide-y divide-[#DDE7F0]">
             {problemRooms.length === 0 && openReports.length === 0 ? (
               <div className="flex items-center gap-3 px-5 py-6 text-sm font-semibold text-[#146343]">
                 <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden />
@@ -275,13 +275,15 @@ export function AdminOverviewPanel({
                     className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFF4D6] text-[#7A4E00]">
-                        {rm.connection_status === "terputus" ? (
+                      {rm.connection_status === "terputus" ? (
+                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDECEC] text-[#B4232E]">
                           <WifiOff className="h-4 w-4" aria-hidden />
-                        ) : (
-                          <AlertTriangle className="h-4 w-4" aria-hidden />
-                        )}
-                      </div>
+                        </div>
+                      ) : (
+                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFF4D6] text-[#7A4E00]">
+                          <MinusCircle className="h-4 w-4" aria-hidden />
+                        </div>
+                      )}
                       <div>
                         <p className="text-sm font-bold text-selat-navy">
                           {rm.name}
@@ -354,7 +356,7 @@ export function AdminOverviewPanel({
           <div className="border-b border-[#EBF3FA] px-5 py-4">
             <h2
               id="heading-akses-cepat"
-              className="text-base font-extrabold text-selat-navy"
+              className="text-base font-bold text-selat-navy"
             >
               {tr("Akses cepat", "Quick actions")}
             </h2>
@@ -404,7 +406,7 @@ export function AdminOverviewPanel({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2
             id="heading-semua-ruang"
-            className="text-lg font-bold text-selat-navy"
+            className="text-base font-bold text-selat-navy"
           >
             {tr(
               `Semua ruang ${admin.faculty.short_name}`,
@@ -419,21 +421,21 @@ export function AdminOverviewPanel({
         {/* Desktop Table (>= 768px) */}
         <div className="selat-card hidden overflow-hidden rounded-2xl md:block">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left">
+            <table className="w-full min-w-[980px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-[#EBF3FA] bg-[#F7FBFE] text-xs font-bold text-selat-muted">
-                  <th className="px-5 py-3.5">{tr("Ruang & lokasi", "Room & location")}</th>
+                <tr className="border-b border-[#DDE7F0] bg-[#F7FBFE] text-sm font-bold text-selat-muted">
+                  <th className="py-3.5 pr-4 pl-7">{tr("Ruang & lokasi", "Room & location")}</th>
                   <th className="px-4 py-3.5">{tr("Status portal", "Portal status")}</th>
                   <th className="px-4 py-3.5">{tr("Okupansi", "Occupancy")}</th>
                   <th className="px-4 py-3.5">{tr("Koneksi Edge Agent", "Edge Agent connection")}</th>
                   <th className="px-4 py-3.5">{tr("Pembaruan", "Last update")}</th>
-                  <th className="px-5 py-3.5 text-right">{tr("Aksi", "Actions")}</th>
+                  <th className="py-3.5 pr-7 pl-4 text-right">{tr("Aksi", "Actions")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF2F6] text-sm">
+              <tbody className="divide-y divide-[#DDE7F0] text-sm">
                 {rooms.map((rm) => (
-                  <tr key={rm.id} className="hover:bg-[#F9FCFF]">
-                    <td className="px-5 py-3.5">
+                  <tr key={rm.id} className="align-middle transition-colors hover:bg-[#F7FBFE]">
+                    <td className="min-w-[240px] py-4 pr-4 pl-7">
                       <div className="flex items-center gap-3">
                         {rm.photo_urls.length > 0 ? (
                           <img
@@ -454,7 +456,7 @@ export function AdminOverviewPanel({
                         )}
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="font-bold text-selat-navy">{rm.name}</p>
+                            <p className="leading-snug font-semibold text-selat-navy">{rm.name}</p>
                             <span
                               className={
                                 rm.photo_urls.length > 0
@@ -481,37 +483,57 @@ export function AdminOverviewPanel({
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-4">
                       <div className="flex flex-col items-start gap-1.5">
                         <PublicationBadge status={rm.publication_status} size="sm" />
-                        <StatusBadge status={rm.status} size="sm" />
+                        <StatusBadge status={rm.status} size="sm" className="whitespace-nowrap" />
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 font-bold text-selat-navy">
+                    <td className="w-[150px] px-4 py-4">
                       {rm.occupancy_count !== null ? (
-                        `${rm.occupancy_count} / ${rm.capacity} (${rm.occupancy_pct}%)`
+                        <div>
+                          <p className="whitespace-nowrap text-selat-navy">
+                            <span className="font-bold">{rm.occupancy_count}</span>
+                            <span className="font-medium text-selat-muted"> / {rm.capacity}</span>
+                            <span className="ml-1.5 text-xs font-semibold text-selat-muted">
+                              {rm.occupancy_pct}%
+                            </span>
+                          </p>
+                          <OccupancyBar
+                            status={rm.status}
+                            occupancyPct={rm.occupancy_pct}
+                            className="mt-1.5 h-1.5 w-[110px]"
+                          />
+                        </div>
                       ) : rm.connection_status === "terhubung" &&
                         typeof rm.last_occupancy_count === "number" ? (
                         <div>
-                          <span>
-                            {rm.last_occupancy_count} / {rm.capacity}
-                          </span>
+                          <p className="whitespace-nowrap text-selat-navy">
+                            <span className="font-bold">{rm.last_occupancy_count}</span>
+                            <span className="font-medium text-selat-muted"> / {rm.capacity}</span>
+                          </p>
                           <p className="mt-0.5 text-[11px] font-semibold text-[#0A699E]">
                             {tr("Sensor live (di luar jam buka)", "Live sensor (outside opening hours)")}
                           </p>
                         </div>
                       ) : (
-                        `-- / ${rm.capacity}`
+                        <p className="whitespace-nowrap font-medium text-selat-muted">
+                          — / {rm.capacity}
+                        </p>
                       )}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-4">
                       <ConnectionBadge
                         status={rm.connection_status}
                         label={rm.connection_label}
-                        agentId={rm.agent_instance_id}
                       />
+                      {rm.agent_instance_id && (
+                        <p className="mt-1 pl-1 font-mono text-[11px] text-selat-muted">
+                          {rm.agent_instance_id}
+                        </p>
+                      )}
                     </td>
-                    <td className="px-4 py-3.5 text-xs font-medium text-selat-muted">
+                    <td className="whitespace-nowrap px-4 py-4 text-xs font-medium text-selat-muted">
                       {rm.status === "Tutup" &&
                       rm.connection_status === "terhubung" &&
                       rm.last_captured_at ? (
@@ -527,7 +549,7 @@ export function AdminOverviewPanel({
                         freshness(rm)
                       )}
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="py-4 pr-7 pl-4">
                       <div className="flex items-center justify-end gap-1.5">
                         {rm.publication_status === "published" ? (
                           <button
@@ -565,7 +587,7 @@ export function AdminOverviewPanel({
                               ? tr("Buka kembali ruang", "Reopen this room")
                               : tr("Tutup sementara ruang", "Temporarily close this room")
                           }
-                          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-xl border border-selat-border bg-white px-2.5 py-1.5 text-xs font-semibold text-selat-navy hover:bg-[#F1F8FD]"
+                          className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-selat-border bg-white px-2.5 py-1.5 text-xs font-semibold text-selat-navy hover:bg-[#F1F8FD]"
                         >
                           {rm.is_temporarily_closed ? (
                             <>

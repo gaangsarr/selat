@@ -140,7 +140,7 @@ export function AdminKeysAndRoomsPanel({
           <h1 className="text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
             {tr("Ruang & kunci API", "Rooms & API keys")}
           </h1>
-          <p className="mt-1 max-w-2xl text-sm font-medium text-selat-muted">
+          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed font-normal text-selat-muted">
             {tr(
               "Satu Kunci API Fakultas mewakili identitas",
               "A single Faculty API Key represents"
@@ -255,7 +255,7 @@ export function AdminKeysAndRoomsPanel({
               <KeyRound className="h-4 w-4 text-[#0C7BB8]" aria-hidden />
               <h2
                 id="heading-kunci-fakultas"
-                className="text-base font-extrabold text-selat-navy"
+                className="text-base font-bold text-selat-navy"
               >
                 {tr(
                   `Kunci API Fakultas ${admin.faculty.short_name}`,
@@ -275,9 +275,9 @@ export function AdminKeysAndRoomsPanel({
 
             {activeKey ? (
               <>
-                <p className="font-mono text-sm font-semibold break-all text-selat-navy sm:text-base">
+                <code className="block w-fit max-w-full rounded-lg border border-selat-border bg-[#F7FBFE] px-3 py-1.5 font-mono text-sm font-semibold break-all text-selat-navy">
                   {activeKey.key_masked}
-                </p>
+                </code>
                 <p className="text-xs font-medium text-selat-muted">
                   {tr("Dibuat", "Created")}{" "}
                   {formatShortDate(activeKey.created_at, language)} ·{" "}
@@ -332,7 +332,7 @@ export function AdminKeysAndRoomsPanel({
       <section aria-labelledby="heading-tabel-koneksi-ruang">
         <h2
           id="heading-tabel-koneksi-ruang"
-          className="mb-3 text-base font-extrabold text-selat-navy"
+          className="mb-3 text-base font-bold text-selat-navy"
         >
           {tr(
             `Daftar ruang & status pasangan kamera (${rooms.length} ruang)`,
@@ -342,20 +342,20 @@ export function AdminKeysAndRoomsPanel({
 
         <div className="selat-card hidden overflow-hidden rounded-2xl md:block">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[740px] border-collapse text-left">
+            <table className="w-full min-w-[940px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-[#EBF3FA] bg-[#F7FBFE] text-xs font-bold text-selat-muted">
-                  <th className="px-5 py-3.5">{tr("Ruang", "Room")}</th>
-                  <th className="px-4 py-3.5">{tr("Kapasitas & jam hari ini", "Capacity & today's hours")}</th>
-                  <th className="px-4 py-3.5">{tr("Status CCTV / Edge Agent", "CCTV / Edge Agent status")}</th>
-                  <th className="px-4 py-3.5">{tr("Kiriman terakhir", "Last update")}</th>
-                  <th className="px-5 py-3.5 text-right">{tr("Aksi", "Actions")}</th>
+                <tr className="border-b border-[#DDE7F0] bg-[#F7FBFE] text-sm font-bold text-selat-muted">
+                  <th className="py-3.5 pr-4 pl-7">{tr("Ruang", "Room")}</th>
+                  <th className="whitespace-nowrap px-4 py-3.5">{tr("Kapasitas & jam hari ini", "Capacity & today's hours")}</th>
+                  <th className="whitespace-nowrap px-4 py-3.5">{tr("Status CCTV / Edge Agent", "CCTV / Edge Agent status")}</th>
+                  <th className="whitespace-nowrap px-4 py-3.5">{tr("Kiriman terakhir", "Last update")}</th>
+                  <th className="py-3.5 pr-7 pl-4 text-right">{tr("Aksi", "Actions")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF2F6] text-sm">
+              <tbody className="divide-y divide-[#DDE7F0] text-sm">
                 {rooms.map((rm) => (
-                  <tr key={rm.id} className="hover:bg-[#F9FCFF]">
-                    <td className="px-5 py-3.5">
+                  <tr key={rm.id} className="align-middle transition-colors hover:bg-[#F7FBFE]">
+                    <td className="min-w-[240px] py-4 pr-4 pl-7">
                       <div className="flex items-center gap-3">
                         {rm.photo_urls.length > 0 ? (
                           <img
@@ -376,7 +376,7 @@ export function AdminKeysAndRoomsPanel({
                         )}
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="font-bold text-selat-navy">{rm.name}</p>
+                            <p className="leading-snug font-semibold text-selat-navy">{rm.name}</p>
                             <span
                               className={
                                 rm.photo_urls.length > 0
@@ -403,7 +403,7 @@ export function AdminKeysAndRoomsPanel({
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-4">
                       <p className="font-semibold text-selat-navy">
                         {peopleCount(rm.capacity, language)}
                       </p>
@@ -414,17 +414,21 @@ export function AdminKeysAndRoomsPanel({
                         )}
                       </p>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-4">
                       <div className="flex flex-col items-start gap-1.5">
                         <PublicationBadge status={rm.publication_status} size="sm" />
                         <ConnectionBadge
                           status={rm.connection_status}
                           label={rm.connection_label}
-                          agentId={rm.agent_instance_id}
                         />
+                        {rm.agent_instance_id && (
+                          <p className="pl-1 font-mono text-[11px] text-selat-muted">
+                            {rm.agent_instance_id}
+                          </p>
+                        )}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 text-xs font-medium text-selat-muted">
+                    <td className="whitespace-nowrap px-4 py-4 text-xs font-medium text-selat-muted">
                       {rm.last_captured_at ? (
                         <div>
                           <span className="font-semibold text-selat-navy">
@@ -441,7 +445,7 @@ export function AdminKeysAndRoomsPanel({
                         tr("Belum pernah mengirim", "Nothing sent yet")
                       )}
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="py-4 pr-7 pl-4">
                       <div className="flex items-center justify-end gap-1.5">
                         {rm.publication_status === "published" ? (
                           <button
@@ -473,7 +477,7 @@ export function AdminKeysAndRoomsPanel({
                         <button
                           type="button"
                           onClick={() => onToggleTempClose(rm)}
-                          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-xl border border-selat-border bg-white px-2.5 py-1.5 text-xs font-semibold text-selat-navy hover:bg-[#F1F8FD]"
+                          className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-selat-border bg-white px-2.5 py-1.5 text-xs font-semibold text-selat-navy hover:bg-[#F1F8FD]"
                         >
                           {rm.is_temporarily_closed ? (
                             <>

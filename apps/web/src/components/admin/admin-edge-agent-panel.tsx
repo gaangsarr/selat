@@ -8,8 +8,12 @@ import {
   ExternalLink,
   FolderArchive,
   KeyRound,
+  LifeBuoy,
   Monitor,
+  Move,
+  ShieldAlert,
   ShieldCheck,
+  Wifi,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/language-context";
 import type { AdminOperatorSession } from "@/lib/types";
@@ -76,6 +80,7 @@ export function AdminEdgeAgentPanel({
 
   const notes = [
     {
+      Icon: ShieldAlert,
       title: tr(
         "Peringatan Windows SmartScreen saat pertama dibuka",
         "Windows SmartScreen prompt on first launch"
@@ -86,6 +91,7 @@ export function AdminEdgeAgentPanel({
       ),
     },
     {
+      Icon: Wifi,
       title: tr(
         "CCTV Wi-Fi (misalnya Tapo C200C) tidak terdeteksi otomatis",
         "Wi-Fi CCTV (such as Tapo C200C) is not auto-discovered"
@@ -96,6 +102,7 @@ export function AdminEdgeAgentPanel({
       ),
     },
     {
+      Icon: Move,
       title: tr(
         "Kamera bergerak sendiri dan menggeser zona ROI",
         "Camera pans automatically and shifts the ROI zone"
@@ -110,12 +117,12 @@ export function AdminEdgeAgentPanel({
   return (
     <div className="space-y-6">
       {/* Header matching sibling SELAT admin panels */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex max-w-4xl flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
             {tr("Unduh Edge Agent", "Download Edge Agent")}
           </h1>
-          <p className="mt-1 max-w-2xl text-sm font-medium text-selat-muted">
+          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed font-normal text-selat-muted">
             {tr(
               "Aplikasi lokal Windows untuk menghubungkan CCTV atau webcam kampus milik",
               "Local Windows app to connect campus CCTV or webcams for"
@@ -156,12 +163,15 @@ export function AdminEdgeAgentPanel({
                 id="heading-unduh-edge-agent"
                 className="text-base font-bold text-selat-navy"
               >
-                SELAT Edge Agent ({AGENT_VERSION})
+                <span>SELAT Edge Agent</span>
+                <span className="ml-2 inline-flex items-center rounded-full bg-[#EBF6FD] px-2 py-0.5 align-middle text-[11px] font-bold text-[#0A699E]">
+                  {AGENT_VERSION}
+                </span>
               </h2>
-              <p className="mt-0.5 font-mono text-xs font-medium break-all text-selat-muted">
+              <p className="mt-1 font-mono text-xs font-medium break-all text-selat-muted">
                 {AGENT_FILENAME}
               </p>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed font-medium text-selat-muted">
+              <p className="mt-2 max-w-xl text-[13px] leading-relaxed font-normal text-selat-muted">
                 {tr(
                   "Paket mandiri siap pakai untuk komputer operator Windows 64-bit. Sudah membawa model deteksi kepala YOLO26n ONNX tanpa perlu memasang Python atau CUDA.",
                   "Standalone package for Windows 64-bit operator PCs. Includes the bundled YOLO26n ONNX head-detection model with no Python or CUDA installation required."
@@ -170,12 +180,12 @@ export function AdminEdgeAgentPanel({
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+          <div className="flex shrink-0 flex-col items-stretch gap-1.5 sm:w-[220px]">
             <a
               href={downloadUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="selat-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold sm:w-auto"
+              className="selat-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{tr("Unduh paket (.zip)", "Download package (.zip)")}</span>
@@ -195,7 +205,7 @@ export function AdminEdgeAgentPanel({
         </div>
 
         {/* Concise Spec Row */}
-        <dl className="mt-5 grid grid-cols-1 gap-3 border-t border-[#EBF3FA] pt-5 sm:grid-cols-3">
+        <dl className="mt-5 grid grid-cols-1 gap-4 rounded-2xl border border-[#EBF3FA] bg-[#F7FBFE] p-4 sm:grid-cols-3">
           <div className="flex items-start gap-2.5">
             <Monitor
               className="mt-0.5 h-4 w-4 shrink-0 text-[#0C7BB8]"
@@ -282,22 +292,41 @@ export function AdminEdgeAgentPanel({
         aria-labelledby="heading-kendala-umum"
         className="selat-card max-w-4xl rounded-3xl p-5 sm:p-6"
       >
-        <h2
-          id="heading-kendala-umum"
-          className="text-base font-bold text-selat-navy"
-        >
-          {tr("Catatan operasional & kendala umum", "Operational notes & troubleshooting")}
-        </h2>
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4D6] text-[#7A4E00]">
+            <LifeBuoy className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h2
+              id="heading-kendala-umum"
+              className="text-base font-bold text-selat-navy"
+            >
+              {tr("Catatan operasional & kendala umum", "Operational notes & troubleshooting")}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-selat-muted">
+              {tr(
+                "Cek dulu bagian ini kalau Edge Agent tidak berjalan seperti biasa.",
+                "Check here first if the Edge Agent is not behaving as expected."
+              )}
+            </p>
+          </div>
+        </div>
 
-        <dl className="mt-4 divide-y divide-[#EBF3FA]">
-          {notes.map((item) => (
-            <div key={item.title} className="py-3.5 first:pt-1 last:pb-0">
-              <dt className="text-sm font-bold text-selat-navy">
-                {item.title}
-              </dt>
-              <dd className="mt-1 text-xs leading-relaxed font-medium text-selat-muted sm:text-sm">
-                {item.body}
-              </dd>
+        <dl className="mt-5 space-y-2.5">
+          {notes.map(({ Icon, title, body }) => (
+            <div
+              key={title}
+              className="flex items-start gap-3 rounded-2xl border border-[#EBF3FA] bg-[#F7FBFE] p-4"
+            >
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#0C7BB8] ring-1 ring-[#E2EEF7]">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <dt className="text-sm font-bold text-selat-navy">{title}</dt>
+                <dd className="mt-1 text-[13px] leading-relaxed text-selat-muted">
+                  {body}
+                </dd>
+              </div>
             </div>
           ))}
         </dl>

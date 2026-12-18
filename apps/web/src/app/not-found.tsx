@@ -16,10 +16,10 @@ export default async function NotFound() {
           width={116}
           height={125}
         />
-        <h1 className="mt-3 text-xl font-extrabold text-selat-navy">
+        <h1 className="mt-3 text-lg font-bold text-selat-navy">
           {tr("Halaman tidak ditemukan", "Page not found")}
         </h1>
-        <p className="mt-1.5 text-sm font-medium text-selat-muted">
+        <p className="mt-1.5 text-[13px] leading-relaxed text-selat-muted">
           {tr(
             "Alamat yang kamu buka tidak tersedia atau sudah dipindahkan.",
             "The page you're looking for doesn't exist or has been moved."

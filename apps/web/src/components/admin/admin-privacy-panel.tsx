@@ -77,7 +77,7 @@ export function AdminPrivacyPanel({
           <h1 className="text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
             {tr("Privasi & akses", "Privacy & access")}
           </h1>
-          <p className="mt-1 max-w-2xl text-sm font-medium text-selat-muted">
+          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed font-normal text-selat-muted">
             {tr(
               "Atur keterlihatan daftar ruang belajar milik",
               "Control study room list visibility for"
@@ -146,7 +146,7 @@ export function AdminPrivacyPanel({
               </p>
               <h2
                 id="heading-mode-privasi"
-                className="mt-0.5 text-base font-extrabold tracking-tight text-selat-navy"
+                className="mt-0.5 text-base font-bold text-selat-navy"
               >
                 {tr(
                   "Wajib masuk dengan email kampus",

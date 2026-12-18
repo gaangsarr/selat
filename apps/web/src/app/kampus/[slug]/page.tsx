@@ -249,10 +249,10 @@ function CampusPortalContent() {
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FDECEC] text-[#B4232E]">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-lg font-extrabold text-selat-navy">
+          <h1 className="mt-4 text-lg font-bold text-selat-navy">
             {tr("Data kampus belum dapat dimuat", "We couldn't load this campus")}
           </h1>
-          <p className="mt-1.5 text-sm font-medium text-selat-muted">{error}</p>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-selat-muted">{error}</p>
           <button
             type="button"
             onClick={() => void refreshRooms()}
@@ -276,10 +276,10 @@ function CampusPortalContent() {
             width={110}
             height={119}
           />
-          <h1 className="mt-3 text-xl font-extrabold text-selat-navy">
+          <h1 className="mt-3 text-lg font-bold text-selat-navy">
             {tr("Kampus belum terdaftar di SELAT", "This campus isn't on SELAT yet")}
           </h1>
-          <p className="mt-1.5 text-sm font-medium text-selat-muted">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-selat-muted">
             {tr(
               "Periksa kembali alamat kampus atau pilih salah satu kampus aktif di halaman utama SELAT.",
               "Double-check the campus link, or pick one of the active campuses on the SELAT home page."
@@ -310,10 +310,10 @@ function CampusPortalContent() {
         <div className="mx-auto max-w-[1320px] px-4 pt-5 pb-6 sm:px-6 sm:pt-6">
           {/* Campus Title */}
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
               {campus.name}
             </h1>
-            <p className="mt-1 text-sm font-medium text-selat-muted">
+            <p className="mt-1 text-[13px] leading-relaxed text-selat-muted">
               {tr(
                 `${campusFaculties.length} fakultas dan unit terdaftar`,
                 `${campusFaculties.length} ${campusFaculties.length === 1 ? "faculty or unit" : "faculties and units"} registered`
@@ -388,7 +388,7 @@ function CampusPortalContent() {
             </div>
             <h2
               id="heading-daftar-ruang"
-              className="mt-4 text-xl font-extrabold text-selat-navy sm:text-2xl"
+              className="mt-4 text-lg font-bold text-selat-navy"
             >
               {tr(
                 `Data ${campus.name} sudah terdaftar di SELAT`,
@@ -515,7 +515,7 @@ function CampusPortalContent() {
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <h2
                   id="heading-daftar-ruang"
-                  className="text-lg font-extrabold tracking-tight text-selat-navy sm:text-xl"
+                  className="text-base font-bold text-selat-navy"
                 >
                   {activeQuery
                     ? tr(
@@ -874,7 +874,7 @@ function CampusPortalContent() {
                   <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#DDF3FD] text-[#0A699E]">
                     <Lock className="h-6 w-6" aria-hidden="true" />
                   </div>
-                  <h3 className="mt-4 text-lg font-extrabold text-selat-navy sm:text-xl">
+                  <h3 className="mt-4 text-lg font-bold text-selat-navy sm:text-xl">
                     {tr(
                       `${selectedLockedFaculty.name} terdaftar di SELAT`,
                       `${selectedLockedFaculty.name} is on SELAT`
@@ -947,7 +947,7 @@ function CampusPortalContent() {
                       "No rooms match these filters"
                     )}
                   </h3>
-                  <p className="mt-1 text-sm font-medium text-selat-muted">
+                  <p className="mt-1 text-[13px] leading-relaxed text-selat-muted">
                     {tr(
                       `Coba kata kunci gedung lain atau tampilkan kembali seluruh ruang yang tersedia di ${campus.name}.`,
                       `Try a different building name, or show all available rooms at ${campus.name} again.`
