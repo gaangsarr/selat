@@ -200,7 +200,7 @@ export function AdminRoomForm({
           <h1 className="text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
             {tr("Tambah ruang belajar", "Add a study space")}
           </h1>
-          <p className="mt-1 text-sm font-medium text-selat-muted">
+          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed font-normal text-selat-muted">
             {tr(
               `Daftarkan ruang belajar di ${facultyShortName}. Setelah disimpan, ruang siap dipilih langsung dari aplikasi Selat Edge Agent.`,
               `Register a study space at ${facultyShortName}. Once saved, it can be selected right away in the Selat Edge Agent app.`
