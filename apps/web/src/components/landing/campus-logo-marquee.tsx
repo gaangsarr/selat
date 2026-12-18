@@ -90,9 +90,15 @@ export async function CampusLogoMarquee() {
 
   return (
     <section
-      aria-label={language === "en" ? "University logos" : "Logo universitas"}
+      aria-labelledby="heading-responden"
       className="w-full overflow-x-clip py-8 sm:py-10"
     >
+      <h2
+        id="heading-responden"
+        className="mb-4 px-4 text-center text-base font-bold tracking-[0.08em] sm:text-lg text-selat-muted uppercase sm:mb-6"
+      >
+        {language === "en" ? "Our Respondents" : "Responden Kami"}
+      </h2>
       <div
         className="selat-marquee-group relative mx-auto max-w-[1440px] overflow-hidden py-3"
         style={{
