@@ -451,8 +451,8 @@ export default function RoomDetailPage() {
             </div>
             <p className="mt-1.5 text-xs leading-relaxed font-medium text-selat-muted sm:text-[13px]">
               {tr(
-                "Akan tersedia setelah data okupansi ruang ini cukup terkumpul. Untuk sekarang SELAT hanya menampilkan kondisi terkini.",
-                "Coming once we've collected enough occupancy data for this room. For now, SELAT only shows live conditions."
+                "Rencanakan waktu belajar Anda dengan lebih efisien berkat prediksi tingkat okupansi ruangan. Lakukan upgrade ke SELAT Premium untuk mengakses informasi seputar jam tenang.",
+                "Plan your study time more efficiently with room occupancy forecasts. Upgrade to SELAT Premium to unlock quiet-hour insights."
               )}
             </p>
           </section>

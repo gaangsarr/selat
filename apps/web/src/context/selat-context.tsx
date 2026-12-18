@@ -131,10 +131,16 @@ const EMPTY_SUMMARY: RoomsSummary = {
   tutup_atau_tanpa_data: 0,
 };
 
-export function SelatProvider({ children }: { children: React.ReactNode }) {
+export function SelatProvider({
+  children,
+  isOperatorHost = false,
+}: {
+  children: React.ReactNode;
+  isOperatorHost?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
-  const isAdminRoute = Boolean(pathname?.startsWith("/admin"));
+  const isAdminRoute = isOperatorHost || Boolean(pathname?.startsWith("/admin"));
 
   const [campuses, setCampuses] = useState<Campus[]>([]);
   const [faculties, setFaculties] = useState<Faculty[]>([]);

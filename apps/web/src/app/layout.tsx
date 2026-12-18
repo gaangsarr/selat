@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
 import { Toaster } from "sonner";
@@ -6,6 +7,7 @@ import { PortalShell } from "@/components/portal-shell";
 import { SelatProvider } from "@/context/selat-context";
 import { LanguageProvider } from "@/lib/i18n/language-context";
 import { getServerLanguage } from "@/lib/i18n/server";
+import { isOperatorHostname } from "@/lib/operator-host";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -23,8 +25,36 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+async function detectOperatorHost(): Promise<boolean> {
+  const headerList = await headers();
+  const host = headerList.get("x-forwarded-host") || headerList.get("host");
+  return isOperatorHostname(host);
+}
+
 export async function generateMetadata(): Promise<Metadata> {
-  const language = await getServerLanguage();
+  const [language, isOperatorHost] = await Promise.all([
+    getServerLanguage(),
+    detectOperatorHost(),
+  ]);
+
+  if (isOperatorHost) {
+    return {
+      title:
+        language === "en"
+          ? "SELAT · Faculty Operator Panel"
+          : "SELAT · Panel Operator Fakultas",
+      description:
+        language === "en"
+          ? "Campus study space governance panel for faculty operators."
+          : "Panel tata kelola ruang belajar kampus untuk operator fakultas.",
+      robots: {
+        index: false,
+        follow: false,
+        nocache: true,
+      },
+    };
+  }
+
   if (language === "en") {
     return {
       title: "SELAT · Campus Study Space Occupancy",
@@ -42,15 +72,20 @@ export async function generateMetadata(): Promise<Metadata> {
 const clarityProjectId = (
   process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID ?? "ztm2jjrfbk"
 ).trim();
-const shouldLoadClarity =
-  process.env.NODE_ENV === "production" && clarityProjectId.length > 0;
 
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const language = await getServerLanguage();
+  const [language, isOperatorHost] = await Promise.all([
+    getServerLanguage(),
+    detectOperatorHost(),
+  ]);
+  const shouldLoadClarity =
+    !isOperatorHost &&
+    process.env.NODE_ENV === "production" &&
+    clarityProjectId.length > 0;
 
   return (
     <html
@@ -59,8 +94,8 @@ export default async function RootLayout({
     >
       <body className="min-h-screen bg-selat-canvas text-selat-navy antialiased">
         <LanguageProvider initialLanguage={language}>
-        <SelatProvider>
-          <PortalShell>{children}</PortalShell>
+        <SelatProvider isOperatorHost={isOperatorHost}>
+          <PortalShell isOperatorHost={isOperatorHost}>{children}</PortalShell>
           <Toaster
             position="bottom-center"
             toastOptions={{

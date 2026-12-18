@@ -17,6 +17,7 @@ import type {
   RoomReport,
 } from "./types";
 import { trClient } from "@/lib/i18n/config";
+import { isAdminDemoEnabled } from "@/lib/operator-host";
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
@@ -181,6 +182,10 @@ export async function restoreAdminSession(): Promise<AdminOperatorSession | null
   }
 
   if (typeof window !== "undefined") {
+    if (!isAdminDemoEnabled()) {
+      window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+      return null;
+    }
     const rawDemo = window.sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
     if (rawDemo) {
       try {
@@ -222,7 +227,11 @@ export async function signInAdminOperator(
     }
   }
 
-  if (email === DEMO_ADMIN_EMAIL && password === DEMO_ADMIN_PASS) {
+  if (
+    isAdminDemoEnabled() &&
+    email === DEMO_ADMIN_EMAIL &&
+    password === DEMO_ADMIN_PASS
+  ) {
     let faculty: Faculty | null = null;
 
     if (await isFastApiOnline()) {
@@ -296,12 +305,7 @@ export async function signInAdminOperator(
 export async function signOutAdminOperator(): Promise<void> {
   const supabase = createClient();
   if (supabase) {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (session?.user?.email?.toLowerCase() === DEMO_ADMIN_EMAIL) {
-      await supabase.auth.signOut();
-    }
+    await supabase.auth.signOut();
   }
   if (typeof window !== "undefined") {
     window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);

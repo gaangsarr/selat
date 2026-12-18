@@ -12,7 +12,7 @@
     "dev:edge": "apps\\edge-agent\\.venv\\Scripts\\python apps/edge-agent/tray_app.py",
     "build:edge": "powershell -ExecutionPolicy Bypass -File apps/edge-agent/build_exe.ps1",
     "test:api": "apps\\api\\.venv\\Scripts\\python -m unittest discover -s apps/api/tests -v",
-    "test:web": "node --test apps/web/src/lib/compare-ranking.test.ts",
+    "test:web": "node --test apps/web/src/lib/compare-ranking.test.ts apps/web/src/lib/operator-host.test.ts",
     "test:webcam": "apps\\edge-agent\\.venv\\Scripts\\python apps/edge-agent/test_webcam.py --hybrid",
     "test:webcam:usb": "apps\\edge-agent\\.venv\\Scripts\\python apps/edge-agent/test_webcam.py --hybrid --source 1",
     "list:cameras": "apps\\edge-agent\\.venv\\Scripts\\python apps/edge-agent/test_webcam.py --list-cameras",

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import {
   AlertTriangle,
   Building2,
@@ -13,6 +12,7 @@ import {
 import { toast } from "sonner";
 import { updateFacultyPrivacy } from "@/lib/admin-api";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { useMainPortalUrl } from "@/lib/use-main-portal-url";
 import { cn } from "@/lib/utils";
 import type { AdminOperatorSession, Room } from "@/lib/types";
 
@@ -34,6 +34,7 @@ export function AdminPrivacyPanel({
   const isPrivate = Boolean(admin.faculty.require_campus_login);
   const domain = admin.faculty.campus_email_domain || "ui.ac.id";
   const campusSlug = admin.faculty.campus_slug || "ui";
+  const campusPortalUrl = useMainPortalUrl(`/kampus/${campusSlug}`);
 
   async function handleTogglePrivacy(nextValue: boolean) {
     if (isSaving || nextValue === isPrivate) return;
@@ -91,14 +92,15 @@ export function AdminPrivacyPanel({
           </p>
         </div>
 
-        <Link
-          href={`/kampus/${campusSlug}`}
+        <a
+          href={campusPortalUrl}
           target="_blank"
+          rel="noopener noreferrer"
           className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-selat-border bg-white px-4 py-2 text-xs font-semibold text-selat-link transition-colors hover:border-selat-border-strong hover:bg-[#EBF6FD]"
         >
           <span>{tr("Lihat halaman kampus", "View campus page")}</span>
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
+        </a>
       </header>
 
       {saveError && (

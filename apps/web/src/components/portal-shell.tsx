@@ -9,12 +9,19 @@ import { useSelat } from "@/context/selat-context";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { cn } from "@/lib/utils";
 
-export function PortalShell({ children }: { children: React.ReactNode }) {
+export function PortalShell({
+  children,
+  isOperatorHost = false,
+}: {
+  children: React.ReactNode;
+  isOperatorHost?: boolean;
+}) {
   const pathname = usePathname();
   const { isHydrated, session, rooms, compareIds, canCompareRoom } = useSelat();
   const { tr } = useLanguage();
 
   if (
+    isOperatorHost ||
     pathname?.startsWith("/admin") ||
     pathname?.startsWith("/masuk") ||
     pathname?.startsWith("/reset-password")
