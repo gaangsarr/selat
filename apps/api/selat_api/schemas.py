@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 RoomStatusLiteral = Literal[
     "Tutup",
@@ -90,6 +90,11 @@ class RoomOut(BaseModel):
     access_method: str
     access_note: str | None = None
     facilities: list[str]
+    photo_urls: list[str] = Field(
+        default_factory=list,
+        max_length=3,
+        description="Daftar URL foto referensi ruangan opsional (maks. 3 foto).",
+    )
 
 
 class RoomsListResponse(BaseModel):
@@ -179,6 +184,16 @@ class ReportOut(BaseModel):
 # -----------------------------------------------------------------------------
 # FACULTY ADMIN GOVERNANCE CONTRACTS
 # -----------------------------------------------------------------------------
+def _validate_photo_urls_list(urls: list[str]) -> list[str]:
+    cleaned = [u.strip() for u in urls if isinstance(u, str) and u.strip()]
+    if len(cleaned) > 3:
+        raise ValueError("Maksimal 3 foto per ruangan.")
+    for u in cleaned:
+        if not (u.startswith("https://") or u.startswith("http://")):
+            raise ValueError("URL foto ruangan harus menggunakan skema http:// atau https://.")
+    return cleaned
+
+
 class AdminCreateRoomRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=120)
     building_location: str = Field(..., min_length=2, max_length=160)
@@ -195,7 +210,13 @@ class AdminCreateRoomRequest(BaseModel):
     access_method: str = "Tap KTM di gerbang pintu masuk"
     access_note: str | None = "Lupa KTM? Tunjukkan akun kampus di aplikasi ke petugas."
     facilities: list[str] = Field(default_factory=lambda: ["Wi-Fi", "Stopkontak", "AC"])
+    photo_urls: list[str] = Field(default_factory=list, max_length=3)
     smoothing_enabled: bool = False
+
+    @field_validator("photo_urls")
+    @classmethod
+    def check_photo_urls(cls, v: list[str]) -> list[str]:
+        return _validate_photo_urls_list(v)
 
 
 class AdminUpdateRoomRequest(BaseModel):
@@ -208,7 +229,15 @@ class AdminUpdateRoomRequest(BaseModel):
     access_method: str | None = None
     access_note: str | None = None
     facilities: list[str] | None = None
+    photo_urls: list[str] | None = Field(default=None, max_length=3)
     smoothing_enabled: bool | None = None
+
+    @field_validator("photo_urls")
+    @classmethod
+    def check_photo_urls(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return None
+        return _validate_photo_urls_list(v)
 
 
 class UpdateReportStatusRequest(BaseModel):

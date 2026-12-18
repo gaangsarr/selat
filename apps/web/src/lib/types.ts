@@ -101,6 +101,7 @@ export interface Room {
   access_method: string;
   access_note: string | null;
   facilities: string[];
+  photo_urls: string[];
 }
 
 export interface RoomsSummary {
@@ -182,6 +183,7 @@ export interface AdminRoomUpsertInput {
   access_method: string;
   access_note: string | null;
   facilities: string[];
+  photo_urls?: string[];
   smoothing_enabled?: boolean;
 }
 

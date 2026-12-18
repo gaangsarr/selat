@@ -42,7 +42,7 @@ class SnapshotCameraPayload(BaseModel):
 
 class TestStreamPayload(BaseModel):
     camera_source: str
-    hybrid_mode: bool = True
+    hybrid_mode: bool = False
     room_id: str | None = None
     send_to_server: bool = True
     roi_polygon: list[list[float]] | None = None
@@ -57,7 +57,7 @@ class UpsertStreamPayload(BaseModel):
     camera_source: str
     camera_label: str = ""
     camera_kind: str = "local"
-    hybrid_mode: bool = True
+    hybrid_mode: bool = False
     interval_seconds: int = Field(default=120, ge=5, le=3600)
     auto_sleep_outside_hours: bool = True
     opening_hours: dict | None = None

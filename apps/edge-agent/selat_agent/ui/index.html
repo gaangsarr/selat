@@ -3548,7 +3548,7 @@
 
       const area = document.getElementById("testResultArea");
       const btn = document.getElementById("testConnBtn");
-      const hybrid = true;
+      const hybrid = false;
 
       if (!selectedCamera.source) {
         area.className = "card alert-red";
@@ -3643,7 +3643,7 @@
             camera_source: selectedCamera.source,
             camera_label: selectedCamera.label,
             camera_kind: selectedCamera.kind,
-            hybrid_mode: true,
+            hybrid_mode: false,
             auto_sleep_outside_hours: true,
             opening_hours: roomObj.opening_hours || {},
             is_temporarily_closed: Boolean(roomObj.is_temporarily_closed),
@@ -4122,7 +4122,7 @@
           method: "POST",
           body: JSON.stringify({
             camera_source: st.camera_source,
-            hybrid_mode: Boolean(st.hybrid_mode),
+            hybrid_mode: false,
             room_id: st.room_id,
             send_to_server: false,
             roi_polygon:

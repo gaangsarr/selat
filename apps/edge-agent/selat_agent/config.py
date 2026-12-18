@@ -104,7 +104,7 @@ class StreamAssignment:
             camera_source=str(raw["camera_source"]),
             camera_label=str(raw.get("camera_label") or raw["camera_source"]),
             camera_kind=str(raw.get("camera_kind") or "local"),
-            hybrid_mode=bool(raw.get("hybrid_mode", False)),
+            hybrid_mode=False,
             interval_seconds=max(5, int(raw.get("interval_seconds") or 120)),
             enabled=bool(raw.get("enabled", True)),
             auto_sleep_outside_hours=bool(

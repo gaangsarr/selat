@@ -42,6 +42,11 @@ import {
   mapSupabaseRowToRoom,
   sortRoomsForStudent,
 } from "@/lib/api";
+import {
+  type RoomPhotoSaveSubmission,
+  deleteRoomPhotosFromSupabase,
+  uploadRoomPhotoToSupabase,
+} from "@/lib/room-photos";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -198,39 +203,126 @@ export default function AdminDashboardPage() {
     setNewlyCreatedKey(null);
   }
 
-  async function handleCreateRoom(input: AdminRoomUpsertInput) {
+  async function handleCreateRoom(
+    input: AdminRoomUpsertInput,
+    photos: RoomPhotoSaveSubmission
+  ) {
     if (!adminSession) return;
-    const created = await createAdminRoom(adminSession, input);
+    const created = await createAdminRoom(adminSession, {
+      ...input,
+      photo_urls: [],
+    });
+
+    const stagedItems = photos.orderedItems.filter(
+      (item): item is Extract<typeof item, { kind: "staged" }> =>
+        item.kind === "staged"
+    );
+
+    let finalRoom = created;
+    if (stagedItems.length > 0 && adminSession.authMode === "supabase_jwt") {
+      const uploadedUrls: string[] = [];
+      try {
+        for (const item of stagedItems) {
+          const publicUrl = await uploadRoomPhotoToSupabase(
+            adminSession.faculty.id,
+            created.id,
+            item.file
+          );
+          uploadedUrls.push(publicUrl);
+        }
+        finalRoom = await updateAdminRoom(adminSession, created.id, {
+          photo_urls: uploadedUrls,
+        });
+      } catch (err) {
+        if (uploadedUrls.length > 0) {
+          await deleteRoomPhotosFromSupabase(uploadedUrls);
+        }
+        setRooms((prev) =>
+          sortRoomsForStudent([
+            ...prev.filter((r) => r.id !== created.id),
+            created,
+          ])
+        );
+        toast.warning(
+          tr(
+            `${created.name} berhasil ditambahkan, tetapi foto gagal diunggah (${err instanceof Error ? err.message : "kesalahan upload"}). Anda dapat menambahkan foto ulang lewat tombol Edit.`,
+            `${created.name} was added, but photo upload failed (${err instanceof Error ? err.message : "upload error"}). You can upload photos again via Edit.`
+          )
+        );
+        setActiveTab("keys");
+        return;
+      }
+    }
+
     setRooms((prev) =>
       sortRoomsForStudent([
-        ...prev.filter((r) => r.id !== created.id),
-        created,
+        ...prev.filter((r) => r.id !== finalRoom.id),
+        finalRoom,
       ])
     );
     toast.success(
       tr(
-        `${created.name} berhasil ditambahkan ke daftar ruang ${adminSession.faculty.short_name}.`,
-        `${created.name} has been added to ${adminSession.faculty.short_name}'s rooms.`
+        `${finalRoom.name} berhasil ditambahkan ke daftar ruang ${adminSession.faculty.short_name}.`,
+        `${finalRoom.name} has been added to ${adminSession.faculty.short_name}'s rooms.`
       )
     );
     setActiveTab("keys");
   }
 
-  async function handleUpdateRoom(input: AdminRoomUpsertInput) {
+  async function handleUpdateRoom(
+    input: AdminRoomUpsertInput,
+    photos: RoomPhotoSaveSubmission
+  ) {
     if (!adminSession || !editingRoom) return;
-    const updated = await updateAdminRoom(adminSession, editingRoom.id, input);
-    setRooms((prev) =>
-      sortRoomsForStudent(
-        prev.map((r) => (r.id === updated.id ? updated : r))
-      )
-    );
-    setEditingRoom(null);
-    toast.success(
-      tr(
-        `Perubahan pada ${updated.name} berhasil disimpan.`,
-        `Changes to ${updated.name} have been saved.`
-      )
-    );
+
+    const newlyUploadedUrls: string[] = [];
+    const finalPhotoUrls: string[] = [];
+
+    try {
+      for (const item of photos.orderedItems) {
+        if (item.kind === "existing") {
+          finalPhotoUrls.push(item.url);
+        } else if (adminSession.authMode === "supabase_jwt") {
+          const publicUrl = await uploadRoomPhotoToSupabase(
+            adminSession.faculty.id,
+            editingRoom.id,
+            item.file
+          );
+          newlyUploadedUrls.push(publicUrl);
+          finalPhotoUrls.push(publicUrl);
+        }
+      }
+
+      const updated = await updateAdminRoom(adminSession, editingRoom.id, {
+        ...input,
+        photo_urls: finalPhotoUrls.slice(0, 3),
+      });
+
+      if (
+        photos.removedExistingUrls.length > 0 &&
+        adminSession.authMode === "supabase_jwt"
+      ) {
+        await deleteRoomPhotosFromSupabase(photos.removedExistingUrls);
+      }
+
+      setRooms((prev) =>
+        sortRoomsForStudent(
+          prev.map((r) => (r.id === updated.id ? updated : r))
+        )
+      );
+      setEditingRoom(null);
+      toast.success(
+        tr(
+          `Perubahan pada ${updated.name} berhasil disimpan.`,
+          `Changes to ${updated.name} have been saved.`
+        )
+      );
+    } catch (err) {
+      if (newlyUploadedUrls.length > 0) {
+        await deleteRoomPhotosFromSupabase(newlyUploadedUrls);
+      }
+      throw err;
+    }
   }
 
   async function handleToggleTempClose(room: Room) {
@@ -269,7 +361,11 @@ export default function AdminDashboardPage() {
     if (!adminSession || !deletingRoom) return;
     setIsDeleting(true);
     try {
-      await deleteAdminRoom(adminSession, deletingRoom.id);
+      await deleteAdminRoom(
+        adminSession,
+        deletingRoom.id,
+        deletingRoom.photo_urls
+      );
       setRooms((prev) => prev.filter((r) => r.id !== deletingRoom.id));
       toast.success(
         tr(`${deletingRoom.name} telah dihapus.`, `${deletingRoom.name} has been deleted.`)
@@ -674,6 +770,7 @@ export default function AdminDashboardPage() {
           ) : activeTab === "add-room" ? (
             <AdminRoomForm
               facultyShortName={adminSession.faculty.short_name}
+              canUploadPhotos={adminSession.authMode === "supabase_jwt"}
               onSave={handleCreateRoom}
               onCancel={() => setActiveTab("overview")}
             />
@@ -731,8 +828,10 @@ export default function AdminDashboardPage() {
 
             {editingRoom && (
               <AdminRoomForm
+                key={editingRoom.id}
                 facultyShortName={adminSession.faculty.short_name}
                 initialRoom={editingRoom}
+                canUploadPhotos={adminSession.authMode === "supabase_jwt"}
                 onSave={handleUpdateRoom}
                 onCancel={() => setEditingRoom(null)}
               />

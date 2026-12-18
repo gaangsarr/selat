@@ -55,6 +55,7 @@ export interface RawSupabaseRoomRow {
   access_method: string | null;
   access_note: string | null;
   facilities: string[] | null;
+  photo_urls?: string[] | null;
   is_paired: boolean;
   agent_instance_id: string | null;
   agent_version: string | null;
@@ -137,6 +138,11 @@ export function mapSupabaseRowToRoom(
     access_method: row.access_method || "Tap KTM di gerbang pintu masuk",
     access_note: row.access_note ?? null,
     facilities: row.facilities ?? [],
+    photo_urls: Array.isArray(row.photo_urls)
+      ? row.photo_urls
+          .filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+          .slice(0, 3)
+      : [],
   };
 }
 
@@ -186,7 +192,7 @@ export async function fetchPortalData(): Promise<{
       supabase
         .from("rooms")
         .select(
-          "id, campus_id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
+          "id, campus_id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, photo_urls, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
         ),
     ]);
 
@@ -339,6 +345,7 @@ export async function fetchPortalData(): Promise<{
             campus_id: r.campus_id ?? DEFAULT_CAMPUS_ID,
             campus_slug: r.campus_slug ?? "ui",
             campus_name: r.campus_name ?? "Universitas Indonesia",
+            photo_urls: Array.isArray(r.photo_urls) ? r.photo_urls.slice(0, 3) : [],
           }))
         );
         const campuses: Campus[] = [

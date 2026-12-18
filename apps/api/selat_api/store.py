@@ -455,6 +455,7 @@ class SelatStore:
             access_method=raw_room.get("access_method") or "Tap KTM di gerbang pintu masuk",
             access_note=raw_room.get("access_note"),
             facilities=list(raw_room.get("facilities") or []),
+            photo_urls=list(raw_room.get("photo_urls") or [])[:3],
         )
 
     # -------------------------------------------------------------------------
@@ -971,6 +972,7 @@ class SelatStore:
             "access_method": payload.access_method,
             "access_note": payload.access_note,
             "facilities": payload.facilities,
+            "photo_urls": payload.photo_urls,
             "smoothing_enabled": payload.smoothing_enabled,
             "is_paired": False,
             "camera_health": "unknown",

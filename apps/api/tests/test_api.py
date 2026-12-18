@@ -240,6 +240,72 @@ class ApiEndpointsIntegrationTests(unittest.TestCase):
         self.assertEqual(r_off.status_code, 200)
         self.assertFalse(r_off.json()["require_campus_login"])
 
+    def test_admin_room_photo_urls_optional_and_max_three(self) -> None:
+        admin_headers = {"Authorization": "Bearer selat_admin_demo_2026"}
+
+        # 1. Create room without photos -> defaults to empty list
+        r_create = self.client.post(
+            "/api/v1/admin/rooms",
+            headers=admin_headers,
+            json={
+                "name": "Ruang Uji Foto",
+                "building_location": "Gedung Baru Lt 4",
+                "capacity": 24,
+            },
+        )
+        self.assertEqual(r_create.status_code, 201)
+        created = r_create.json()
+        room_id = created["id"]
+        self.assertEqual(created["photo_urls"], [])
+
+        # 2. Update with 2 valid photo URLs
+        sample_urls = [
+            "https://dmnxmgapcxssbhkeowoc.supabase.co/storage/v1/object/public/room-photos/f/r/1.webp",
+            "https://dmnxmgapcxssbhkeowoc.supabase.co/storage/v1/object/public/room-photos/f/r/2.webp",
+        ]
+        r_patch = self.client.patch(
+            f"/api/v1/admin/rooms/{room_id}",
+            headers=admin_headers,
+            json={"photo_urls": sample_urls},
+        )
+        self.assertEqual(r_patch.status_code, 200)
+        self.assertEqual(r_patch.json()["photo_urls"], sample_urls)
+
+        r_get = self.client.get(f"/api/v1/rooms/{room_id}")
+        self.assertEqual(r_get.status_code, 200)
+        self.assertEqual(r_get.json()["photo_urls"], sample_urls)
+
+        # 3. Reject more than 3 photos with HTTP 422
+        r_too_many = self.client.patch(
+            f"/api/v1/admin/rooms/{room_id}",
+            headers=admin_headers,
+            json={
+                "photo_urls": [
+                    "https://example.com/1.webp",
+                    "https://example.com/2.webp",
+                    "https://example.com/3.webp",
+                    "https://example.com/4.webp",
+                ]
+            },
+        )
+        self.assertEqual(r_too_many.status_code, 422)
+
+        # 4. Clearing photos back to empty list works
+        r_clear = self.client.patch(
+            f"/api/v1/admin/rooms/{room_id}",
+            headers=admin_headers,
+            json={"photo_urls": []},
+        )
+        self.assertEqual(r_clear.status_code, 200)
+        self.assertEqual(r_clear.json()["photo_urls"], [])
+
+        # Cleanup
+        r_del = self.client.delete(
+            f"/api/v1/admin/rooms/{room_id}",
+            headers=admin_headers,
+        )
+        self.assertEqual(r_del.status_code, 204)
+
 
 if __name__ == "__main__":
     unittest.main()

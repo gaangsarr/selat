@@ -4,6 +4,7 @@ import {
   mapSupabaseRowToRoom,
   sortRoomsForStudent,
 } from "./api";
+import { deleteRoomPhotosFromSupabase } from "./room-photos";
 import { createClient } from "./supabase/client";
 import type {
   AdminOperatorSession,
@@ -342,7 +343,14 @@ export async function fetchAdminDashboardData(
         const apiKeys = (await keysRes.json()) as FacultyApiKeyMasked[];
         const reports = (await reportsRes.json()) as RoomReport[];
         return {
-          rooms: sortRoomsForStudent(roomsData.rooms),
+          rooms: sortRoomsForStudent(
+            roomsData.rooms.map((r) => ({
+              ...r,
+              photo_urls: Array.isArray(r.photo_urls)
+                ? r.photo_urls.slice(0, 3)
+                : [],
+            }))
+          ),
           apiKeys,
           reports,
         };
@@ -363,7 +371,7 @@ export async function fetchAdminDashboardData(
     supabase
       .from("rooms")
       .select(
-        "id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
+        "id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, photo_urls, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
       )
       .eq("faculty_id", admin.faculty.id),
     supabase
@@ -467,13 +475,14 @@ export async function createAdminRoom(
       access_method: input.access_method.trim(),
       access_note: input.access_note?.trim() || null,
       facilities: input.facilities,
+      photo_urls: (input.photo_urls ?? []).slice(0, 3),
       smoothing_enabled: Boolean(input.smoothing_enabled),
       is_paired: false,
       camera_health: "unknown",
       created_via: "admin_web",
     })
     .select(
-      "id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
+      "id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, photo_urls, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
     )
     .single();
 
@@ -526,7 +535,7 @@ export async function updateAdminRoom(
     .eq("id", roomId)
     .eq("faculty_id", admin.faculty.id)
     .select(
-      "id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
+      "id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, photo_urls, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
     )
     .single();
 
@@ -542,7 +551,8 @@ export async function updateAdminRoom(
 
 export async function deleteAdminRoom(
   admin: AdminOperatorSession,
-  roomId: string
+  roomId: string,
+  photoUrls: string[] = []
 ): Promise<void> {
   if (await isFastApiOnline()) {
     try {
@@ -554,6 +564,9 @@ export async function deleteAdminRoom(
         }
       );
       if (res.ok || res.status === 204) {
+        if (photoUrls.length > 0 && admin.authMode === "supabase_jwt") {
+          await deleteRoomPhotosFromSupabase(photoUrls);
+        }
         return;
       }
     } catch {
@@ -576,6 +589,10 @@ export async function deleteAdminRoom(
 
   if (error) {
     throw new Error(trClient(`Gagal menghapus ruang: ${error.message}`, `Couldn't delete the room: ${error.message}`));
+  }
+
+  if (photoUrls.length > 0) {
+    await deleteRoomPhotosFromSupabase(photoUrls);
   }
 }
 

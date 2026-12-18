@@ -1,9 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Check, Save } from "lucide-react";
+import { RoomPhotoUploader } from "@/components/admin/room-photo-uploader";
 import { cn } from "@/lib/utils";
 import type { AdminRoomUpsertInput, Room } from "@/lib/types";
+import type {
+  RoomPhotoDraftItem,
+  RoomPhotoSaveSubmission,
+} from "@/lib/room-photos";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { facilityLabel, roleLabel } from "@/lib/i18n/labels";
 
@@ -28,12 +33,17 @@ const ROLE_OPTIONS = [
 export function AdminRoomForm({
   facultyShortName,
   initialRoom,
+  canUploadPhotos = true,
   onSave,
   onCancel,
 }: {
   facultyShortName: string;
   initialRoom?: Room | null;
-  onSave: (input: AdminRoomUpsertInput) => Promise<void>;
+  canUploadPhotos?: boolean;
+  onSave: (
+    input: AdminRoomUpsertInput,
+    photos: RoomPhotoSaveSubmission
+  ) => Promise<void>;
   onCancel: () => void;
 }) {
   const { language, tr } = useLanguage();
@@ -98,10 +108,63 @@ export function AdminRoomForm({
   const [isTempClosed, setIsTempClosed] = useState<boolean>(
     Boolean(initialRoom?.is_temporarily_closed)
   );
+  const [photoItems, setPhotoItems] = useState<RoomPhotoDraftItem[]>(() =>
+    (initialRoom?.photo_urls ?? []).slice(0, 3).map((url, idx) => ({
+      id: `existing-${idx}-${url}`,
+      kind: "existing" as const,
+      url,
+    }))
+  );
+  const [removedExistingUrls, setRemovedExistingUrls] = useState<string[]>([]);
+  const stagedPreviewUrlsRef = useRef<Set<string>>(new Set());
 
   const [capacityError, setCapacityError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+
+  useEffect(() => {
+    const tracked = stagedPreviewUrlsRef.current;
+    return () => {
+      for (const previewUrl of tracked) {
+        URL.revokeObjectURL(previewUrl);
+      }
+      tracked.clear();
+    };
+  }, []);
+
+  function handleAddPhotoFiles(files: File[]) {
+    const nextItems: RoomPhotoDraftItem[] = files.map((file) => {
+      const previewUrl = URL.createObjectURL(file);
+      stagedPreviewUrlsRef.current.add(previewUrl);
+      return {
+        id: `staged-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        kind: "staged",
+        file,
+        previewUrl,
+      };
+    });
+    setPhotoItems((prev) => [...prev, ...nextItems].slice(0, 3));
+  }
+
+  function handleRemovePhotoItem(target: RoomPhotoDraftItem) {
+    setPhotoItems((prev) => prev.filter((item) => item.id !== target.id));
+    if (target.kind === "existing") {
+      setRemovedExistingUrls((prev) =>
+        prev.includes(target.url) ? prev : [...prev, target.url]
+      );
+    } else {
+      URL.revokeObjectURL(target.previewUrl);
+      stagedPreviewUrlsRef.current.delete(target.previewUrl);
+    }
+  }
+
+  function handleMakePhotoPrimary(itemId: string) {
+    setPhotoItems((prev) => {
+      const target = prev.find((item) => item.id === itemId);
+      if (!target) return prev;
+      return [target, ...prev.filter((item) => item.id !== itemId)];
+    });
+  }
 
   function toggleChip(
     list: string[],
@@ -181,7 +244,10 @@ export function AdminRoomForm({
 
     setIsSaving(true);
     try {
-      await onSave(payload);
+      await onSave(payload, {
+        orderedItems: photoItems,
+        removedExistingUrls,
+      });
     } catch (err) {
       setGeneralError(
         err instanceof Error
@@ -583,6 +649,16 @@ export function AdminRoomForm({
             </label>
           </div>
 
+          {/* Foto Ruangan (Opsional, maks 3) */}
+          <RoomPhotoUploader
+            items={photoItems}
+            canUploadPhotos={canUploadPhotos}
+            disabled={isSaving}
+            onAddFiles={handleAddPhotoFiles}
+            onRemoveItem={handleRemovePhotoItem}
+            onMakePrimary={handleMakePhotoPrimary}
+          />
+
           {generalError && (
             <div
               role="alert"
@@ -608,7 +684,9 @@ export function AdminRoomForm({
               <Save className="h-4 w-4" aria-hidden />
               <span>
                 {isSaving
-                  ? tr("Menyimpan...", "Saving...")
+                  ? photoItems.some((item) => item.kind === "staged")
+                    ? tr("Mengunggah foto & menyimpan...", "Uploading photos & saving...")
+                    : tr("Menyimpan...", "Saving...")
                   : isEditing
                     ? tr("Simpan perubahan ruang", "Save changes")
                     : tr("Simpan ruang belajar", "Save study space")}

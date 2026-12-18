@@ -15,6 +15,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   UserPlus,
   X,
 } from "lucide-react";
@@ -52,24 +53,36 @@ function CampusPortalContent() {
   const [appliedQuery, setAppliedQuery] = useState<string>("");
   const [selectedFaculty, setSelectedFaculty] = useState<string>(initialFaculty);
   const [selectedStatus, setSelectedStatus] = useState<StatusBucket>("all");
+  const [statusMenuOpen, setStatusMenuOpen] = useState<boolean>(false);
   const [facultyMenuOpen, setFacultyMenuOpen] = useState<boolean>(false);
 
   const listSectionRef = useRef<HTMLElement | null>(null);
+  const statusDropdownRef = useRef<HTMLDivElement | null>(null);
   const facultyDropdownRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!facultyMenuOpen) return;
+    if (!facultyMenuOpen && !statusMenuOpen) return;
     function handleOutsideClick(event: MouseEvent) {
+      const target = event.target as Node;
       if (
+        facultyMenuOpen &&
         facultyDropdownRef.current &&
-        !facultyDropdownRef.current.contains(event.target as Node)
+        !facultyDropdownRef.current.contains(target)
       ) {
         setFacultyMenuOpen(false);
+      }
+      if (
+        statusMenuOpen &&
+        statusDropdownRef.current &&
+        !statusDropdownRef.current.contains(target)
+      ) {
+        setStatusMenuOpen(false);
       }
     }
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setFacultyMenuOpen(false);
+        setStatusMenuOpen(false);
       }
     }
     document.addEventListener("mousedown", handleOutsideClick);
@@ -78,7 +91,7 @@ function CampusPortalContent() {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [facultyMenuOpen]);
+  }, [facultyMenuOpen, statusMenuOpen]);
 
   const campus = useMemo(
     () => campuses.find((c) => c.slug.toLowerCase() === campusSlug) ?? null,
@@ -308,7 +321,7 @@ function CampusPortalContent() {
             </p>
           </div>
 
-          {/* 3-Column Summary Strip (shown when there are visible rooms) */}
+          {/* 3-Column Non-Interactive Summary Strip (shown when there are visible rooms) */}
           {!allFacultiesLocked && (
             <div
               className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3"
@@ -317,86 +330,44 @@ function CampusPortalContent() {
                 `${campus.name} room availability summary`
               )}
             >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedStatus((prev) =>
-                      prev === "quiet" ? "all" : "quiet"
-                    )
-                  }
-                  aria-pressed={selectedStatus === "quiet"}
-                  className={cn(
-                    "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all",
-                    selectedStatus === "quiet"
-                      ? "border-[#146343] bg-[#E3F6EE] shadow-[0_6px_18px_-8px_rgba(20,99,67,0.32)] ring-2 ring-[#146343]/25"
-                      : "border-selat-border/85 bg-white/92 shadow-[0_6px_22px_-8px_rgba(30,43,79,0.07)] hover:border-[#8CC9EE] hover:bg-white"
-                  )}
-                >
-                  <span
-                    className="h-3 w-3 shrink-0 rounded-full bg-[#1F8A5C]"
-                    aria-hidden="true"
-                  />
-                  <span className="flex items-baseline gap-2 text-sm font-semibold text-selat-navy">
-                    <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
-                      {campusSummary.sepi_atau_kosong}
-                    </strong>
-                    <span>{tr("ruang sepi atau kosong", "quiet or empty")}</span>
-                  </span>
-                </button>
+              <div className="flex min-h-[54px] items-center gap-3 rounded-2xl border border-selat-border/85 bg-white/92 px-4 py-3 shadow-[0_6px_22px_-8px_rgba(30,43,79,0.07)]">
+                <span
+                  className="h-3 w-3 shrink-0 rounded-full bg-[#1F8A5C]"
+                  aria-hidden="true"
+                />
+                <span className="flex items-baseline gap-2 text-sm font-semibold text-selat-navy">
+                  <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
+                    {campusSummary.sepi_atau_kosong}
+                  </strong>
+                  <span>{tr("ruang sepi atau kosong", "quiet or empty")}</span>
+                </span>
+              </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedStatus((prev) =>
-                      prev === "busy" ? "all" : "busy"
-                    )
-                  }
-                  aria-pressed={selectedStatus === "busy"}
-                  className={cn(
-                    "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all",
-                    selectedStatus === "busy"
-                      ? "border-[#B46900] bg-[#FFF4D6] shadow-[0_6px_18px_-8px_rgba(180,105,0,0.28)] ring-2 ring-[#D98600]/25"
-                      : "border-selat-border/85 bg-white/92 shadow-[0_6px_22px_-8px_rgba(30,43,79,0.07)] hover:border-[#8CC9EE] hover:bg-white"
-                  )}
-                >
-                  <span
-                    className="h-3 w-3 shrink-0 rounded-full bg-[#D98600]"
-                    aria-hidden="true"
-                  />
-                  <span className="flex items-baseline gap-2 text-sm font-semibold text-selat-navy">
-                    <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
-                      {campusSummary.ramai_atau_penuh}
-                    </strong>
-                    <span>{tr("ruang ramai atau penuh", "busy or full")}</span>
-                  </span>
-                </button>
+              <div className="flex min-h-[54px] items-center gap-3 rounded-2xl border border-selat-border/85 bg-white/92 px-4 py-3 shadow-[0_6px_22px_-8px_rgba(30,43,79,0.07)]">
+                <span
+                  className="h-3 w-3 shrink-0 rounded-full bg-[#D98600]"
+                  aria-hidden="true"
+                />
+                <span className="flex items-baseline gap-2 text-sm font-semibold text-selat-navy">
+                  <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
+                    {campusSummary.ramai_atau_penuh}
+                  </strong>
+                  <span>{tr("ruang ramai atau penuh", "busy or full")}</span>
+                </span>
+              </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedStatus((prev) =>
-                      prev === "inactive" ? "all" : "inactive"
-                    )
-                  }
-                  aria-pressed={selectedStatus === "inactive"}
-                  className={cn(
-                    "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all",
-                    selectedStatus === "inactive"
-                      ? "border-[#3D4A6A] bg-[#EDF1F5] shadow-[0_6px_18px_-8px_rgba(61,74,106,0.25)] ring-2 ring-[#3D4A6A]/20"
-                      : "border-selat-border/85 bg-white/92 shadow-[0_6px_22px_-8px_rgba(30,43,79,0.07)] hover:border-[#8CC9EE] hover:bg-white"
-                  )}
-                >
-                  <span
-                    className="h-3 w-3 shrink-0 rounded-full bg-[#64748B]"
-                    aria-hidden="true"
-                  />
-                  <span className="flex items-baseline gap-2 text-sm font-semibold text-selat-navy">
-                    <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
-                      {campusSummary.tutup_atau_tanpa_data}
-                    </strong>
-                    <span>{tr("tutup atau tanpa data terkini", "closed or no recent data")}</span>
-                  </span>
-                </button>
+              <div className="flex min-h-[54px] items-center gap-3 rounded-2xl border border-selat-border/85 bg-white/92 px-4 py-3 shadow-[0_6px_22px_-8px_rgba(30,43,79,0.07)]">
+                <span
+                  className="h-3 w-3 shrink-0 rounded-full bg-[#64748B]"
+                  aria-hidden="true"
+                />
+                <span className="flex items-baseline gap-2 text-sm font-semibold text-selat-navy">
+                  <strong className="text-2xl leading-none font-extrabold tracking-tight tabular-nums">
+                    {campusSummary.tutup_atau_tanpa_data}
+                  </strong>
+                  <span>{tr("tutup atau tanpa data terkini", "closed or no recent data")}</span>
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -611,6 +582,160 @@ function CampusPortalContent() {
                     )}
                   </form>
 
+                  {/* Status Filter Card (between Search Bar & Faculty Filter) */}
+                  <div
+                    ref={statusDropdownRef}
+                    className="relative w-full shrink-0 sm:w-auto"
+                  >
+                    <button
+                      type="button"
+                      aria-label={tr(
+                        "Filter berdasarkan kondisi ruang",
+                        "Filter by room condition"
+                      )}
+                      aria-haspopup="listbox"
+                      aria-expanded={statusMenuOpen}
+                      onClick={() => {
+                        setStatusMenuOpen((prev) => !prev);
+                        setFacultyMenuOpen(false);
+                      }}
+                      className={cn(
+                        "inline-flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border bg-white px-3.5 text-sm font-semibold text-selat-navy shadow-2xs transition-all sm:w-auto sm:min-w-[190px]",
+                        statusMenuOpen
+                          ? "border-[#0C7BB8] ring-2 ring-[#0C7BB8]/20"
+                          : selectedStatus !== "all"
+                            ? "border-[#0C7BB8] bg-[#F1F8FD] text-[#0A699E]"
+                            : "border-selat-border hover:border-[#8CC9EE]"
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        {selectedStatus === "quiet" ? (
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#1F8A5C]"
+                            aria-hidden="true"
+                          />
+                        ) : selectedStatus === "busy" ? (
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#D98600]"
+                            aria-hidden="true"
+                          />
+                        ) : selectedStatus === "inactive" ? (
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#64748B]"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <SlidersHorizontal
+                            className="h-4 w-4 shrink-0 text-selat-muted"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="truncate">
+                          {selectedStatus === "quiet"
+                            ? tr("Sepi atau kosong", "Quiet or empty")
+                            : selectedStatus === "busy"
+                              ? tr("Ramai atau penuh", "Busy or full")
+                              : selectedStatus === "inactive"
+                                ? tr("Tutup / tanpa data", "Closed / no data")
+                                : tr("Semua kondisi", "All statuses")}
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "h-4 w-4 shrink-0 text-selat-muted transition-transform duration-200",
+                          statusMenuOpen && "rotate-180 text-[#0A699E]"
+                        )}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {statusMenuOpen && (
+                      <div
+                        role="listbox"
+                        aria-label={tr("Pilih kondisi ruang", "Choose a room status")}
+                        className="absolute left-0 z-30 mt-2 w-full min-w-[235px] rounded-2xl border border-[#CBE4F8] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(10,105,158,0.22),0_4px_12px_rgba(30,43,79,0.06)] sm:right-0 sm:left-auto"
+                      >
+                        {(
+                          [
+                            {
+                              value: "all" as const,
+                              label: tr("Semua kondisi", "All statuses"),
+                              count: campusRooms.length,
+                              dotClass: null,
+                            },
+                            {
+                              value: "quiet" as const,
+                              label: tr("Sepi atau kosong", "Quiet or empty"),
+                              count: campusSummary.sepi_atau_kosong,
+                              dotClass: "bg-[#1F8A5C]",
+                            },
+                            {
+                              value: "busy" as const,
+                              label: tr("Ramai atau penuh", "Busy or full"),
+                              count: campusSummary.ramai_atau_penuh,
+                              dotClass: "bg-[#D98600]",
+                            },
+                            {
+                              value: "inactive" as const,
+                              label: tr("Tutup / tanpa data", "Closed / no data"),
+                              count: campusSummary.tutup_atau_tanpa_data,
+                              dotClass: "bg-[#64748B]",
+                            },
+                          ] as const
+                        ).map((opt) => {
+                          const isSelected = selectedStatus === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => {
+                                setSelectedStatus(opt.value);
+                                setStatusMenuOpen(false);
+                              }}
+                              className={cn(
+                                "flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors",
+                                isSelected
+                                  ? "bg-[#DDF3FD] text-[#0A699E]"
+                                  : "text-selat-navy hover:bg-[#EEF7FD]"
+                              )}
+                            >
+                              <span className="flex min-w-0 items-center gap-2">
+                                {opt.dotClass ? (
+                                  <span
+                                    className={cn(
+                                      "h-2.5 w-2.5 shrink-0 rounded-full",
+                                      opt.dotClass
+                                    )}
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <SlidersHorizontal
+                                    className="h-3.5 w-3.5 shrink-0 text-selat-muted"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span className="truncate">{opt.label}</span>
+                              </span>
+                              <span className="flex shrink-0 items-center gap-1.5">
+                                <span className="rounded-md bg-[#F1F8FD] px-1.5 py-0.5 text-xs font-bold text-selat-muted tabular-nums">
+                                  {opt.count}
+                                </span>
+                                {isSelected && (
+                                  <Check
+                                    className="h-4 w-4 text-[#0A699E]"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   <div
                     ref={facultyDropdownRef}
                     className="relative w-full shrink-0 sm:w-auto"
@@ -623,7 +748,10 @@ function CampusPortalContent() {
                       )}
                       aria-haspopup="listbox"
                       aria-expanded={facultyMenuOpen}
-                      onClick={() => setFacultyMenuOpen((prev) => !prev)}
+                      onClick={() => {
+                        setFacultyMenuOpen((prev) => !prev);
+                        setStatusMenuOpen(false);
+                      }}
                       className={cn(
                         "inline-flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border bg-white px-3.5 text-sm font-semibold text-selat-navy shadow-2xs transition-all sm:w-auto sm:min-w-[205px] sm:max-w-[260px]",
                         facultyMenuOpen

@@ -531,9 +531,14 @@ def draw_detections(
         if result.roi_active
         else ""
     )
+    count_detail = (
+        f"(Head: {len(result.head_boxes)} | +Body: {len(result.fallback_body_boxes)})"
+        if result.hybrid_mode
+        else f"(Head: {len(result.head_boxes)})"
+    )
     line1 = (
         f"SELAT: {result.total_count} orang "
-        f"(Head: {len(result.head_boxes)} | +Body: {len(result.fallback_body_boxes)}) "
+        f"{count_detail} "
         f"| {mode_str}{roi_str} | {result.inference_ms:.0f} ms"
     )
     line2 = extra_subtitle or "[H] Toggle Hybrid  |  [S] Kirim ke Server  |  [Q] Keluar"

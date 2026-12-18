@@ -7,6 +7,8 @@ import {
   ArrowRight,
   CheckCircle2,
   Flag,
+  ImageIcon,
+  ImageOff,
   KeyRound,
   Lock,
   Pencil,
@@ -423,10 +425,52 @@ export function AdminOverviewPanel({
                 {rooms.map((rm) => (
                   <tr key={rm.id} className="hover:bg-[#F9FCFF]">
                     <td className="px-5 py-3.5">
-                      <p className="font-bold text-selat-navy">{rm.name}</p>
-                      <p className="text-xs font-medium text-selat-muted">
-                        {rm.building_location}
-                      </p>
+                      <div className="flex items-center gap-3">
+                        {rm.photo_urls.length > 0 ? (
+                          <img
+                            src={rm.photo_urls[0]}
+                            alt={tr(`Foto ${rm.name}`, `${rm.name} photo`)}
+                            width={44}
+                            height={44}
+                            decoding="async"
+                            className="h-11 w-11 shrink-0 rounded-xl border border-selat-border object-cover"
+                          />
+                        ) : (
+                          <div
+                            aria-hidden="true"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-dashed border-[#CBD5E1] bg-[#F4F7FA] text-[#64748B]"
+                          >
+                            <ImageOff className="h-4 w-4" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-bold text-selat-navy">{rm.name}</p>
+                            <span
+                              className={
+                                rm.photo_urls.length > 0
+                                  ? "inline-flex items-center gap-1 rounded-full bg-[#EBF6FD] px-2 py-0.5 text-[11px] leading-none font-semibold text-[#0A699E]"
+                                  : "inline-flex items-center rounded-full bg-[#EDF1F5] px-2 py-0.5 text-[10px] leading-none font-bold tracking-wide text-[#475569]"
+                              }
+                            >
+                              {rm.photo_urls.length > 0 && (
+                                <ImageIcon className="h-3 w-3 shrink-0" aria-hidden />
+                              )}
+                              <span>
+                                {rm.photo_urls.length > 0
+                                  ? tr(
+                                      `${rm.photo_urls.length}/3 foto`,
+                                      `${rm.photo_urls.length}/3 photos`
+                                    )
+                                  : "NO PICTURE"}
+                              </span>
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs font-medium text-selat-muted">
+                            {rm.building_location}
+                          </p>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3.5">
                       <StatusBadge status={rm.status} size="sm" />
@@ -534,14 +578,54 @@ export function AdminOverviewPanel({
         <div className="space-y-3 md:hidden">
           {rooms.map((rm) => (
             <article key={rm.id} className="selat-card rounded-2xl p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-selat-navy">
-                    {rm.name}
-                  </p>
-                  <p className="truncate text-xs font-medium text-selat-muted">
-                    {rm.building_location}
-                  </p>
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {rm.photo_urls.length > 0 ? (
+                    <img
+                      src={rm.photo_urls[0]}
+                      alt={tr(`Foto ${rm.name}`, `${rm.name} photo`)}
+                      width={44}
+                      height={44}
+                      decoding="async"
+                      className="h-11 w-11 shrink-0 rounded-xl border border-selat-border object-cover"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-dashed border-[#CBD5E1] bg-[#F4F7FA] text-[#64748B]"
+                    >
+                      <ImageOff className="h-4 w-4" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate text-sm font-bold text-selat-navy">
+                        {rm.name}
+                      </p>
+                      <span
+                        className={
+                          rm.photo_urls.length > 0
+                            ? "inline-flex shrink-0 items-center gap-1 rounded-full bg-[#EBF6FD] px-2 py-0.5 text-[11px] leading-none font-semibold text-[#0A699E]"
+                            : "inline-flex shrink-0 items-center rounded-full bg-[#EDF1F5] px-2 py-0.5 text-[10px] leading-none font-bold tracking-wide text-[#475569]"
+                        }
+                      >
+                        {rm.photo_urls.length > 0 && (
+                          <ImageIcon className="h-3 w-3 shrink-0" aria-hidden />
+                        )}
+                        <span>
+                          {rm.photo_urls.length > 0
+                            ? tr(
+                                `${rm.photo_urls.length}/3 foto`,
+                                `${rm.photo_urls.length}/3 photos`
+                              )
+                            : "NO PICTURE"}
+                        </span>
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-xs font-medium text-selat-muted">
+                      {rm.building_location}
+                    </p>
+                  </div>
                 </div>
                 <StatusBadge status={rm.status} size="sm" />
               </div>
