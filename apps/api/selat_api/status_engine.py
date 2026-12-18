@@ -98,6 +98,7 @@ def evaluate_room_state(
     freshness_ttl_minutes: int = 15,
     campus_timezone: str = "Asia/Jakarta",
     now_utc: datetime | None = None,
+    ignore_opening_hours: bool = False,
 ) -> EvaluatedRoomState:
     current_utc = now_utc or datetime.now(timezone.utc)
     if current_utc.tzinfo is None:
@@ -116,7 +117,9 @@ def evaluate_room_state(
 
     # 1. Evaluate opening hours & CCTV / Edge Agent connection health
     is_open_schedule, today_label = is_within_opening_hours(opening_hours, now_local)
-    is_closed_now = is_temporarily_closed or not is_open_schedule
+    is_closed_now = is_temporarily_closed or (
+        not ignore_opening_hours and not is_open_schedule
+    )
 
     if not is_paired and captured_utc is None:
         conn_status = "belum_terhubung"

@@ -13,6 +13,7 @@ os.environ["SUPABASE_URL"] = ""
 os.environ["SUPABASE_ANON_KEY"] = ""
 os.environ["SUPABASE_SERVICE_ROLE_KEY"] = ""
 os.environ["MIN_INGEST_INTERVAL_SECONDS"] = "0"
+os.environ["IGNORE_OPENING_HOURS"] = "false"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -123,6 +124,34 @@ class StatusEnginePriorityTests(unittest.TestCase):
             self.assertEqual(st.status, expected_status)
             self.assertEqual(st.occupancy_pct, expected_pct)
             self.assertEqual(st.connection_status, "terhubung")
+
+    def test_ignore_opening_hours_shows_occupancy_after_closing_but_keeps_temp_closed(self) -> None:
+        st_demo = evaluate_room_state(
+            capacity=40,
+            opening_hours=self.hours,
+            is_temporarily_closed=False,
+            is_paired=True,
+            last_occupancy_count=15,
+            last_captured_at=self.wed_2230_wib_utc - timedelta(minutes=1),
+            now_utc=self.wed_2230_wib_utc,
+            ignore_opening_hours=True,
+        )
+        self.assertEqual(st_demo.status, "Sepi")
+        self.assertEqual(st_demo.occupancy_count, 15)
+        self.assertEqual(st_demo.today_hours_label, "08.00 – 20.00")
+
+        st_temp_closed = evaluate_room_state(
+            capacity=40,
+            opening_hours=self.hours,
+            is_temporarily_closed=True,
+            is_paired=True,
+            last_occupancy_count=15,
+            last_captured_at=self.wed_2230_wib_utc - timedelta(minutes=1),
+            now_utc=self.wed_2230_wib_utc,
+            ignore_opening_hours=True,
+        )
+        self.assertEqual(st_temp_closed.status, "Tutup")
+        self.assertIsNone(st_temp_closed.occupancy_count)
 
 
 class ApiEndpointsIntegrationTests(unittest.TestCase):

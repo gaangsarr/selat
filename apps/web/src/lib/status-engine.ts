@@ -9,6 +9,13 @@ import type {
 
 const FRESHNESS_TTL_MINUTES = 15;
 
+export function isIgnoreOpeningHoursEnabled(): boolean {
+  const flag = (process.env.NEXT_PUBLIC_IGNORE_OPENING_HOURS ?? "false")
+    .trim()
+    .toLowerCase();
+  return flag === "true" || flag === "1" || flag === "on";
+}
+
 interface JakartaTimeParts {
   weekdayIndex: number; // 0=Mon .. 6=Sun
   hour: number;
@@ -126,6 +133,7 @@ export function evaluateRoomState(input: {
   last_occupancy_count: number | null;
   last_captured_at: string | null;
   now?: Date;
+  ignore_opening_hours?: boolean;
 }): EvaluatedRoomResult {
   const now = input.now ?? new Date();
   let minutesAgo: number | null = null;
@@ -140,11 +148,14 @@ export function evaluateRoomState(input: {
     }
   }
 
+  const ignoreOpeningHours =
+    input.ignore_opening_hours ?? isIgnoreOpeningHoursEnabled();
   const { isOpenNow, todayLabel } = evaluateOpeningHours(
     input.opening_hours,
     now
   );
-  const isClosedNow = input.is_temporarily_closed || !isOpenNow;
+  const isClosedNow =
+    input.is_temporarily_closed || (!ignoreOpeningHours && !isOpenNow);
 
   let connectionStatus: ConnectionStatus;
   let connectionLabel: string;

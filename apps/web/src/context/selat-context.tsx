@@ -467,7 +467,8 @@ export function SelatProvider({
               opening_hours: room.opening_hours,
               is_temporarily_closed: room.is_temporarily_closed,
               is_paired: room.is_paired,
-              last_occupancy_count: room.occupancy_count,
+              last_occupancy_count:
+                room.last_occupancy_count ?? room.occupancy_count,
               last_captured_at: room.last_captured_at,
               now,
             });

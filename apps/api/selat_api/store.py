@@ -428,6 +428,7 @@ class SelatStore:
             last_occupancy_count=raw_room.get("last_occupancy_count"),
             last_captured_at=raw_room.get("last_captured_at"),
             freshness_ttl_minutes=self.settings.freshness_ttl_minutes,
+            ignore_opening_hours=self.settings.ignore_opening_hours,
         )
         captured_dt = parse_iso_dt(raw_room.get("last_captured_at"))
         return RoomOut(
@@ -956,6 +957,7 @@ class SelatStore:
             last_captured_at=captured_at,
             freshness_ttl_minutes=self.settings.freshness_ttl_minutes,
             now_utc=received_at,
+            ignore_opening_hours=self.settings.ignore_opening_hours,
         )
 
         return OccupancyIngestResponse(
