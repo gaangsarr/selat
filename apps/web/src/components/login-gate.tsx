@@ -318,10 +318,10 @@ export function LoginGateScreen() {
             priority
             className="drop-shadow-xs"
           />
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]">
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
             Masuk dengan Email Kampus
           </h1>
-          <p className="mt-1.5 max-w-xs text-sm font-medium text-selat-muted">
+          <p className="mt-1.5 max-w-xs text-[13px] leading-relaxed text-selat-muted">
             Cek ruang belajar yang masih lega di lingkungan Universitas
             Indonesia sebelum berangkat.
           </p>

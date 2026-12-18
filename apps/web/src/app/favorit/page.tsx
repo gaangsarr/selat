@@ -45,10 +45,10 @@ export default function FavoritesPage() {
     <div className="selat-hero-gradient min-h-[420px] pt-16 md:pt-24">
       <div className="mx-auto max-w-[1320px] px-4 pt-5 sm:px-6 sm:pt-6">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]">
+        <h1 className="text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
           {tr("Ruang favorit", "Saved rooms")}
         </h1>
-        <p className="mt-1 text-sm font-medium text-selat-muted">
+        <p className="mt-1 text-[13px] leading-relaxed text-selat-muted">
           {tr(
             "Kondisi terkini ruang yang kamu simpan.",
             "Live conditions for the rooms you've saved."
@@ -64,10 +64,10 @@ export default function FavoritesPage() {
             width={116}
             height={125}
           />
-          <h2 className="mt-3 text-lg font-extrabold text-selat-navy">
+          <h2 className="mt-3 text-lg font-bold text-selat-navy">
             {tr("Belum ada ruang favorit tersimpan", "No saved rooms yet")}
           </h2>
-          <p className="mt-1.5 text-sm font-medium text-selat-muted">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-selat-muted">
             {tr(
               "Tekan ikon markah pada kartu ruang atau halaman detail untuk memantau ruang belajar langgananmu di sini.",
               "Tap the bookmark icon on a room card or detail page to keep an eye on your go-to study spots here."

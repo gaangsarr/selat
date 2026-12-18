@@ -588,7 +588,7 @@ function MasukPageContent() {
                 />
               </div>
               <div>
-                <h1 className="text-xl font-extrabold tracking-tight text-selat-navy">
+                <h1 className="text-xl font-bold tracking-tight text-selat-navy">
                   {forgotMode
                     ? tr("Atur Ulang Kata Sandi", "Reset Your Password")
                     : activeTab === "masuk"

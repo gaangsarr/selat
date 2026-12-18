@@ -64,7 +64,7 @@ export async function StudentContrastSection() {
           <ScrollReveal className="lg:col-span-6">
             <h2
               id="heading-mengapa-selat"
-              className="text-[28px] leading-[1.16] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
+              className="text-[26px] leading-[1.18] font-semibold tracking-[-0.03em] text-selat-navy sm:text-4xl lg:text-[42px]"
             >
               {isEn ? (
                 <>

@@ -106,10 +106,10 @@ export default function ComparePage() {
       <div className="mx-auto max-w-[1280px] px-4 pt-5 sm:px-6 sm:pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-selat-navy sm:text-[28px]">
+            <h1 className="text-2xl font-bold tracking-tight text-selat-navy sm:text-[28px]">
               {tr("Bandingkan ruang belajar", "Compare study spaces")}
             </h1>
-            <p className="mt-1 text-sm font-medium text-selat-muted">
+            <p className="mt-1 text-[13px] leading-relaxed text-selat-muted">
               {tr(
                 "Bandingkan sampai 3 ruang secara berdampingan dengan peringkat rekomendasi otomatis.",
                 "Compare up to 3 rooms side by side with automatic recommendation ranking."
@@ -141,10 +141,10 @@ export default function ComparePage() {
                 width={118}
                 height={130}
               />
-              <h2 className="mt-3 text-lg font-extrabold text-selat-navy">
+              <h2 className="mt-3 text-lg font-bold text-selat-navy">
                 {tr("Belum ada ruang yang dipilih", "No rooms selected yet")}
               </h2>
-              <p className="mt-1 text-sm font-medium text-selat-muted">
+              <p className="mt-1 text-[13px] leading-relaxed text-selat-muted">
                 {tr(
                   "Pilih 2 sampai 3 ruang dari daftar di bawah atau dari halaman Beranda untuk membandingkan kepadatan, jam buka, dan rekomendasi terbaik.",
                   "Pick 2 or 3 rooms from the list below or from the home page to compare occupancy, opening hours, and automatic recommendations."
@@ -273,7 +273,7 @@ export default function ComparePage() {
                           {topEntry.room.building_location}
                         </span>
                       </div>
-                      <h2 className="mt-1.5 text-base font-extrabold text-selat-navy sm:text-lg">
+                      <h2 className="mt-1.5 text-base font-bold text-selat-navy">
                         {topEntry.room.name}
                       </h2>
                       <p className="mt-0.5 text-xs font-semibold text-selat-muted sm:text-sm">
@@ -295,7 +295,7 @@ export default function ComparePage() {
                       aria-hidden
                     />
                     <div>
-                      <h2 className="text-sm font-extrabold text-selat-navy sm:text-base">
+                      <h2 className="text-base font-bold text-selat-navy">
                         {tr(
                           "Belum ada ruang yang disarankan sekarang",
                           "No room recommended right now"

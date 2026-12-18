@@ -110,7 +110,7 @@ export default function RoomDetailPage() {
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#DDF3FD] text-[#0A699E]">
               <Lock className="h-6 w-6" aria-hidden="true" />
             </div>
-            <h1 className="mt-4 text-xl font-extrabold text-selat-navy">
+            <h1 className="mt-4 text-lg font-bold text-selat-navy">
               {tr(
                 `Ruang ${accessGate.faculty_name} khusus sivitas kampus`,
                 `${accessGate.faculty_name} rooms are for campus members only`
@@ -201,10 +201,10 @@ export default function RoomDetailPage() {
             width={110}
             height={119}
           />
-          <h1 className="mt-3 text-xl font-extrabold text-selat-navy">
+          <h1 className="mt-3 text-lg font-bold text-selat-navy">
             {tr("Ruang belajar tidak ditemukan", "Study space not found")}
           </h1>
-          <p className="mt-1.5 text-sm font-medium text-selat-muted">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-selat-muted">
             {tr(
               "Tautan ruang mungkin sudah berubah atau dihapus oleh pengelola fakultas.",
               "The link may have changed, or the faculty may have removed this room."
@@ -274,7 +274,7 @@ export default function RoomDetailPage() {
                 <div className="min-w-0">
                   <h1
                     id="detail-room-title"
-                    className="text-2xl leading-tight font-extrabold tracking-tight text-selat-navy sm:text-[26px]"
+                    className="text-2xl leading-tight font-bold tracking-tight text-selat-navy sm:text-[28px]"
                   >
                     {room.name}
                   </h1>
@@ -340,7 +340,7 @@ export default function RoomDetailPage() {
                     <dt className="text-xs font-medium text-selat-subtle">
                       {tr("Terisi", "Occupied")}
                     </dt>
-                    <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
+                    <dd className="mt-0.5 text-base font-bold text-selat-navy">
                       {room.occupancy_pct !== null
                         ? `${room.occupancy_pct}%`
                         : "--"}
@@ -350,7 +350,7 @@ export default function RoomDetailPage() {
                     <dt className="text-xs font-medium text-selat-subtle">
                       {tr("Diperbarui", "Updated")}
                     </dt>
-                    <dd className="mt-0.5 text-sm font-extrabold text-selat-navy sm:text-base">
+                    <dd className="mt-0.5 text-base font-bold text-selat-navy">
                       {formatWibTime(room.last_captured_at)}
                     </dd>
                   </div>
@@ -441,7 +441,7 @@ export default function RoomDetailPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[#0C7BB8]" aria-hidden />
-                <h2 className="text-sm font-extrabold text-selat-navy sm:text-base">
+                <h2 className="text-base font-bold text-selat-navy">
                   {tr("Perkiraan jam sepi", "Quiet-hour forecast")}
                 </h2>
               </div>
@@ -471,7 +471,7 @@ export default function RoomDetailPage() {
                 <h2 className="text-xs font-medium text-selat-subtle">
                   {tr("Jam buka hari ini", "Today's hours")}
                 </h2>
-                <p className="mt-0.5 text-xl font-extrabold tracking-tight text-selat-navy">
+                <p className="mt-0.5 text-xl font-bold tracking-tight text-selat-navy">
                   {translateEngineLabel(
                     room.today_hours_label || "08.00 - 20.00",
                     language
