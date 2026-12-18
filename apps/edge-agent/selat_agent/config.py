@@ -90,6 +90,7 @@ class StreamAssignment:
     auto_sleep_outside_hours: bool = True
     opening_hours: dict[str, Any] = field(default_factory=dict)
     is_temporarily_closed: bool = False
+    publication_status: str = "published"  # draft | configured | published
     roi_polygon: list[list[float]] = field(default_factory=list)
 
     @classmethod
@@ -112,6 +113,7 @@ class StreamAssignment:
             ),
             opening_hours=dict(raw_hours) if isinstance(raw_hours, dict) else {},
             is_temporarily_closed=bool(raw.get("is_temporarily_closed", False)),
+            publication_status=str(raw.get("publication_status") or "published"),
             roi_polygon=normalize_roi_polygon(raw.get("roi_polygon")),
         )
 

@@ -27,7 +27,10 @@ from .schemas import (
     AdminPrivacyOut,
     AdminPrivacyUpdateRequest,
     AdminUpdateRoomRequest,
+    AgentConfigureRoomRequest,
+    AgentConfigureRoomResponse,
     AgentFacultyRoomsResponse,
+    AgentPublishRoomResponse,
     CreateReportRequest,
     FacultyApiKeyCreatedOut,
     FacultyApiKeyMaskedOut,
@@ -456,6 +459,7 @@ class SelatStore:
             access_note=raw_room.get("access_note"),
             facilities=list(raw_room.get("facilities") or []),
             photo_urls=list(raw_room.get("photo_urls") or [])[:3],
+            publication_status=raw_room.get("publication_status") or "published",  # type: ignore[arg-type]
         )
 
     # -------------------------------------------------------------------------
@@ -492,6 +496,8 @@ class SelatStore:
         faculty_slug: str | None = None,
         status_filter: str | None = None,
         search: str | None = None,
+        include_unpublished: bool = False,
+        bearer_jwt: str | None = None,
     ) -> RoomsListResponse:
         fac_map = await self._faculty_map()
 
@@ -500,11 +506,15 @@ class SelatStore:
                 "GET",
                 "rooms",
                 params={"select": "*", "order": "name.asc"},
+                bearer_jwt=bearer_jwt,
             )
         else:
             raw_rooms = copy.deepcopy(self._mem["rooms"])
 
         hydrated = [self._hydrate_room(r, fac_map) for r in raw_rooms]
+
+        if not include_unpublished:
+            hydrated = [r for r in hydrated if r.publication_status == "published"]
 
         if faculty_slug and faculty_slug.lower() != "semua":
             hydrated = [r for r in hydrated if r.faculty_slug.lower() == faculty_slug.lower()]
@@ -536,13 +546,20 @@ class SelatStore:
             rooms=hydrated,
         )
 
-    async def get_room(self, room_id: str) -> RoomOut:
+    async def get_room(
+        self,
+        room_id: str,
+        *,
+        include_unpublished: bool = False,
+        bearer_jwt: str | None = None,
+    ) -> RoomOut:
         fac_map = await self._faculty_map()
         if self.settings.has_supabase:
             rows = await self._sb_request(
                 "GET",
                 "rooms",
                 params={"select": "*", "id": f"eq.{room_id}", "limit": "1"},
+                bearer_jwt=bearer_jwt,
             )
             raw = rows[0] if rows else None
         else:
@@ -553,7 +570,13 @@ class SelatStore:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Ruang dengan ID '{room_id}' tidak ditemukan.",
             )
-        return self._hydrate_room(raw, fac_map)
+        hydrated = self._hydrate_room(raw, fac_map)
+        if not include_unpublished and hydrated.publication_status != "published":
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Ruang dengan ID '{room_id}' tidak ditemukan.",
+            )
+        return hydrated
 
     # -------------------------------------------------------------------------
     # EDGE AGENT AUTHENTICATION (Faculty API Key -> SHA-256)
@@ -627,9 +650,30 @@ class SelatStore:
             short_name=fac["short_name"],
         )
 
-    async def get_agent_faculty_rooms(self, faculty: FacultyOut) -> AgentFacultyRoomsResponse:
-        all_for_faculty = await self.list_rooms(faculty_slug=faculty.slug)
-        rooms = all_for_faculty.rooms
+    async def get_agent_faculty_rooms(
+        self,
+        faculty: FacultyOut,
+        *,
+        raw_api_key: str | None = None,
+    ) -> AgentFacultyRoomsResponse:
+        if self.settings.has_supabase and raw_api_key:
+            fac_map = await self._faculty_map()
+            raw_rows = await self._sb_request(
+                "POST",
+                "rpc/rpc_agent_list_rooms",
+                json_body={"p_key_hash": sha256_hex(raw_api_key)},
+            )
+            rooms = [
+                self._hydrate_room(r, fac_map)
+                for r in (raw_rows if isinstance(raw_rows, list) else [])
+            ]
+        else:
+            all_for_faculty = await self.list_rooms(
+                faculty_slug=faculty.slug,
+                include_unpublished=True,
+            )
+            rooms = all_for_faculty.rooms
+
         return AgentFacultyRoomsResponse(
             faculty=faculty,
             unconnected_count=sum(1 for r in rooms if r.connection_status == "belum_terhubung"),
@@ -637,7 +681,125 @@ class SelatStore:
                 1 for r in rooms if r.connection_status in ("terhubung", "tidur_terjadwal")
             ),
             disconnected_count=sum(1 for r in rooms if r.connection_status == "terputus"),
+            draft_count=sum(1 for r in rooms if r.publication_status == "draft"),
+            configured_count=sum(1 for r in rooms if r.publication_status == "configured"),
+            published_count=sum(1 for r in rooms if r.publication_status == "published"),
             rooms=rooms,
+        )
+
+    async def agent_configure_room(
+        self,
+        faculty: FacultyOut,
+        room_id: str,
+        payload: AgentConfigureRoomRequest,
+        *,
+        raw_api_key: str | None = None,
+    ) -> AgentConfigureRoomResponse:
+        if self.settings.has_supabase and raw_api_key:
+            result = await self._sb_request(
+                "POST",
+                "rpc/rpc_agent_mark_room_configured",
+                json_body={
+                    "p_key_hash": sha256_hex(raw_api_key),
+                    "p_room_id": room_id,
+                    "p_agent_instance_id": payload.agent_instance_id,
+                    "p_agent_version": payload.agent_version,
+                },
+            )
+            pub_status = result.get("publication_status") or "configured"
+            prev_status = result.get("previous_status") or "draft"
+            return AgentConfigureRoomResponse(
+                room_id=str(result["room_id"]),
+                room_name=str(result["room_name"]),
+                previous_status=prev_status,  # type: ignore[arg-type]
+                publication_status=pub_status,  # type: ignore[arg-type]
+                is_paired=bool(result.get("is_paired", True)),
+                should_prompt_publish=(pub_status == "configured"),
+            )
+
+        raw_room = next(
+            (r for r in self._mem["rooms"] if str(r["id"]) == room_id),
+            None,
+        )
+        if not raw_room:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Ruang '{room_id}' tidak ditemukan.",
+            )
+        if str(raw_room["faculty_id"]) != faculty.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Kunci API {faculty.short_name} tidak memiliki izin memasangkan ruang milik fakultas lain.",
+            )
+
+        prev_status = raw_room.get("publication_status") or "published"
+        next_status = "configured" if prev_status == "draft" else prev_status
+        raw_room["is_paired"] = True
+        raw_room["publication_status"] = next_status
+        raw_room["agent_version"] = payload.agent_version
+        if payload.agent_instance_id:
+            raw_room["agent_instance_id"] = payload.agent_instance_id
+
+        return AgentConfigureRoomResponse(
+            room_id=str(raw_room["id"]),
+            room_name=str(raw_room["name"]),
+            previous_status=prev_status,  # type: ignore[arg-type]
+            publication_status=next_status,  # type: ignore[arg-type]
+            is_paired=True,
+            should_prompt_publish=(next_status == "configured"),
+        )
+
+    async def agent_publish_room(
+        self,
+        faculty: FacultyOut,
+        room_id: str,
+        *,
+        raw_api_key: str | None = None,
+    ) -> AgentPublishRoomResponse:
+        if self.settings.has_supabase and raw_api_key:
+            result = await self._sb_request(
+                "POST",
+                "rpc/rpc_agent_publish_room",
+                json_body={
+                    "p_key_hash": sha256_hex(raw_api_key),
+                    "p_room_id": room_id,
+                },
+            )
+            return AgentPublishRoomResponse(
+                room_id=str(result["room_id"]),
+                room_name=str(result["room_name"]),
+                previous_status=result.get("previous_status") or "configured",  # type: ignore[arg-type]
+                publication_status=result.get("publication_status") or "published",  # type: ignore[arg-type]
+            )
+
+        raw_room = next(
+            (r for r in self._mem["rooms"] if str(r["id"]) == room_id),
+            None,
+        )
+        if not raw_room:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Ruang '{room_id}' tidak ditemukan.",
+            )
+        if str(raw_room["faculty_id"]) != faculty.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Kunci API {faculty.short_name} tidak memiliki izin mempublikasikan ruang milik fakultas lain.",
+            )
+
+        prev_status = raw_room.get("publication_status") or "published"
+        if prev_status == "draft":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ruangan masih berstatus Draft dan belum dikonfigurasi kamera.",
+            )
+
+        raw_room["publication_status"] = "published"
+        return AgentPublishRoomResponse(
+            room_id=str(raw_room["id"]),
+            room_name=str(raw_room["name"]),
+            previous_status=prev_status,  # type: ignore[arg-type]
+            publication_status="published",
         )
 
     # -------------------------------------------------------------------------
@@ -953,6 +1115,18 @@ class SelatStore:
             raise HTTPException(status_code=403, detail="Data fakultas admin tidak ditemukan.")
         return fac
 
+    async def admin_list_rooms(
+        self,
+        faculty: FacultyOut,
+        *,
+        bearer_jwt: str | None = None,
+    ) -> RoomsListResponse:
+        return await self.list_rooms(
+            faculty_slug=faculty.slug,
+            include_unpublished=True,
+            bearer_jwt=bearer_jwt,
+        )
+
     async def admin_create_room(
         self,
         faculty: FacultyOut,
@@ -973,6 +1147,7 @@ class SelatStore:
             "access_note": payload.access_note,
             "facilities": payload.facilities,
             "photo_urls": payload.photo_urls,
+            "publication_status": payload.publication_status,
             "smoothing_enabled": payload.smoothing_enabled,
             "is_paired": False,
             "camera_health": "unknown",
@@ -1008,7 +1183,9 @@ class SelatStore:
         *,
         bearer_jwt: str | None = None,
     ) -> RoomOut:
-        existing = await self.get_room(room_id)
+        existing = await self.get_room(
+            room_id, include_unpublished=True, bearer_jwt=bearer_jwt
+        )
         if existing.faculty_id != faculty.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -1040,7 +1217,9 @@ class SelatStore:
         *,
         bearer_jwt: str | None = None,
     ) -> None:
-        existing = await self.get_room(room_id)
+        existing = await self.get_room(
+            room_id, include_unpublished=True, bearer_jwt=bearer_jwt
+        )
         if existing.faculty_id != faculty.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -1162,7 +1341,11 @@ class SelatStore:
         *,
         bearer_jwt: str | None = None,
     ) -> list[ReportOut]:
-        rooms_resp = await self.list_rooms(faculty_slug=faculty.slug)
+        rooms_resp = await self.list_rooms(
+            faculty_slug=faculty.slug,
+            include_unpublished=True,
+            bearer_jwt=bearer_jwt,
+        )
         room_names = {r.id: r.name for r in rooms_resp.rooms}
 
         if self.settings.has_supabase:
@@ -1234,7 +1417,11 @@ class SelatStore:
             row["status"] = payload.status
             row["admin_note"] = payload.admin_note
 
-        room = await self.get_room(str(row["room_id"]))
+        room = await self.get_room(
+            str(row["room_id"]),
+            include_unpublished=True,
+            bearer_jwt=bearer_jwt,
+        )
         return ReportOut(
             id=str(row["id"]),
             room_id=room.id,

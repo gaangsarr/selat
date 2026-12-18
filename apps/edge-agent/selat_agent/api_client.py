@@ -181,18 +181,27 @@ class SelatEdgeApiClient:
                             campus_name = str(c_obj[0]["name"]).strip()
             except Exception:
                 pass
-        rooms_res = client.get(
-            f"{self._sb_url}/rest/v1/rooms",
+        rooms_res = client.post(
+            f"{self._sb_url}/rest/v1/rpc/rpc_agent_list_rooms",
             headers=sb_headers,
-            params={
-                "select": "id,name,building_location,capacity,opening_hours,is_paired,agent_instance_id,last_occupancy_count,last_captured_at,is_temporarily_closed",
-                "faculty_id": f"eq.{fac_id}",
-                "order": "name.asc",
-            },
+            json={"p_key_hash": key_hash},
             timeout=8.0,
         )
+        if rooms_res.status_code == 404:
+            rooms_res = client.get(
+                f"{self._sb_url}/rest/v1/rooms",
+                headers=sb_headers,
+                params={
+                    "select": "id,name,building_location,capacity,opening_hours,is_paired,agent_instance_id,last_occupancy_count,last_captured_at,is_temporarily_closed,publication_status",
+                    "faculty_id": f"eq.{fac_id}",
+                    "order": "name.asc",
+                },
+                timeout=8.0,
+            )
         rooms_res.raise_for_status()
         raw_rooms = rooms_res.json()
+        if not isinstance(raw_rooms, list):
+            raw_rooms = []
 
         now = datetime.now(timezone.utc)
         wib_now = now.astimezone(
@@ -202,6 +211,9 @@ class SelatEdgeApiClient:
         unconnected = 0
         connected = 0
         disconnected = 0
+        draft_count = 0
+        configured_count = 0
+        published_count = 0
 
         for r in raw_rooms:
             captured_str = r.get("last_captured_at")
@@ -247,6 +259,15 @@ class SelatEdgeApiClient:
                 conn_label = "Terputus"
                 disconnected += 1
 
+            pub_status = str(r.get("publication_status") or "published").lower()
+            if pub_status == "draft":
+                draft_count += 1
+            elif pub_status == "configured":
+                configured_count += 1
+            else:
+                pub_status = "published"
+                published_count += 1
+
             rooms_out.append(
                 {
                     "id": r["id"],
@@ -255,6 +276,7 @@ class SelatEdgeApiClient:
                     "capacity": r["capacity"],
                     "opening_hours": oh,
                     "is_temporarily_closed": temp_closed,
+                    "publication_status": pub_status,
                     "connection_status": conn_status,
                     "connection_label": conn_label,
                     "is_paired": bool(r.get("is_paired")),
@@ -273,7 +295,129 @@ class SelatEdgeApiClient:
             "unconnected_count": unconnected,
             "connected_count": connected,
             "disconnected_count": disconnected,
+            "draft_count": draft_count,
+            "configured_count": configured_count,
+            "published_count": published_count,
             "rooms": rooms_out,
+        }
+
+    def mark_room_configured(
+        self,
+        api_key: str,
+        *,
+        room_id: str,
+    ) -> dict[str, Any]:
+        cleaned_key = api_key.strip()
+        if not cleaned_key:
+            raise ValueError("Kunci API Fakultas belum diisi.")
+
+        import time
+
+        client = self._client()
+        if time.monotonic() >= self._fastapi_down_until:
+            try:
+                resp = client.post(
+                    f"{self.api_base_url}/api/v1/agent/rooms/{room_id}/configure",
+                    headers={"X-API-Key": cleaned_key},
+                    json={
+                        "agent_instance_id": self.agent_instance_id,
+                        "agent_version": __version__,
+                    },
+                    timeout=1.2,
+                )
+                if resp.status_code in (401, 403, 404, 422):
+                    detail = resp.json().get("detail", resp.text)
+                    raise ValueError(f"Ditolak server ({resp.status_code}): {detail}")
+                if resp.is_success:
+                    return resp.json()
+            except ValueError:
+                raise
+            except httpx.HTTPError:
+                self._fastapi_down_until = time.monotonic() + 30.0
+
+        if not self._sb_url or not self._sb_anon_key:
+            raise ConnectionError(
+                f"Gagal menghubungi server SELAT di {self.api_base_url}."
+            )
+
+        res = client.post(
+            f"{self._sb_url}/rest/v1/rpc/rpc_agent_mark_room_configured",
+            headers=self._sb_headers(),
+            json={
+                "p_key_hash": sha256_hex(cleaned_key),
+                "p_room_id": room_id,
+                "p_agent_instance_id": self.agent_instance_id,
+                "p_agent_version": __version__,
+            },
+            timeout=8.0,
+        )
+        if res.status_code >= 400:
+            raise ValueError(f"Supabase RPC gagal menandai Configured: {res.text}")
+        data = res.json()
+        row = data[0] if isinstance(data, list) and data else data
+        pub_status = str((row or {}).get("publication_status") or "configured")
+        return {
+            "room_id": str((row or {}).get("room_id") or room_id),
+            "room_name": str((row or {}).get("room_name") or ""),
+            "previous_status": str((row or {}).get("previous_status") or "draft"),
+            "publication_status": pub_status,
+            "is_paired": bool((row or {}).get("is_paired", True)),
+            "should_prompt_publish": pub_status == "configured",
+        }
+
+    def publish_room(
+        self,
+        api_key: str,
+        *,
+        room_id: str,
+    ) -> dict[str, Any]:
+        cleaned_key = api_key.strip()
+        if not cleaned_key:
+            raise ValueError("Kunci API Fakultas belum diisi.")
+
+        import time
+
+        client = self._client()
+        if time.monotonic() >= self._fastapi_down_until:
+            try:
+                resp = client.post(
+                    f"{self.api_base_url}/api/v1/agent/rooms/{room_id}/publish",
+                    headers={"X-API-Key": cleaned_key},
+                    timeout=1.5,
+                )
+                if resp.status_code in (401, 403, 404, 409, 422):
+                    detail = resp.json().get("detail", resp.text)
+                    raise ValueError(f"Ditolak server ({resp.status_code}): {detail}")
+                if resp.is_success:
+                    return resp.json()
+            except ValueError:
+                raise
+            except httpx.HTTPError:
+                self._fastapi_down_until = time.monotonic() + 30.0
+
+        if not self._sb_url or not self._sb_anon_key:
+            raise ConnectionError(
+                f"Gagal menghubungi server SELAT di {self.api_base_url}."
+            )
+
+        res = client.post(
+            f"{self._sb_url}/rest/v1/rpc/rpc_agent_publish_room",
+            headers=self._sb_headers(),
+            json={
+                "p_key_hash": sha256_hex(cleaned_key),
+                "p_room_id": room_id,
+            },
+            timeout=8.0,
+        )
+        if res.status_code >= 400:
+            raise ValueError(f"Supabase RPC gagal mempublikasikan ruang: {res.text}")
+        data = res.json()
+        row = data[0] if isinstance(data, list) and data else data
+        return {
+            "room_id": str((row or {}).get("room_id") or room_id),
+            "room_name": str((row or {}).get("room_name") or ""),
+            "previous_status": str((row or {}).get("previous_status") or "configured"),
+            "publication_status": str((row or {}).get("publication_status") or "published"),
         }
 
     def send_occupancy(

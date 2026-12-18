@@ -79,6 +79,8 @@ class EdgeAgentApplicationTests(unittest.TestCase):
         self.assertIn("agentOfflineBanner", content)
         self.assertIn("function setLocalServerOnline", content)
         self.assertIn("detailDeleteBtn", content)
+        self.assertIn("pairSuccessModal", content)
+        self.assertIn("publishPairedRoomNow", content)
 
         import re
 
@@ -326,6 +328,76 @@ class EdgeAgentApplicationTests(unittest.TestCase):
                     sup._detector,
                     "ONNX detector must unload from RAM when globally paused",
                 )
+        finally:
+            sup.shutdown()
+
+    def test_pairing_configures_draft_room_and_modal_publish_endpoint(self) -> None:
+        cfg = AgentConfig(
+            api_key="selat_fk_fasilkom_demo2026_stackitb",
+            faculty_id="22222222-2222-4222-8222-222222222201",
+            faculty_slug="fasilkom",
+            faculty_name="Fakultas Ilmu Komputer",
+            faculty_short_name="Fasilkom",
+            campus_name="Universitas Indonesia",
+        )
+        cfg.save(self.cfg_path)
+
+        sup = EdgeAgentSupervisor(config=AgentConfig.load(self.cfg_path))
+        sup.set_global_paused(True)
+
+        # Mock remote API calls for deterministic offline verification
+        def fake_configure(api_key: str, *, room_id: str) -> dict:
+            return {
+                "room_id": room_id,
+                "room_name": "Ruang Draft Baru",
+                "previous_status": "draft",
+                "publication_status": "configured",
+                "is_paired": True,
+                "should_prompt_publish": True,
+            }
+
+        def fake_publish(api_key: str, *, room_id: str) -> dict:
+            return {
+                "room_id": room_id,
+                "room_name": "Ruang Draft Baru",
+                "previous_status": "configured",
+                "publication_status": "published",
+            }
+
+        sup.api_client.mark_room_configured = fake_configure  # type: ignore[method-assign]
+        sup.api_client.publish_room = fake_publish  # type: ignore[method-assign]
+        app = create_local_agent_app(sup)
+
+        try:
+            with TestClient(app) as client:
+                room_id = "55555555-5555-4555-8555-555555555599"
+                r_pair = client.post(
+                    "/api/streams",
+                    json={
+                        "room_id": room_id,
+                        "room_name": "Ruang Draft Baru",
+                        "building_location": "Gedung Baru Lt 4",
+                        "capacity": 30,
+                        "camera_source": "0",
+                        "camera_label": "Webcam Utama",
+                        "publication_status": "draft",
+                        "is_temporarily_closed": True,
+                    },
+                )
+                self.assertEqual(r_pair.status_code, 200)
+                body = r_pair.json()
+                self.assertTrue(body["pairing_result"]["ok"])
+                self.assertEqual(body["pairing_result"]["previous_status"], "draft")
+                self.assertEqual(body["pairing_result"]["publication_status"], "configured")
+                self.assertTrue(body["pairing_result"]["should_prompt_publish"])
+                self.assertEqual(body["state"]["streams"][0]["publication_status"], "configured")
+
+                # Modal "Ya, Publikasikan Sekarang" calls /api/rooms/{id}/publish
+                r_pub = client.post(f"/api/rooms/{room_id}/publish")
+                self.assertEqual(r_pub.status_code, 200)
+                pub_body = r_pub.json()
+                self.assertEqual(pub_body["result"]["publication_status"], "published")
+                self.assertEqual(pub_body["state"]["streams"][0]["publication_status"], "published")
         finally:
             sup.shutdown()
 

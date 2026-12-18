@@ -10,6 +10,7 @@ import type {
   CreateReportInput,
   Faculty,
   OpeningHoursMap,
+  PublicationStatus,
   Room,
   RoomAccessGate,
   RoomsListPayload,
@@ -56,6 +57,7 @@ export interface RawSupabaseRoomRow {
   access_note: string | null;
   facilities: string[] | null;
   photo_urls?: string[] | null;
+  publication_status?: PublicationStatus | null;
   is_paired: boolean;
   agent_instance_id: string | null;
   agent_version: string | null;
@@ -143,6 +145,12 @@ export function mapSupabaseRowToRoom(
           .filter((u): u is string => typeof u === "string" && u.trim().length > 0)
           .slice(0, 3)
       : [],
+    publication_status:
+      row.publication_status === "draft" ||
+      row.publication_status === "configured" ||
+      row.publication_status === "published"
+        ? row.publication_status
+        : "published",
   };
 }
 
@@ -192,8 +200,9 @@ export async function fetchPortalData(): Promise<{
       supabase
         .from("rooms")
         .select(
-          "id, campus_id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, photo_urls, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
-        ),
+          "id, campus_id, faculty_id, name, building_location, capacity, opening_hours, is_temporarily_closed, allowed_roles, access_method, access_note, facilities, photo_urls, publication_status, is_paired, agent_instance_id, agent_version, camera_health, last_occupancy_count, last_captured_at"
+        )
+        .eq("publication_status", "published"),
     ]);
 
     if (roomQuery.error) {
@@ -340,13 +349,16 @@ export async function fetchPortalData(): Promise<{
           "source"
         >;
         const sortedRooms = sortRoomsForStudent(
-          rawPayload.rooms.map((r) => ({
-            ...r,
-            campus_id: r.campus_id ?? DEFAULT_CAMPUS_ID,
-            campus_slug: r.campus_slug ?? "ui",
-            campus_name: r.campus_name ?? "Universitas Indonesia",
-            photo_urls: Array.isArray(r.photo_urls) ? r.photo_urls.slice(0, 3) : [],
-          }))
+          rawPayload.rooms
+            .filter((r) => (r.publication_status ?? "published") === "published")
+            .map((r) => ({
+              ...r,
+              campus_id: r.campus_id ?? DEFAULT_CAMPUS_ID,
+              campus_slug: r.campus_slug ?? "ui",
+              campus_name: r.campus_name ?? "Universitas Indonesia",
+              photo_urls: Array.isArray(r.photo_urls) ? r.photo_urls.slice(0, 3) : [],
+              publication_status: r.publication_status ?? "published",
+            }))
         );
         const campuses: Campus[] = [
           {

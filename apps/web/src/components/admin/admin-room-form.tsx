@@ -1,10 +1,15 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Save } from "lucide-react";
+import { Check, FileEdit, Globe, Save } from "lucide-react";
+import { PublicationBadge } from "@/components/admin/publication-badge";
 import { RoomPhotoUploader } from "@/components/admin/room-photo-uploader";
 import { cn } from "@/lib/utils";
-import type { AdminRoomUpsertInput, Room } from "@/lib/types";
+import type {
+  AdminEditablePublicationStatus,
+  AdminRoomUpsertInput,
+  Room,
+} from "@/lib/types";
 import type {
   RoomPhotoDraftItem,
   RoomPhotoSaveSubmission,
@@ -108,6 +113,14 @@ export function AdminRoomForm({
   const [isTempClosed, setIsTempClosed] = useState<boolean>(
     Boolean(initialRoom?.is_temporarily_closed)
   );
+  const initialIsConfigured = initialRoom?.publication_status === "configured";
+  const [pubChoice, setPubChoice] = useState<
+    AdminEditablePublicationStatus | "keep_configured"
+  >(() => {
+    if (!initialRoom) return "draft";
+    if (initialRoom.publication_status === "configured") return "keep_configured";
+    return initialRoom.publication_status;
+  });
   const [photoItems, setPhotoItems] = useState<RoomPhotoDraftItem[]>(() =>
     (initialRoom?.photo_urls ?? []).slice(0, 3).map((url, idx) => ({
       id: `existing-${idx}-${url}`,
@@ -240,6 +253,9 @@ export function AdminRoomForm({
       access_method: accessMethod.trim() || "Tap KTM di pintu masuk",
       access_note: accessNote.trim() || null,
       facilities,
+      ...(pubChoice !== "keep_configured"
+        ? { publication_status: pubChoice }
+        : {}),
     };
 
     setIsSaving(true);
@@ -649,6 +665,95 @@ export function AdminRoomForm({
             </label>
           </div>
 
+          {/* Status Publikasi (Hanya Draft atau Published; Configured otomatis dari Edge Agent) */}
+          <fieldset className="space-y-2.5 border-t border-[#EBF3FA] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <legend className="text-[13px] font-semibold text-selat-navy">
+                {tr("Status publikasi ruangan", "Room publication status")}
+              </legend>
+              {initialIsConfigured && pubChoice === "keep_configured" && (
+                <PublicationBadge status="configured" size="sm" />
+              )}
+            </div>
+
+            {initialIsConfigured && (
+              <div className="rounded-xl border border-[#9BCBEB] bg-[#EBF6FD] px-3.5 py-2.5 text-xs leading-relaxed font-medium text-[#0A699E]">
+                {tr(
+                  "Status saat ini: Configured (otomatis setelah pairing kamera di Edge Agent, tidak bisa dipilih manual). Anda bisa langsung mempublikasikannya ke Published, menarik ke Draft, atau membiarkannya tetap Configured.",
+                  "Current status: Configured (set automatically after camera pairing in Edge Agent, cannot be chosen manually). You can publish it as Published, revert to Draft, or leave it as Configured."
+                )}
+              </div>
+            )}
+
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <button
+                type="button"
+                aria-pressed={pubChoice === "draft"}
+                onClick={() =>
+                  setPubChoice((prev) =>
+                    initialIsConfigured && prev === "draft"
+                      ? "keep_configured"
+                      : "draft"
+                  )
+                }
+                className={cn(
+                  "flex min-h-[54px] cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-left transition-colors",
+                  pubChoice === "draft"
+                    ? "border-[#3D4A6A] bg-[#EDF1F5] ring-2 ring-[#3D4A6A]/20"
+                    : "border-selat-border bg-white hover:bg-[#F7FBFE]"
+                )}
+              >
+                <FileEdit
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#3D4A6A]"
+                  aria-hidden
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-selat-navy">Draft</p>
+                  <p className="mt-0.5 text-[11px] leading-snug font-medium text-selat-muted">
+                    {tr(
+                      "Tersembunyi dari mahasiswa. Otomatis jadi Configured setelah pairing di Edge Agent.",
+                      "Hidden from students. Automatically becomes Configured after pairing in Edge Agent."
+                    )}
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={pubChoice === "published"}
+                onClick={() =>
+                  setPubChoice((prev) =>
+                    initialIsConfigured && prev === "published"
+                      ? "keep_configured"
+                      : "published"
+                  )
+                }
+                className={cn(
+                  "flex min-h-[54px] cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-left transition-colors",
+                  pubChoice === "published"
+                    ? "border-[#146343] bg-[#E3F6EE] ring-2 ring-[#146343]/20"
+                    : "border-selat-border bg-white hover:bg-[#F7FBFE]"
+                )}
+              >
+                <Globe
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#146343]"
+                  aria-hidden
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-selat-navy">
+                    Published
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug font-medium text-selat-muted">
+                    {tr(
+                      "Langsung tampil di Portal Mahasiswa sesuai kebijakan privasi fakultas.",
+                      "Visible immediately on the Student Portal per your faculty privacy setting."
+                    )}
+                  </p>
+                </div>
+              </button>
+            </div>
+          </fieldset>
+
           {/* Foto Ruangan (Opsional, maks 3) */}
           <RoomPhotoUploader
             items={photoItems}
@@ -708,13 +813,14 @@ export function AdminRoomForm({
                 </span>
                 <p className="text-[13px] leading-relaxed font-medium text-selat-muted">
                   {tr(
-                    `Ruang baru langsung masuk ke daftar ${facultyShortName} dengan indikator `,
-                    `The new room appears in the ${facultyShortName} list right away, marked `
+                    `Ruang baru masuk ke daftar ${facultyShortName} dengan status `,
+                    `The new room appears in the ${facultyShortName} list with status `
                   )}
-                  <strong className="font-semibold text-selat-navy">
-                    {tr("Belum terhubung CCTV", "CCTV not connected yet")}
-                  </strong>
-                  .
+                  <strong className="font-semibold text-selat-navy">Draft</strong>
+                  {tr(
+                    " (belum tampil di Portal Mahasiswa).",
+                    " (not shown on the Student Portal yet)."
+                  )}
                 </p>
               </li>
               <li className="flex items-start gap-3">
@@ -723,9 +829,13 @@ export function AdminRoomForm({
                 </span>
                 <p className="text-[13px] leading-relaxed font-medium text-selat-muted">
                   {tr(
-                    `Buka aplikasi Selat Edge Agent di komputer kamera, tempel Kunci API Fakultas ${facultyShortName}, lalu pilih ruang ini.`,
-                    `Open the Selat Edge Agent app on the camera computer, paste the ${facultyShortName} Faculty API Key, then select this room.`
+                    `Buka Selat Edge Agent di PC kamera, tempel Kunci API Fakultas ${facultyShortName}, lalu pasangkan ruang ini. Status otomatis berubah ke `,
+                    `Open Selat Edge Agent on the camera PC, paste the ${facultyShortName} Faculty API Key, and pair this room. Its status automatically becomes `
                   )}
+                  <strong className="font-semibold text-selat-navy">
+                    Configured
+                  </strong>
+                  .
                 </p>
               </li>
               <li className="flex items-start gap-3">
@@ -734,8 +844,8 @@ export function AdminRoomForm({
                 </span>
                 <p className="text-[13px] leading-relaxed font-medium text-selat-muted">
                   {tr(
-                    "Begitu agen mengirim hitungan pertama, status ruang otomatis tampil aktif di Portal Mahasiswa.",
-                    "As soon as the agent sends its first count, the room's live status shows up on the Student Portal."
+                    "Klik Publish di pop-up Edge Agent atau dari panel Admin Web agar ruang resmi tayang (Published) di Portal Mahasiswa.",
+                    "Click Publish in the Edge Agent confirmation modal or from the Admin Web panel to make the room Published on the Student Portal."
                   )}
                 </p>
               </li>

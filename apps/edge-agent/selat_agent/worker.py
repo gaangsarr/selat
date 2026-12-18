@@ -344,18 +344,21 @@ class EdgeAgentSupervisor:
                     else s.opening_hours
                 )
                 new_tc = bool(rm.get("is_temporarily_closed", False))
+                new_pub = str(rm.get("publication_status") or s.publication_status or "published")
                 new_cap = max(1, int(rm.get("capacity") or s.capacity))
                 new_name = str(rm.get("name") or s.room_name)
                 new_loc = str(rm.get("building_location") or s.building_location)
                 if (
                     new_oh != s.opening_hours
                     or new_tc != s.is_temporarily_closed
+                    or new_pub != s.publication_status
                     or new_cap != s.capacity
                     or new_name != s.room_name
                     or new_loc != s.building_location
                 ):
                     s.opening_hours = new_oh
                     s.is_temporarily_closed = new_tc
+                    s.publication_status = new_pub
                     s.capacity = new_cap
                     s.room_name = new_name
                     s.building_location = new_loc
@@ -522,6 +525,7 @@ class EdgeAgentSupervisor:
         auto_sleep_outside_hours: bool = True,
         opening_hours: dict[str, Any] | None = None,
         is_temporarily_closed: bool = False,
+        publication_status: str | None = None,
         roi_polygon: list[list[float]] | None = None,
         stream_id: str | None = None,
     ) -> StreamAssignment:
@@ -554,6 +558,8 @@ class EdgeAgentSupervisor:
                 if isinstance(opening_hours, dict) and opening_hours:
                     existing.opening_hours = dict(opening_hours)
                 existing.is_temporarily_closed = bool(is_temporarily_closed)
+                if publication_status:
+                    existing.publication_status = str(publication_status)
                 if roi_polygon is not None:
                     existing.roi_polygon = clean_roi
                 existing.enabled = True
@@ -577,6 +583,7 @@ class EdgeAgentSupervisor:
                     if isinstance(opening_hours, dict)
                     else {},
                     is_temporarily_closed=bool(is_temporarily_closed),
+                    publication_status=str(publication_status or "published"),
                     roi_polygon=clean_roi,
                 )
                 self.config.streams.append(target)
@@ -593,6 +600,73 @@ class EdgeAgentSupervisor:
             self.config.save()
         self._wakeup_event.set()
         return target
+
+    def mark_room_configured_after_pair(self, room_id: str) -> dict[str, Any]:
+        """Notify server that pairing succeeded so draft -> configured automatically."""
+        with self._lock:
+            key = self.config.api_key.strip()
+            stream = next(
+                (s for s in self.config.streams if s.room_id == room_id),
+                None,
+            )
+            fallback_status = stream.publication_status if stream else "published"
+            room_name = stream.room_name if stream else ""
+
+        if not key:
+            return {
+                "ok": False,
+                "room_id": room_id,
+                "room_name": room_name,
+                "previous_status": fallback_status,
+                "publication_status": fallback_status,
+                "should_prompt_publish": False,
+                "error": "Kunci API Fakultas belum dipasang.",
+            }
+
+        try:
+            res = self.api_client.mark_room_configured(key, room_id=room_id)
+            next_status = str(res.get("publication_status") or "configured")
+            with self._lock:
+                for s in self.config.streams:
+                    if s.room_id == room_id:
+                        s.publication_status = next_status
+                self.config.save()
+            return {
+                "ok": True,
+                "room_id": str(res.get("room_id") or room_id),
+                "room_name": str(res.get("room_name") or room_name),
+                "previous_status": str(res.get("previous_status") or fallback_status),
+                "publication_status": next_status,
+                "is_paired": bool(res.get("is_paired", True)),
+                "should_prompt_publish": bool(
+                    res.get("should_prompt_publish", next_status == "configured")
+                ),
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "room_id": room_id,
+                "room_name": room_name,
+                "previous_status": fallback_status,
+                "publication_status": fallback_status,
+                "should_prompt_publish": False,
+                "error": str(exc),
+            }
+
+    def publish_room_to_portal(self, room_id: str) -> dict[str, Any]:
+        """Publish a configured room directly from the post-pairing modal."""
+        with self._lock:
+            key = self.config.api_key.strip()
+        if not key:
+            raise ValueError("Kunci API Fakultas belum dipasang.")
+        res = self.api_client.publish_room(key, room_id=room_id)
+        next_status = str(res.get("publication_status") or "published")
+        with self._lock:
+            for s in self.config.streams:
+                if s.room_id == room_id:
+                    s.publication_status = next_status
+            self.config.save()
+        return res
 
     def update_stream_settings(
         self,
@@ -638,6 +712,73 @@ class EdgeAgentSupervisor:
             self.config.save()
         self._wakeup_event.set()
         return target
+
+    def mark_room_configured_after_pair(self, room_id: str) -> dict[str, Any]:
+        """Notify server that pairing succeeded so draft -> configured automatically."""
+        with self._lock:
+            key = self.config.api_key.strip()
+            stream = next(
+                (s for s in self.config.streams if s.room_id == room_id),
+                None,
+            )
+            fallback_status = stream.publication_status if stream else "published"
+            room_name = stream.room_name if stream else ""
+
+        if not key:
+            return {
+                "ok": False,
+                "room_id": room_id,
+                "room_name": room_name,
+                "previous_status": fallback_status,
+                "publication_status": fallback_status,
+                "should_prompt_publish": False,
+                "error": "Kunci API Fakultas belum dipasang.",
+            }
+
+        try:
+            res = self.api_client.mark_room_configured(key, room_id=room_id)
+            next_status = str(res.get("publication_status") or "configured")
+            with self._lock:
+                for s in self.config.streams:
+                    if s.room_id == room_id:
+                        s.publication_status = next_status
+                self.config.save()
+            return {
+                "ok": True,
+                "room_id": str(res.get("room_id") or room_id),
+                "room_name": str(res.get("room_name") or room_name),
+                "previous_status": str(res.get("previous_status") or fallback_status),
+                "publication_status": next_status,
+                "is_paired": bool(res.get("is_paired", True)),
+                "should_prompt_publish": bool(
+                    res.get("should_prompt_publish", next_status == "configured")
+                ),
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "room_id": room_id,
+                "room_name": room_name,
+                "previous_status": fallback_status,
+                "publication_status": fallback_status,
+                "should_prompt_publish": False,
+                "error": str(exc),
+            }
+
+    def publish_room_to_portal(self, room_id: str) -> dict[str, Any]:
+        """Publish a configured room directly from the post-pairing modal."""
+        with self._lock:
+            key = self.config.api_key.strip()
+        if not key:
+            raise ValueError("Kunci API Fakultas belum dipasang.")
+        res = self.api_client.publish_room(key, room_id=room_id)
+        next_status = str(res.get("publication_status") or "published")
+        with self._lock:
+            for s in self.config.streams:
+                if s.room_id == room_id:
+                    s.publication_status = next_status
+            self.config.save()
+        return res
 
     def remove_stream(self, stream_id: str) -> None:
         with self._lock:
@@ -1151,6 +1292,7 @@ class EdgeAgentSupervisor:
                         "sleep_hint": rt.sleep_hint,
                         "interval_seconds": s.interval_seconds,
                         "enabled": s.enabled,
+                        "publication_status": s.publication_status,
                         "status": eff_status,
                         "camera_health": rt.camera_health,
                         "server_connected": rt.server_connected,

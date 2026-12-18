@@ -34,6 +34,9 @@ ReportCategoryLiteral = Literal[
 
 ReportStatusLiteral = Literal["baru", "diproses", "selesai"]
 
+PublicationStatusLiteral = Literal["draft", "configured", "published"]
+AdminPublicationStatusLiteral = Literal["draft", "published"]
+
 
 class FacultyOut(BaseModel):
     id: str
@@ -95,6 +98,10 @@ class RoomOut(BaseModel):
         max_length=3,
         description="Daftar URL foto referensi ruangan opsional (maks. 3 foto).",
     )
+    publication_status: PublicationStatusLiteral = Field(
+        default="published",
+        description="Siklus publikasi ruang: draft (baru dibuat), configured (otomatis setelah pairing), atau published (tayang di portal mahasiswa).",
+    )
 
 
 class RoomsListResponse(BaseModel):
@@ -114,7 +121,31 @@ class AgentFacultyRoomsResponse(BaseModel):
     unconnected_count: int
     connected_count: int
     disconnected_count: int
+    draft_count: int = 0
+    configured_count: int = 0
+    published_count: int = 0
     rooms: list[RoomOut]
+
+
+class AgentConfigureRoomRequest(BaseModel):
+    agent_instance_id: str | None = Field(default=None, examples=["PC-FASILKOM-01"])
+    agent_version: str = Field(default="1.1.1", examples=["1.1.1"])
+
+
+class AgentConfigureRoomResponse(BaseModel):
+    room_id: str
+    room_name: str
+    previous_status: PublicationStatusLiteral
+    publication_status: PublicationStatusLiteral
+    is_paired: bool
+    should_prompt_publish: bool
+
+
+class AgentPublishRoomResponse(BaseModel):
+    room_id: str
+    room_name: str
+    previous_status: PublicationStatusLiteral
+    publication_status: PublicationStatusLiteral
 
 
 class OccupancyIngestRequest(BaseModel):
@@ -211,6 +242,7 @@ class AdminCreateRoomRequest(BaseModel):
     access_note: str | None = "Lupa KTM? Tunjukkan akun kampus di aplikasi ke petugas."
     facilities: list[str] = Field(default_factory=lambda: ["Wi-Fi", "Stopkontak", "AC"])
     photo_urls: list[str] = Field(default_factory=list, max_length=3)
+    publication_status: AdminPublicationStatusLiteral = "draft"
     smoothing_enabled: bool = False
 
     @field_validator("photo_urls")
@@ -230,6 +262,7 @@ class AdminUpdateRoomRequest(BaseModel):
     access_note: str | None = None
     facilities: list[str] | None = None
     photo_urls: list[str] | None = Field(default=None, max_length=3)
+    publication_status: AdminPublicationStatusLiteral | None = None
     smoothing_enabled: bool | None = None
 
     @field_validator("photo_urls")

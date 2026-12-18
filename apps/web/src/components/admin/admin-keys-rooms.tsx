@@ -5,6 +5,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import {
   Check,
   Copy,
+  FileEdit,
+  Globe,
   ImageIcon,
   ImageOff,
   KeyRound,
@@ -18,12 +20,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ConnectionBadge } from "@/components/admin/connection-badge";
+import { PublicationBadge } from "@/components/admin/publication-badge";
 import { rotateFacultyApiKey } from "@/lib/admin-api";
 import { formatWibTime } from "@/lib/status-engine";
 import { LOCALE_TAG, type Language } from "@/lib/i18n/config";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { peopleCount, translateEngineLabel } from "@/lib/i18n/labels";
 import type {
+  AdminEditablePublicationStatus,
   AdminOperatorSession,
   FacultyApiKeyCreated,
   FacultyApiKeyMasked,
@@ -50,6 +54,7 @@ export function AdminKeysAndRoomsPanel({
   onDismissCreatedKey,
   onGoAddRoom,
   onToggleTempClose,
+  onChangePublicationStatus,
   onEditRoom,
   onRequestDeleteRoom,
 }: {
@@ -61,6 +66,10 @@ export function AdminKeysAndRoomsPanel({
   onDismissCreatedKey: () => void;
   onGoAddRoom: () => void;
   onToggleTempClose: (room: Room) => void;
+  onChangePublicationStatus: (
+    room: Room,
+    nextStatus: AdminEditablePublicationStatus
+  ) => void;
   onEditRoom: (room: Room) => void;
   onRequestDeleteRoom: (room: Room) => void;
 }) {
@@ -406,11 +415,14 @@ export function AdminKeysAndRoomsPanel({
                       </p>
                     </td>
                     <td className="px-4 py-3.5">
-                      <ConnectionBadge
-                        status={rm.connection_status}
-                        label={rm.connection_label}
-                        agentId={rm.agent_instance_id}
-                      />
+                      <div className="flex flex-col items-start gap-1.5">
+                        <PublicationBadge status={rm.publication_status} size="sm" />
+                        <ConnectionBadge
+                          status={rm.connection_status}
+                          label={rm.connection_label}
+                          agentId={rm.agent_instance_id}
+                        />
+                      </div>
                     </td>
                     <td className="px-4 py-3.5 text-xs font-medium text-selat-muted">
                       {rm.last_captured_at ? (
@@ -431,6 +443,33 @@ export function AdminKeysAndRoomsPanel({
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-1.5">
+                        {rm.publication_status === "published" ? (
+                          <button
+                            type="button"
+                            onClick={() => onChangePublicationStatus(rm, "draft")}
+                            title={tr(
+                              "Kembalikan ruang ke Draft (sembunyikan dari mahasiswa)",
+                              "Revert room to Draft (hide from students)"
+                            )}
+                            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-xl border border-[#CBD5E1] bg-[#F7FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#3D4A6A] hover:bg-[#EDF1F5]"
+                          >
+                            <FileEdit className="h-3.5 w-3.5" aria-hidden />
+                            <span>{tr("Draft", "Draft")}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onChangePublicationStatus(rm, "published")}
+                            title={tr(
+                              "Publikasikan ruang agar tampil di Portal Mahasiswa",
+                              "Publish room to the Student Portal"
+                            )}
+                            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-xl border border-[#A7DFC6] bg-[#E3F6EE] px-2.5 py-1.5 text-xs font-bold text-[#146343] hover:bg-[#D1F0E2]"
+                          >
+                            <Globe className="h-3.5 w-3.5" aria-hidden />
+                            <span>Publish</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onToggleTempClose(rm)}
@@ -536,7 +575,8 @@ export function AdminKeysAndRoomsPanel({
                 </span>
               </div>
 
-              <div className="mt-2.5">
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <PublicationBadge status={rm.publication_status} size="sm" />
                 <ConnectionBadge
                   status={rm.connection_status}
                   label={rm.connection_label}
@@ -551,7 +591,26 @@ export function AdminKeysAndRoomsPanel({
                   : tr("Belum pernah mengirim", "Nothing sent yet")}
               </p>
 
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#EBF3FA] pt-3">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EBF3FA] pt-3">
+                {rm.publication_status === "published" ? (
+                  <button
+                    type="button"
+                    onClick={() => onChangePublicationStatus(rm, "draft")}
+                    className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F7FAFC] px-3 py-1.5 text-xs font-semibold text-[#3D4A6A] hover:bg-[#EDF1F5]"
+                  >
+                    <FileEdit className="h-3.5 w-3.5" aria-hidden />
+                    <span>{tr("Jadikan Draft", "Set Draft")}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onChangePublicationStatus(rm, "published")}
+                    className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#A7DFC6] bg-[#E3F6EE] px-3 py-1.5 text-xs font-bold text-[#146343] hover:bg-[#D1F0E2]"
+                  >
+                    <Globe className="h-3.5 w-3.5" aria-hidden />
+                    <span>Publish</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onToggleTempClose(rm)}

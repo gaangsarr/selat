@@ -14,6 +14,9 @@ export type ConnectionStatus =
 
 export type CameraHealth = "ok" | "degraded" | "error" | "unknown";
 
+export type PublicationStatus = "draft" | "configured" | "published";
+export type AdminEditablePublicationStatus = "draft" | "published";
+
 export type ReportCategory =
   | "Jumlah orang berbeda jauh"
   | "Ruang tutup padahal tertulis buka"
@@ -102,6 +105,7 @@ export interface Room {
   access_note: string | null;
   facilities: string[];
   photo_urls: string[];
+  publication_status: PublicationStatus;
 }
 
 export interface RoomsSummary {
@@ -184,6 +188,7 @@ export interface AdminRoomUpsertInput {
   access_note: string | null;
   facilities: string[];
   photo_urls?: string[];
+  publication_status?: AdminEditablePublicationStatus;
   smoothing_enabled?: boolean;
 }
 

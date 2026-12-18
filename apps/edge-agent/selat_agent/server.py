@@ -62,6 +62,7 @@ class UpsertStreamPayload(BaseModel):
     auto_sleep_outside_hours: bool = True
     opening_hours: dict | None = None
     is_temporarily_closed: bool = False
+    publication_status: str | None = None
     roi_polygon: list[list[float]] | None = None
 
 
@@ -245,13 +246,28 @@ def create_local_agent_app(
             auto_sleep_outside_hours=payload.auto_sleep_outside_hours,
             opening_hours=payload.opening_hours,
             is_temporarily_closed=payload.is_temporarily_closed,
+            publication_status=payload.publication_status,
             roi_polygon=payload.roi_polygon,
         )
+        pairing_result = sup.mark_room_configured_after_pair(created.room_id)
         return {
             "ok": True,
             "stream_id": created.stream_id,
+            "pairing_result": pairing_result,
             "state": sup.get_snapshot_state(),
         }
+
+    @app.post("/api/rooms/{room_id}/publish")
+    def publish_room(room_id: str) -> dict:
+        try:
+            res = sup.publish_room_to_portal(room_id)
+            return {
+                "ok": True,
+                "result": res,
+                "state": sup.get_snapshot_state(),
+            }
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.patch("/api/streams/{stream_id}")
     def patch_stream(stream_id: str, payload: PatchStreamPayload) -> dict:

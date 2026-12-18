@@ -1291,6 +1291,42 @@
       color: var(--action-text);
     }
 
+    .pill-slate {
+      background: #EDF1F5;
+      color: #3D4A6A;
+      border: 1px solid #CBD5E1;
+    }
+
+    .pair-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(30, 43, 79, 0.45);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .pair-modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-soft);
+      border-radius: 22px;
+      padding: 26px;
+      box-shadow: 0 24px 56px -18px rgba(30, 43, 79, 0.28);
+    }
+
+    .pair-modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
     /* Responsive Collapse (< 960px) */
     @media (max-width: 960px) {
       .app-shell {
@@ -2262,6 +2298,70 @@
     </main>
   </div>
 
+  <!-- POST-PAIRING MODAL: Draft -> Configured + Optional Publish Confirmation -->
+  <div
+    id="pairSuccessModal"
+    class="pair-modal-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pairModalTitle"
+    onclick="if (event.target === this) closePairSuccessModal();"
+  >
+    <div class="pair-modal-card">
+      <div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div class="row" style="gap:8px;flex-wrap:wrap;">
+          <span id="pairModalStatusBadge" class="pill pill-blue">Configured</span>
+        </div>
+        <button
+          type="button"
+          id="pairModalCloseIconBtn"
+          class="btn btn-outline btn-sm"
+          style="min-width:44px;min-height:44px;padding:0;justify-content:center;"
+          onclick="closePairSuccessModal()"
+          aria-label="Tutup dialog"
+        >
+          <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <h2 id="pairModalTitle" style="font-size:20px;font-weight:800;color:var(--navy);margin:14px 0 6px;">
+        Kamera Berhasil Dipasangkan
+      </h2>
+      <p id="pairModalDesc" style="font-size:13.5px;line-height:1.55;font-weight:500;color:var(--muted);margin:0;">
+        Ruangan ini kini berstatus Configured dan belum tampil di Portal Mahasiswa.
+      </p>
+
+      <div id="pairModalHintBox" class="alert-box alert-amber" style="margin-top:14px;background:#F3FAFF;border-color:#9BD4F6;color:var(--navy);">
+        Pengaturan status Draft atau Published selanjutnya dikelola dari SELAT Admin Web (/admin).
+      </div>
+
+      <div id="pairModalError" class="alert-box alert-red hidden" style="margin-top:12px;"></div>
+      <div id="pairModalSuccess" class="alert-box alert-green hidden" style="margin-top:12px;"></div>
+
+      <div class="pair-modal-actions">
+        <button
+          type="button"
+          id="pairModalKeepBtn"
+          class="btn btn-outline"
+          onclick="closePairSuccessModal()"
+        >
+          Nanti (Tetap Configured)
+        </button>
+        <button
+          type="button"
+          id="pairModalPublishBtn"
+          class="btn btn-primary"
+          onclick="publishPairedRoomNow()"
+        >
+          Ya, Publikasikan Sekarang
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const LANG_STORAGE_KEY = "selat_edge_lang";
 
@@ -2281,6 +2381,118 @@
     let isLocalServerOnline = true;
     let detailDeleteConfirmArmed = false;
     let detailDeleteConfirmTimer = null;
+    let pairModalState = null;
+
+    function getPublicationPillMeta(pubStatus) {
+      const st = String(pubStatus || "published").toLowerCase();
+      if (st === "draft") {
+        return { cls: "pill-slate", label: "Draft" };
+      }
+      if (st === "configured") {
+        return { cls: "pill-blue", label: "Configured" };
+      }
+      return { cls: "pill-green", label: "Published" };
+    }
+
+    function openPairSuccessModal(roomId, roomName, pairingResult) {
+      pairModalState = {
+        roomId,
+        roomName,
+        previousStatus: pairingResult?.previous_status || "draft",
+        publicationStatus: pairingResult?.publication_status || "configured",
+      };
+      const modal = document.getElementById("pairSuccessModal");
+      const badgeEl = document.getElementById("pairModalStatusBadge");
+      const titleEl = document.getElementById("pairModalTitle");
+      const descEl = document.getElementById("pairModalDesc");
+      const hintEl = document.getElementById("pairModalHintBox");
+      const errEl = document.getElementById("pairModalError");
+      const okEl = document.getElementById("pairModalSuccess");
+      const keepBtn = document.getElementById("pairModalKeepBtn");
+      const pubBtn = document.getElementById("pairModalPublishBtn");
+      const closeIconBtn = document.getElementById("pairModalCloseIconBtn");
+
+      if (!modal) return;
+      errEl.classList.add("hidden");
+      okEl.classList.add("hidden");
+      pubBtn.disabled = false;
+      pubBtn.classList.remove("hidden");
+
+      badgeEl.className = "pill pill-blue";
+      badgeEl.textContent =
+        pairModalState.previousStatus === "draft"
+          ? "Draft -> Configured"
+          : "Configured";
+      titleEl.textContent = tr(
+        "Kamera Berhasil Dipasangkan",
+        "Camera Paired Successfully"
+      );
+      descEl.textContent = tr(
+        `Ruangan "${roomName}" otomatis berubah menjadi Configured (kamera terhubung, belum tampil di Portal Mahasiswa). Apakah ingin langsung mempublikasikannya agar terlihat oleh mahasiswa?`,
+        `Room "${roomName}" is now Configured (camera connected, not visible on the Student Portal yet). Would you like to publish it now so students can see it?`
+      );
+      hintEl.textContent = tr(
+        "Jika memilih Nanti, status ruangan tetap Configured. Pengubahan status Draft atau Published selanjutnya hanya dilakukan lewat SELAT Admin Web (/admin).",
+        "If you choose Later, the room stays Configured. Subsequent Draft or Published changes are managed exclusively from SELAT Admin Web (/admin)."
+      );
+      keepBtn.textContent = tr(
+        "Nanti (Tetap Configured)",
+        "Later (Keep Configured)"
+      );
+      pubBtn.textContent = tr(
+        "Ya, Publikasikan Sekarang",
+        "Yes, Publish Now"
+      );
+      closeIconBtn.setAttribute("aria-label", tr("Tutup dialog", "Close dialog"));
+      modal.classList.remove("hidden");
+    }
+
+    function closePairSuccessModal() {
+      const modal = document.getElementById("pairSuccessModal");
+      if (modal) modal.classList.add("hidden");
+      pairModalState = null;
+    }
+
+    async function publishPairedRoomNow() {
+      if (!pairModalState?.roomId) return;
+      const pubBtn = document.getElementById("pairModalPublishBtn");
+      const keepBtn = document.getElementById("pairModalKeepBtn");
+      const badgeEl = document.getElementById("pairModalStatusBadge");
+      const errEl = document.getElementById("pairModalError");
+      const okEl = document.getElementById("pairModalSuccess");
+
+      errEl.classList.add("hidden");
+      pubBtn.disabled = true;
+      pubBtn.textContent = tr("Mempublikasikan...", "Publishing...");
+
+      try {
+        const res = await apiCall(
+          `/api/rooms/${encodeURIComponent(pairModalState.roomId)}/publish`,
+          { method: "POST" }
+        );
+        if (res.state) {
+          applyState(res.state);
+        }
+        badgeEl.className = "pill pill-green";
+        badgeEl.textContent = "Published";
+        okEl.textContent = tr(
+          `Ruangan "${pairModalState.roomName}" kini berstatus Published dan tampil di Portal Mahasiswa.`,
+          `Room "${pairModalState.roomName}" is now Published and visible on the Student Portal.`
+        );
+        okEl.classList.remove("hidden");
+        pubBtn.classList.add("hidden");
+        keepBtn.textContent = tr("Selesai", "Done");
+        void refreshRoomsList(false);
+      } catch (err) {
+        errEl.textContent = err.message || tr(
+          "Gagal mempublikasikan ruangan. Anda dapat mempublikasikannya dari SELAT Admin Web (/admin).",
+          "Couldn't publish the room. You can publish it from SELAT Admin Web (/admin)."
+        );
+        errEl.classList.remove("hidden");
+        pubBtn.disabled = false;
+        pubBtn.textContent = tr("Coba Publikasikan Lagi", "Try Publishing Again");
+      }
+    }
 
     function tr(idText, enText) {
       return currentLang === "en" ? enText : idText;
@@ -2997,15 +3209,23 @@
       const q = (document.getElementById("roomSearchInput")?.value || "").trim().toLowerCase();
       const localRoomIds = new Set((appState?.streams || []).map((s) => s.room_id));
 
-      const filtered = facultyRooms.filter((rm) => {
-        if (roomPickerFilter === "unpaired" && rm.connection_status !== "belum_terhubung") return false;
-        if (roomPickerFilter === "paired" && rm.connection_status === "belum_terhubung") return false;
-        if (q) {
-          const hay = `${rm.name} ${rm.building_location}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
+      const pubRank = { draft: 0, configured: 1, published: 2 };
+      const filtered = facultyRooms
+        .filter((rm) => {
+          if (roomPickerFilter === "unpaired" && rm.connection_status !== "belum_terhubung") return false;
+          if (roomPickerFilter === "paired" && rm.connection_status === "belum_terhubung") return false;
+          if (q) {
+            const hay = `${rm.name} ${rm.building_location} ${rm.publication_status || ""}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          const ra = pubRank[String(a.publication_status || "published").toLowerCase()] ?? 2;
+          const rb = pubRank[String(b.publication_status || "published").toLowerCase()] ?? 2;
+          if (ra !== rb) return ra - rb;
+          return String(a.name || "").localeCompare(String(b.name || ""), "id");
+        });
 
       if (!filtered.length) {
         container.innerHTML = `<div style="grid-column:1/-1;font-size:13px;color:var(--muted);padding:14px;">${tr(
@@ -3025,6 +3245,7 @@
           else if (rm.connection_status === "tidur_terjadwal") badgeClass = "pill-blue";
           else if (rm.connection_status === "terputus") badgeClass = "pill-red";
 
+          const pubMeta = getPublicationPillMeta(rm.publication_status);
           const onThisPc = localRoomIds.has(rm.id)
             ? `<span class="pill pill-blue" style="font-size:10.5px;padding:1px 7px;">${tr("Di PC ini", "On this PC")}</span>`
             : "";
@@ -3043,7 +3264,8 @@
                   ${escapeHtml(rm.building_location)} · ${rm.capacity} ${tr("orang", "seats")}
                 </div>
               </div>
-              <div class="row" style="gap:5px;">
+              <div class="row" style="gap:5px;flex-wrap:wrap;">
+                <span class="pill ${pubMeta.cls}" style="font-size:10.5px;padding:2px 8px;">${escapeHtml(pubMeta.label)}</span>
                 <span class="pill ${badgeClass}" style="font-size:10.5px;padding:2px 8px;">${escapeHtml(badgeLabel)}</span>
                 ${onThisPc}
               </div>
@@ -3565,13 +3787,16 @@
       area.classList.add("hidden");
 
       try {
+        const selectedRoomObj = facultyRooms.find((r) => r.id === selectedRoomId);
+        const isDraftRoom =
+          String(selectedRoomObj?.publication_status || "").toLowerCase() === "draft";
         const res = await apiCall("/api/streams/test", {
           method: "POST",
           body: JSON.stringify({
             camera_source: selectedCamera.source,
             hybrid_mode: hybrid,
             room_id: selectedRoomId,
-            send_to_server: Boolean(selectedRoomId),
+            send_to_server: Boolean(selectedRoomId) && !isDraftRoom,
             roi_polygon: roiPolygonPoints.length >= 3 ? roiPolygonPoints : [],
           }),
         });
@@ -3647,6 +3872,7 @@
             auto_sleep_outside_hours: true,
             opening_hours: roomObj.opening_hours || {},
             is_temporarily_closed: Boolean(roomObj.is_temporarily_closed),
+            publication_status: roomObj.publication_status || "draft",
             interval_seconds: Number(document.getElementById("intervalSelect").value || 120),
             roi_polygon: roiPolygonPoints.length >= 3 ? roiPolygonPoints : [],
           }),
@@ -3661,6 +3887,10 @@
         document.getElementById("testResultArea").classList.add("hidden");
         applyState(res.state);
         switchMainView("monitor");
+        void refreshRoomsList(false);
+        if (res.pairing_result && res.pairing_result.should_prompt_publish) {
+          openPairSuccessModal(roomObj.id, roomObj.name, res.pairing_result);
+        }
       } catch (err) {
         alert(err.message);
       } finally {
@@ -3819,7 +4049,7 @@
     }
 
     function computeMonitorSignature(filtered) {
-      return `grid|${filtered.map((s) => `${s.stream_id}:${s.room_name}:${s.building_location}:${s.camera_label}:${s.camera_source_masked}:${s.roi_active}:${s.hybrid_mode}:${s.auto_sleep_outside_hours}:${s.capacity}`).join(",")}`;
+      return `grid|${filtered.map((s) => `${s.stream_id}:${s.room_name}:${s.building_location}:${s.camera_label}:${s.camera_source_masked}:${s.roi_active}:${s.hybrid_mode}:${s.auto_sleep_outside_hours}:${s.capacity}:${s.publication_status || "published"}`).join(",")}`;
     }
 
     function renderMonitorView(forceRebuild = false) {
@@ -3880,11 +4110,15 @@
           ${filtered
             .map((st) => {
               const meta = getStreamStatusMeta(st);
+              const pubMeta = getPublicationPillMeta(st.publication_status);
               return `
                 <article id="stream-item-${escapeHtml(st.stream_id)}" class="stream-tile">
                   <div>
-                    <div class="row" style="justify-content:space-between;gap:6px;">
-                      <span id="st-pill-${escapeHtml(st.stream_id)}" class="pill ${meta.pillClass}">${meta.statusLabel}</span>
+                    <div class="row" style="justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                      <div class="row" style="gap:5px;flex-wrap:wrap;">
+                        <span id="st-pill-${escapeHtml(st.stream_id)}" class="pill ${meta.pillClass}">${meta.statusLabel}</span>
+                        <span class="pill ${pubMeta.cls}" style="font-size:10.5px;padding:2px 8px;">${escapeHtml(pubMeta.label)}</span>
+                      </div>
                       <span class="pill pill-blue" style="max-width:155px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(st.camera_label)}</span>
                     </div>
                     <h3 class="tile-room-title" title="${escapeHtml(st.room_name)}">${escapeHtml(st.room_name)}</h3>
@@ -4804,6 +5038,12 @@
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
           refreshActiveWindowData();
+        }
+      });
+
+      window.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && pairModalState) {
+          closePairSuccessModal();
         }
       });
 

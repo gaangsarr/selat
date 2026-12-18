@@ -431,6 +431,11 @@ export function SelatProvider({
             new Date()
           );
 
+          if (updatedRoom.publication_status !== "published") {
+            setRooms((prev) => prev.filter((r) => r.id !== updatedRoom.id));
+            return;
+          }
+
           setRooms((prev) => {
             const exists = prev.some((r) => r.id === updatedRoom.id);
             const nextList = exists

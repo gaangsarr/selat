@@ -49,6 +49,7 @@ function makeRoom(overrides: Partial<Room> = {}): Room {
     access_note: null,
     facilities: ["Wi-Fi", "Stopkontak", "AC"],
     photo_urls: [],
+    publication_status: "published",
     ...overrides,
   };
 }

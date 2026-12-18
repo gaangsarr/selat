@@ -55,6 +55,7 @@ import { reportStatusLabel } from "@/lib/i18n/labels";
 import { trClient } from "@/lib/i18n/config";
 import { useMainPortalUrl } from "@/lib/use-main-portal-url";
 import type {
+  AdminEditablePublicationStatus,
   AdminOperatorSession,
   AdminRoomUpsertInput,
   Faculty,
@@ -322,6 +323,43 @@ export default function AdminDashboardPage() {
         await deleteRoomPhotosFromSupabase(newlyUploadedUrls);
       }
       throw err;
+    }
+  }
+
+  async function handleChangePublicationStatus(
+    room: Room,
+    nextStatus: AdminEditablePublicationStatus
+  ) {
+    if (!adminSession) return;
+    try {
+      const updated = await updateAdminRoom(adminSession, room.id, {
+        publication_status: nextStatus,
+      });
+      setRooms((prev) =>
+        sortRoomsForStudent(
+          prev.map((r) => (r.id === updated.id ? updated : r))
+        )
+      );
+      toast.success(
+        nextStatus === "published"
+          ? tr(
+              `${room.name} kini berstatus Published dan tampil di Portal Mahasiswa.`,
+              `${room.name} is now Published and visible on the Student Portal.`
+            )
+          : tr(
+              `${room.name} dikembalikan ke Draft dan disembunyikan dari Portal Mahasiswa.`,
+              `${room.name} has been reverted to Draft and hidden from the Student Portal.`
+            )
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tr(
+              "Gagal mengubah status publikasi ruang.",
+              "Couldn't update the room's publication status."
+            )
+      );
     }
   }
 
@@ -731,6 +769,7 @@ export default function AdminDashboardPage() {
               reports={reports}
               onNavigateTab={setActiveTab}
               onToggleTempClose={handleToggleTempClose}
+              onChangePublicationStatus={handleChangePublicationStatus}
               onEditRoom={setEditingRoom}
               onRequestDeleteRoom={setDeletingRoom}
             />
@@ -758,6 +797,7 @@ export default function AdminDashboardPage() {
               onDismissCreatedKey={() => setNewlyCreatedKey(null)}
               onGoAddRoom={() => setActiveTab("add-room")}
               onToggleTempClose={handleToggleTempClose}
+              onChangePublicationStatus={handleChangePublicationStatus}
               onEditRoom={setEditingRoom}
               onRequestDeleteRoom={setDeletingRoom}
             />

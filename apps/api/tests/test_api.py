@@ -272,8 +272,19 @@ class ApiEndpointsIntegrationTests(unittest.TestCase):
         self.assertEqual(r_patch.json()["photo_urls"], sample_urls)
 
         r_get = self.client.get(f"/api/v1/rooms/{room_id}")
-        self.assertEqual(r_get.status_code, 200)
-        self.assertEqual(r_get.json()["photo_urls"], sample_urls)
+        self.assertEqual(r_get.status_code, 404)
+
+        # Publish so public endpoint exposes photo_urls
+        r_pub = self.client.patch(
+            f"/api/v1/admin/rooms/{room_id}",
+            headers=admin_headers,
+            json={"publication_status": "published"},
+        )
+        self.assertEqual(r_pub.status_code, 200)
+
+        r_get_pub = self.client.get(f"/api/v1/rooms/{room_id}")
+        self.assertEqual(r_get_pub.status_code, 200)
+        self.assertEqual(r_get_pub.json()["photo_urls"], sample_urls)
 
         # 3. Reject more than 3 photos with HTTP 422
         r_too_many = self.client.patch(
@@ -305,6 +316,109 @@ class ApiEndpointsIntegrationTests(unittest.TestCase):
             headers=admin_headers,
         )
         self.assertEqual(r_del.status_code, 204)
+
+    def test_room_publication_lifecycle_draft_configured_published(self) -> None:
+        admin_headers = {"Authorization": "Bearer selat_admin_demo_2026"}
+        agent_headers = {"X-API-Key": DEMO_FASILKOM_KEY}
+
+        # 1. Newly created room starts as draft & is hidden from student portal
+        r_create = self.client.post(
+            "/api/v1/admin/rooms",
+            headers=admin_headers,
+            json={
+                "name": "Ruang Uji Lifecycle",
+                "building_location": "Gedung Baru Lt 5",
+                "capacity": 32,
+            },
+        )
+        self.assertEqual(r_create.status_code, 201)
+        created = r_create.json()
+        room_id = created["id"]
+        self.assertEqual(created["publication_status"], "draft")
+
+        public_ids = [r["id"] for r in self.client.get("/api/v1/rooms").json()["rooms"]]
+        self.assertNotIn(room_id, public_ids)
+        self.assertEqual(self.client.get(f"/api/v1/rooms/{room_id}").status_code, 404)
+
+        # Visible in Admin Web & Edge Agent room lists
+        admin_ids = [
+            r["id"]
+            for r in self.client.get("/api/v1/admin/rooms", headers=admin_headers).json()["rooms"]
+        ]
+        self.assertIn(room_id, admin_ids)
+        agent_rooms = self.client.get("/api/v1/agent/rooms", headers=agent_headers).json()
+        self.assertTrue(
+            any(
+                r["id"] == room_id and r["publication_status"] == "draft"
+                for r in agent_rooms["rooms"]
+            )
+        )
+
+        # 2. Admin cannot manually set 'configured'
+        r_bad_cfg = self.client.patch(
+            f"/api/v1/admin/rooms/{room_id}",
+            headers=admin_headers,
+            json={"publication_status": "configured"},
+        )
+        self.assertEqual(r_bad_cfg.status_code, 422)
+
+        # Edge Agent cannot publish a room that is still draft
+        r_premature_pub = self.client.post(
+            f"/api/v1/agent/rooms/{room_id}/publish",
+            headers=agent_headers,
+        )
+        self.assertEqual(r_premature_pub.status_code, 409)
+
+        # 3. Edge Agent pairing automatically transitions draft -> configured (still hidden from students)
+        r_cfg = self.client.post(
+            f"/api/v1/agent/rooms/{room_id}/configure",
+            headers=agent_headers,
+            json={"agent_instance_id": "PC-TEST-01", "agent_version": "1.1.1"},
+        )
+        self.assertEqual(r_cfg.status_code, 200)
+        cfg_body = r_cfg.json()
+        self.assertEqual(cfg_body["previous_status"], "draft")
+        self.assertEqual(cfg_body["publication_status"], "configured")
+        self.assertTrue(cfg_body["should_prompt_publish"])
+        self.assertEqual(self.client.get(f"/api/v1/rooms/{room_id}").status_code, 404)
+
+        # 4. Edge Agent modal publish transitions configured -> published (now visible to students)
+        r_pub = self.client.post(
+            f"/api/v1/agent/rooms/{room_id}/publish",
+            headers=agent_headers,
+        )
+        self.assertEqual(r_pub.status_code, 200)
+        self.assertEqual(r_pub.json()["publication_status"], "published")
+        self.assertEqual(self.client.get(f"/api/v1/rooms/{room_id}").status_code, 200)
+
+        # 5. Admin pulls back to draft -> hidden again, and routine occupancy ingest does NOT overwrite draft
+        r_draft = self.client.patch(
+            f"/api/v1/admin/rooms/{room_id}",
+            headers=admin_headers,
+            json={"publication_status": "draft"},
+        )
+        self.assertEqual(r_draft.status_code, 200)
+        self.assertEqual(r_draft.json()["publication_status"], "draft")
+        self.assertEqual(self.client.get(f"/api/v1/rooms/{room_id}").status_code, 404)
+
+        r_ing = self.client.post(
+            "/api/v1/occupancy",
+            headers=agent_headers,
+            json={"room_id": room_id, "occupancy_count": 4},
+        )
+        self.assertEqual(r_ing.status_code, 202)
+        admin_room_after = next(
+            r
+            for r in self.client.get("/api/v1/admin/rooms", headers=admin_headers).json()["rooms"]
+            if r["id"] == room_id
+        )
+        self.assertEqual(admin_room_after["publication_status"], "draft")
+
+        # Cleanup
+        self.assertEqual(
+            self.client.delete(f"/api/v1/admin/rooms/{room_id}", headers=admin_headers).status_code,
+            204,
+        )
 
 
 if __name__ == "__main__":

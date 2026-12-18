@@ -13,7 +13,10 @@ from selat_api.schemas import (
     AdminPrivacyOut,
     AdminPrivacyUpdateRequest,
     AdminUpdateRoomRequest,
+    AgentConfigureRoomRequest,
+    AgentConfigureRoomResponse,
     AgentFacultyRoomsResponse,
+    AgentPublishRoomResponse,
     CreateReportRequest,
     FacultyApiKeyCreatedOut,
     FacultyApiKeyMaskedOut,
@@ -170,12 +173,44 @@ async def submit_room_report(payload: CreateReportRequest) -> ReportOut:
     "/api/v1/agent/rooms",
     response_model=AgentFacultyRoomsResponse,
     tags=["Selat Edge Agent"],
-    summary="Verifikasi Faculty API Key & ambil daftar ruang fakultas (beserta indikator Belum Terhubung CCTV)",
+    summary="Verifikasi Faculty API Key & ambil daftar ruang fakultas (beserta status publikasi Draft/Configured/Published)",
 )
 async def agent_get_faculty_rooms(
     faculty: FacultyOut = Depends(require_edge_faculty),
+    raw_key: str | None = Security(faculty_api_key_scheme),
 ) -> AgentFacultyRoomsResponse:
-    return await store.get_agent_faculty_rooms(faculty)
+    return await store.get_agent_faculty_rooms(faculty, raw_api_key=raw_key)
+
+
+@app.post(
+    "/api/v1/agent/rooms/{room_id}/configure",
+    response_model=AgentConfigureRoomResponse,
+    tags=["Selat Edge Agent"],
+    summary="Tandai ruang berhasil dipasangkan kamera (otomatis ubah Draft -> Configured)",
+)
+async def agent_configure_room(
+    room_id: str,
+    payload: AgentConfigureRoomRequest,
+    faculty: FacultyOut = Depends(require_edge_faculty),
+    raw_key: str | None = Security(faculty_api_key_scheme),
+) -> AgentConfigureRoomResponse:
+    return await store.agent_configure_room(
+        faculty, room_id, payload, raw_api_key=raw_key
+    )
+
+
+@app.post(
+    "/api/v1/agent/rooms/{room_id}/publish",
+    response_model=AgentPublishRoomResponse,
+    tags=["Selat Edge Agent"],
+    summary="Publikasikan ruang berstatus Configured ke Portal Mahasiswa (Configured -> Published)",
+)
+async def agent_publish_room(
+    room_id: str,
+    faculty: FacultyOut = Depends(require_edge_faculty),
+    raw_key: str | None = Security(faculty_api_key_scheme),
+) -> AgentPublishRoomResponse:
+    return await store.agent_publish_room(faculty, room_id, raw_api_key=raw_key)
 
 
 @app.post(
@@ -212,6 +247,19 @@ def _extract_jwt(creds: HTTPAuthorizationCredentials | None) -> str | None:
     if not creds or not creds.credentials:
         return None
     return creds.credentials if creds.credentials.count(".") == 2 else None
+
+
+@app.get(
+    "/api/v1/admin/rooms",
+    response_model=RoomsListResponse,
+    tags=["Admin Fakultas"],
+    summary="Daftar seluruh ruang fakultas termasuk Draft dan Configured khusus Admin Fakultas",
+)
+async def admin_list_rooms(
+    faculty: FacultyOut = Depends(require_faculty_admin),
+    creds: HTTPAuthorizationCredentials | None = Security(admin_bearer_scheme),
+) -> RoomsListResponse:
+    return await store.admin_list_rooms(faculty, bearer_jwt=_extract_jwt(creds))
 
 
 @app.post(

@@ -6,7 +6,9 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  FileEdit,
   Flag,
+  Globe,
   ImageIcon,
   ImageOff,
   KeyRound,
@@ -18,6 +20,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { ConnectionBadge } from "@/components/admin/connection-badge";
+import { PublicationBadge } from "@/components/admin/publication-badge";
 import { StatusBadge } from "@/components/status-badge";
 import { formatWibTime } from "@/lib/status-engine";
 import type { Language } from "@/lib/i18n/config";
@@ -28,6 +31,7 @@ import {
   reportCategoryLabel,
 } from "@/lib/i18n/labels";
 import type {
+  AdminEditablePublicationStatus,
   AdminOperatorSession,
   Room,
   RoomReport,
@@ -78,6 +82,7 @@ export function AdminOverviewPanel({
   reports,
   onNavigateTab,
   onToggleTempClose,
+  onChangePublicationStatus,
   onEditRoom,
   onRequestDeleteRoom,
 }: {
@@ -86,6 +91,10 @@ export function AdminOverviewPanel({
   reports: RoomReport[];
   onNavigateTab: (tab: AdminTabKey) => void;
   onToggleTempClose: (room: Room) => void;
+  onChangePublicationStatus: (
+    room: Room,
+    nextStatus: AdminEditablePublicationStatus
+  ) => void;
   onEditRoom: (room: Room) => void;
   onRequestDeleteRoom: (room: Room) => void;
 }) {
@@ -473,7 +482,10 @@ export function AdminOverviewPanel({
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
-                      <StatusBadge status={rm.status} size="sm" />
+                      <div className="flex flex-col items-start gap-1.5">
+                        <PublicationBadge status={rm.publication_status} size="sm" />
+                        <StatusBadge status={rm.status} size="sm" />
+                      </div>
                     </td>
                     <td className="px-4 py-3.5 font-bold text-selat-navy">
                       {rm.occupancy_count !== null ? (
@@ -517,6 +529,34 @@ export function AdminOverviewPanel({
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-1.5">
+                        {rm.publication_status === "published" ? (
+                          <button
+                            type="button"
+                            onClick={() => onChangePublicationStatus(rm, "draft")}
+                            title={tr(
+                              "Kembalikan ruang ke Draft (sembunyikan dari mahasiswa)",
+                              "Revert room to Draft (hide from students)"
+                            )}
+                            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-xl border border-[#CBD5E1] bg-[#F7FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#3D4A6A] hover:bg-[#EDF1F5]"
+                          >
+                            <FileEdit className="h-3.5 w-3.5" aria-hidden />
+                            <span>{tr("Draft", "Draft")}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onChangePublicationStatus(rm, "published")}
+                            title={tr(
+                              "Publikasikan ruang agar tampil di Portal Mahasiswa",
+                              "Publish room to the Student Portal"
+                            )}
+                            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-xl border border-[#A7DFC6] bg-[#E3F6EE] px-2.5 py-1.5 text-xs font-bold text-[#146343] hover:bg-[#D1F0E2]"
+                          >
+                            <Globe className="h-3.5 w-3.5" aria-hidden />
+                            <span>Publish</span>
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           onClick={() => onToggleTempClose(rm)}
@@ -648,7 +688,8 @@ export function AdminOverviewPanel({
                 </span>
               </div>
 
-              <div className="mt-2.5">
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <PublicationBadge status={rm.publication_status} size="sm" />
                 <ConnectionBadge
                   status={rm.connection_status}
                   label={rm.connection_label}
@@ -656,7 +697,27 @@ export function AdminOverviewPanel({
                 />
               </div>
 
-              <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[#EBF3FA] pt-3">
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#EBF3FA] pt-3">
+                {rm.publication_status === "published" ? (
+                  <button
+                    type="button"
+                    onClick={() => onChangePublicationStatus(rm, "draft")}
+                    className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F7FAFC] px-3 py-1.5 text-xs font-semibold text-[#3D4A6A] hover:bg-[#EDF1F5]"
+                  >
+                    <FileEdit className="h-3.5 w-3.5" aria-hidden />
+                    <span>{tr("Jadikan Draft", "Set Draft")}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onChangePublicationStatus(rm, "published")}
+                    className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#A7DFC6] bg-[#E3F6EE] px-3 py-1.5 text-xs font-bold text-[#146343] hover:bg-[#D1F0E2]"
+                  >
+                    <Globe className="h-3.5 w-3.5" aria-hidden />
+                    <span>Publish</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => onToggleTempClose(rm)}
